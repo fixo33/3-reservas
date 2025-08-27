@@ -69,6 +69,8 @@ Trade‑offs
 - OCR local (Tesseract) tiene menor precisión respecto a OCR cloud; por eso llamamos al LLM solo cuando el OCR es ambiguo.
 - Dado que el cliente indica que ya tiene una BBDD, lo ideal es conectar a esa BBDD desde el inicio. Si el cliente no puede dar acceso inmediato, provisionar Supabase como entorno de desarrollo y edición manual es aceptable. En Propuesta A NO se desarrollará el flujo Google Sheets→DB (evita tiempo y coste extra). En su lugar se entregará una guía para que el cliente o su técnico actualicen clientes, proveedores, agentes y actividades en Supabase o en su BBDD.
 
+- Colas / Redis: NO se incluyen por defecto en Propuesta A (carga estimada baja). En su lugar se diseñarán workflows asíncronos e idempotentes que permitan añadir colas más adelante sin cambios mayores. Si el cliente desea activarlas desde el inicio, añadiría ~8–20 h adicionales para infra y configuración.
+
 Estimación aproximada
 - Nodos n8n: ~15–25.
 - Horas desarrollo: 80–140 h (2–4 semanas).
@@ -99,6 +101,8 @@ Trade‑offs
 - Coste inicial y dependencia de servicios cloud; justificado por mayor precisión y soporte a producción.
 - Incluir sincronización Sheets→DB añade complejidad: manejo de conflictos, validaciones y pruebas extra.
 
+- Colas / Redis: en Propuesta B se ofrece como opción recomendada para producción (mejora resiliencia, retries, priorización y separación de workers para OCR/LLM/notify). Activarlas desde el despliegue añade aproximadamente 8–20 h (configuración infra, colas y pruebas).
+
 Estimación aproximada
 - Nodos n8n: ~20–35.
 - Horas desarrollo: 160–260 h (4–6 semanas). (Si se solicita el flujo Sheets→DB, añadir 16–40 h adicionales según tablas y validaciones requeridas.)
@@ -119,6 +123,8 @@ Componentes adicionales
 - LLM (gpt‑5) para casos complejos y mejores justificaciones.
 - Observabilidad: Sentry, métricas (Prometheus/Grafana) y backups automáticos.
 - Alternativa multi‑dispositivo WhatsApp: whatsapp-web.js como opción (mayor mantenimiento).
+
+- Colas / Redis: en Propuesta C se incluyen colas y workers como parte del diseño por defecto (Redis, dead‑letter queues, workers separados y monitorización). Esto requiere configuración adicional y pruebas (estimado +24–60 h según requisitos de observabilidad y tuning).
 
 Estimación
 - Horas: 300–500 h (8–12 semanas).
