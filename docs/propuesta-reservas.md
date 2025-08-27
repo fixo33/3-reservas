@@ -32,17 +32,16 @@ Breve: aquí están las 3 propuestas (empezando por la menos costosa), el mapeo 
 ---
 
 ## Suposiciones clave
-- Para la propuesta básica se usará Google Sheets + Google Drive como fuente/almacenamiento para reducir coste de infra.
-- LLM: OpenAI (gpt-3.5) por coste/velocidad; opcional gpt-4 en versiones posteriores.
+- Para la propuesta básica se usará Supabase + Google Drive como fuente/almacenamiento para reducir coste de infra.
+- LLM: OpenAI (gpt-5-nano) por coste/velocidad; opcional gpt-5 en versiones posteriores.
 - OCR: Tesseract (self-hosted) en la propuesta muy barata; OCR cloud en propuestas B/C.
-- Si quieres usar la BBDD existente (Postgres), elegir Propuesta B mínimo.
 
 ---
 
 ## Contrato mínimo (inputs / outputs / criterios)
-- Inputs: webhook WhatsApp (texto + media), registro de actividades (sheet o DB), imagen comprobante.
+- Inputs: webhook WhatsApp (texto + media), registro de actividades (DB), imagen comprobante.
 - Outputs: mensaje WhatsApp cliente/proveedor, email de confirmación, reservation/payment en DB o sheet.
-- Error modes: OCR no coincide → escalado humano; LLM no entiende → escalado.
+- Error modes: OCR no coincide → escalado humano; LLM no entiende o no encuentra información → escalado humano.
 - Criterio éxito: reserva registrada y confirmada, notificaciones enviadas, payment.validated=true.
 
 ---
@@ -53,42 +52,42 @@ Resumen: MVP rápido y económico que prioriza validar el flujo end‑to‑end u
 Componentes principales
 - n8n (self‑hosted ligero o n8n cloud).
 - WhatsApp Cloud API o Twilio (nodo HTTP de n8n si hace falta).
-- Google Sheets como fuente de actividades/proveedores (fácil de editar por el cliente).
-- Google Drive para almacenar comprobantes (o carpeta local si prefieres).
+- Base de datos relacional (preferible Postgres: la BBDD del cliente). Si no hay acceso inmediato, se puede provisionar una instancia Supabase para desarrollo y edición manual.
+- Almacenamiento de comprobantes: Supabase Storage / S3 / Google Drive (evitar binarios en la DB).
 - OCR: Tesseract (contenedor Docker) para extracción inicial.
-- LLM: OpenAI gpt‑3.5 (llamado SOLO en casos ambiguos según el flujo híbrido OCR→LLM).
+- LLM: OpenAI gpt‑3.5 (invocado SOLO en casos ambiguos siguiendo el flujo híbrido OCR→LLM).
 - Email: SMTP (Gmail/SendGrid simple).
-- Escalado: marcar filas en Sheets y notificar operador por email.
-- Logging: eventos y audit_log simplificado en Sheets + logs de n8n.
+- Escalado: crear ticket/registro en la DB y notificar operador por email.
+- Logging: audit_log simplificado en la DB + logs de n8n.
 
 Cobertura de requisitos
-- Cubre los requisitos funcionales mínimos (recepción/envío WhatsApp, respuestas automáticas, historial básico, confirmaciones y validación de comprobantes) usando la estrategia híbrida: OCR determinista → LLM solo en casos ambiguos.
+- Cubre los requisitos funcionales mínimos (recepción/envío WhatsApp, respuestas automáticas, historial, confirmaciones y validación de comprobantes) usando la estrategia híbrida: OCR determinista → LLM solo en casos ambiguos.
 - Multilingüe: mediante prompts por idioma en el LLM.
 
 Trade‑offs
 - Muy bajo coste e instalación rápida; no recomendado para cargas altas ni datos sensibles sin cifrado.
-- OCR local (Tesseract) tiene menor precisión vs OCR cloud; por eso llamamos al LLM solo cuando el OCR es ambiguo.
+- OCR local (Tesseract) tiene menor precisión respecto a OCR cloud; por eso llamamos al LLM solo cuando el OCR es ambiguo.
+- Dado que el cliente indica que ya tiene una BBDD, lo ideal es conectar a esa BBDD desde el inicio. Si el cliente no puede dar acceso inmediato, provisionar Supabase como entorno de desarrollo y edición manual es aceptable. En Propuesta A NO se desarrollará el flujo Google Sheets→DB (evita tiempo y coste extra). En su lugar se entregará una guía para que el cliente o su técnico actualicen clientes, proveedores, agentes y actividades en Supabase o en su BBDD.
 
 Estimación aproximada
 - Nodos n8n: ~15–25.
 - Horas desarrollo: 80–140 h (2–4 semanas).
-- Entregables: export n8n workflow, scripts de sync (Sheets ↔ placeholder), README de despliegue, pruebas smoke y prompts base.
+- Entregables: export n8n workflow, README de despliegue, pruebas smoke y prompts base; guía paso a paso para que el cliente actualice datos en Supabase o en su BBDD (instrucciones para añadir/editar clientes, proveedores, agentes y actividades).
 - Costes operativos: API WhatsApp, OpenAI (uso reducido por invocar LLM solo en ~10–30% de comprobantes), hosting n8n.
 
-Recomendado para: validar el flujo y la UX con mínima inversión y obtener datos reales para mejora posterior.
+Recomendado para: validar el flujo y la UX con mínima inversión; usar la BBDD del cliente cuando sea posible para evitar migraciones desde Sheets.
 
 ---
 
 ## Propuesta B — Intermedia (MVP robusto) — Recomendado para producción
-Resumen: MVP de producción ligera, directo a Postgres/Supabase y object storage. Implementa el flujo híbrido con OCR cloud y LLM como segunda línea para casos ambiguos.
+Resumen: MVP de producción ligera, directo a Postgres/Supabase y object storage. Implementa el flujo híbrido con OCR cloud y LLM como segunda línea para casos ambiguos. Incluye, como opción, el desarrollo de flujos de sincronización Google Sheets → DB para clientes que prefieran editar en Sheets.
 
 Componentes principales
 - n8n (Docker en VPS o contenedor gestionado).
 - WhatsApp Cloud API (principal) con Twilio como fallback.
 - Postgres (o Supabase) para las entidades (activity, reservation, payment, audit_log).
 - Object Storage (S3 / DigitalOcean Spaces) para almacenar comprobantes.
-- OCR: Google Vision o AWS Textract para extracción robusta.
-- LLM: OpenAI gpt‑3.5 (o gpt‑4 si se requiere mayor precisión) invocado solo en casos no resueltos por reglas deterministas.
+- LLM: OpenAI gpt‑5 invocado solo en casos no resueltos por reglas deterministas.
 - Email: SendGrid / SES.
 - Logging: audit_log en DB + Sentry / Papertrail para errores.
 - Escalado humano: creación de tickets en DB y notificaciones Slack/email a operadores.
@@ -98,11 +97,12 @@ Cobertura de requisitos
 
 Trade‑offs
 - Coste inicial y dependencia de servicios cloud; justificado por mayor precisión y soporte a producción.
+- Incluir sincronización Sheets→DB añade complejidad: manejo de conflictos, validaciones y pruebas extra.
 
 Estimación aproximada
 - Nodos n8n: ~20–35.
-- Horas desarrollo: 160–260 h (4–6 semanas).
-- Entregables: workflows n8n, migraciones y scripts DB, docker-compose / IaC mínima, pruebas de integración, documentación operativa.
+- Horas desarrollo: 160–260 h (4–6 semanas). (Si se solicita el flujo Sheets→DB, añadir 16–40 h adicionales según tablas y validaciones requeridas.)
+- Entregables: workflows n8n, migraciones y scripts DB, docker-compose / IaC mínima, pruebas de integración, documentación operativa. Opcional: flujo Sheets→DB y/o forms web simples para edición por usuarios no técnicos.
 
 Recomendado para: despliegue en producción con acceso a la BBDD del cliente y requisitos de trazabilidad y seguridad.
 
@@ -113,10 +113,10 @@ Resumen: solución productizada con panel de control, auth, RAG para conocimient
 
 Componentes adicionales
 - Dashboard (Next.js) para gestión de proveedores, reservas y revisión de comprobantes.
+- Panel de control para configuraciones avanzadas
 - Auth y permisos (Supabase/Auth0/Keycloak) para controlar acceso.
 - RAG: Pinecone / Weaviate + pipeline ETL para documentos y FAQs (mejora respuestas LLM).
-- LLM premium (gpt‑4) para casos complejos y mejores justificaciones.
-- ML/Clasificador de fraude (opcional) entrenado con comprobantes históricos.
+- LLM (gpt‑5) para casos complejos y mejores justificaciones.
 - Observabilidad: Sentry, métricas (Prometheus/Grafana) y backups automáticos.
 - Alternativa multi‑dispositivo WhatsApp: whatsapp-web.js como opción (mayor mantenimiento).
 
@@ -129,8 +129,8 @@ Recomendado para: organización que requiere producto consolidado, panel adminis
 ---
 
 ## Mapeo rápido: cuál propuesta cumple qué requisitos
-- A: cubre requisitos funcionales mínimos; limitado en escalabilidad/seguridad.
-- B: cubre todo lo mínimo y es escalable para 500+ mensuales.
+- A: cubre requisitos funcionales mínimos; limitado en escalabilidad/seguridad; Ideal para despliegue en local.
+- B: cubre todo lo mínimo y es escalable.
 - C: añade panel, auth, RAG y producción hardened.
 
 ---
@@ -157,7 +157,6 @@ Recomendado para: organización que requiere producto consolidado, panel adminis
    - Credenciales WhatsApp (Meta/Twilio) o número de prueba.
    - Acceso a BBDD (si B/C) o Google Sheet de prueba (si A).
    - API key OpenAI.
-   - Preferencia OCR (Tesseract o cloud).
 3. Entrega: plan semanal, entregables y cronograma detallado.
 
 ---
