@@ -57,7 +57,7 @@ Componentes principales
 - OCR: Tesseract (contenedor Docker) para extracción inicial.
 - LLM: OpenAI gpt‑3.5 (invocado SOLO en casos ambiguos siguiendo el flujo híbrido OCR→LLM).
 - Email: SMTP (Gmail/SendGrid simple).
-- Escalado: crear ticket/registro en la DB y notificar operador por email.
+- Escalado: crear ticket/registro en la DB y notificar operador por email/telegram/slack.
 - Logging: audit_log simplificado en la DB + logs de n8n.
 
 Cobertura de requisitos
@@ -69,13 +69,14 @@ Trade‑offs
 - OCR local (Tesseract) tiene menor precisión respecto a OCR cloud; por eso llamamos al LLM solo cuando el OCR es ambiguo.
 - Dado que el cliente indica que ya tiene una BBDD, lo ideal es conectar a esa BBDD desde el inicio. Si el cliente no puede dar acceso inmediato, provisionar Supabase como entorno de desarrollo y edición manual es aceptable. En Propuesta A NO se desarrollará el flujo Google Sheets→DB (evita tiempo y coste extra). En su lugar se entregará una guía para que el cliente o su técnico actualicen clientes, proveedores, agentes y actividades en Supabase o en su BBDD.
 
-- Colas / Redis: NO se incluyen por defecto en Propuesta A (carga estimada baja). En su lugar se diseñarán workflows asíncronos e idempotentes que permitan añadir colas más adelante sin cambios mayores. Si el cliente desea activarlas desde el inicio, añadiría ~8–20 h adicionales para infra y configuración.
+- Colas / Redis: NO se incluyen por defecto en Propuesta A (carga estimada baja). En su lugar se diseñarán workflows asíncronos e idempotentes que permitan añadir colas más adelante sin cambios mayores. Si el cliente desea activarlas desde el inicio, añadiría ~8–20 h adicionales para infraestructura y configuración.
 
 Estimación aproximada
 - Nodos n8n: ~15–25.
-- Horas desarrollo: 80–140 h (2–4 semanas).
+- Estimación: (10 días – 18 días).
+- Precio: 200 USD
 - Entregables: export n8n workflow, README de despliegue, pruebas smoke y prompts base; guía paso a paso para que el cliente actualice datos en Supabase o en su BBDD (instrucciones para añadir/editar clientes, proveedores, agentes y actividades).
-- Costes operativos: API WhatsApp, OpenAI (uso reducido por invocar LLM solo en ~10–30% de comprobantes), hosting n8n.
+- Costes operativos: API WhatsApp, OpenAI, hosting n8n.
 
 Recomendado para: validar el flujo y la UX con mínima inversión; usar la BBDD del cliente cuando sea posible para evitar migraciones desde Sheets.
 
@@ -92,10 +93,10 @@ Componentes principales
 - LLM: OpenAI gpt‑5 invocado solo en casos no resueltos por reglas deterministas.
 - Email: SendGrid / SES.
 - Logging: audit_log en DB + Sentry / Papertrail para errores.
-- Escalado humano: creación de tickets en DB y notificaciones Slack/email a operadores.
+- Escalado humano: creación de tickets en DB y notificaciones email/telegram/slack a operadores.
 
 Cobertura de requisitos
-- Cubre todos los requisitos funcionales mínimos con mayor fiabilidad y trazabilidad; escalable para 500+ consultas/mes.
+- Cubre todos los requisitos funcionales mínimos con mayor fiabilidad y trazabilidad; escalable para 1000+ consultas/mes.
 
 Trade‑offs
 - Coste inicial y dependencia de servicios cloud; justificado por mayor precisión y soporte a producción.
@@ -105,7 +106,8 @@ Trade‑offs
 
 Estimación aproximada
 - Nodos n8n: ~20–35.
-- Horas desarrollo: 160–260 h (4–6 semanas). (Si se solicita el flujo Sheets→DB, añadir 16–40 h adicionales según tablas y validaciones requeridas.)
+- Horas desarrollo: 2–4 semanas
+- Precio: 350 USD
 - Entregables: workflows n8n, migraciones y scripts DB, docker-compose / IaC mínima, pruebas de integración, documentación operativa. Opcional: flujo Sheets→DB y/o forms web simples para edición por usuarios no técnicos.
 
 Recomendado para: despliegue en producción con acceso a la BBDD del cliente y requisitos de trazabilidad y seguridad.
@@ -122,12 +124,13 @@ Componentes adicionales
 - RAG: Pinecone / Weaviate + pipeline ETL para documentos y FAQs (mejora respuestas LLM).
 - LLM (gpt‑5) para casos complejos y mejores justificaciones.
 - Observabilidad: Sentry, métricas (Prometheus/Grafana) y backups automáticos.
-- Alternativa multi‑dispositivo WhatsApp: whatsapp-web.js como opción (mayor mantenimiento).
+- Alternativa a "API ws business Meta" multi‑dispositivo WhatsApp: whatsapp-web.js como opción (mayor mantenimiento).
 
 - Colas / Redis: en Propuesta C se incluyen colas y workers como parte del diseño por defecto (Redis, dead‑letter queues, workers separados y monitorización). Esto requiere configuración adicional y pruebas (estimado +24–60 h según requisitos de observabilidad y tuning).
 
 Estimación
-- Horas: 300–500 h (8–12 semanas).
+- Horas: (4–6 semanas).
+- Precio: 600 USD
 - Nodos n8n: 30–50.
 
 Recomendado para: organización que requiere producto consolidado, panel administrativo y escalabilidad a largo plazo.
