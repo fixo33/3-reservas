@@ -48,84 +48,83 @@ Breve: aquí están las 3 propuestas (empezando por la menos costosa), el mapeo 
 ---
 
 ## Propuesta A — Muy básica (Menor costo)
-Resumen: MVP rápido en n8n usando Google Sheets/Drive, OpenAI y Tesseract para validar flujo end-to-end barato.
+Resumen: MVP rápido y económico que prioriza validar el flujo end‑to‑end usando soluciones gestionadas económicas. Recomendado para pruebas controladas y validación de negocio.
 
 Componentes principales
-- n8n (self‑hosted o n8n cloud).
-- WhatsApp Cloud API o Twilio integrado vía nodos HTTP de n8n.
-- Google Sheets (datos de actividades, proveedores, reservas de prueba).
-- Google Drive para almacenar comprobantes.
-- OCR: Tesseract (contenedor simple).
-- LLM: OpenAI gpt-3.5 con prompts por idioma.
-- Email: SMTP (Gmail/SendGrid).
-- Escalado: registro en Sheets + notificación por email a operador.
-- Logging: eventos en Sheets + logs de n8n.
+- n8n (self‑hosted ligero o n8n cloud).
+- WhatsApp Cloud API o Twilio (nodo HTTP de n8n si hace falta).
+- Google Sheets como fuente de actividades/proveedores (fácil de editar por el cliente).
+- Google Drive para almacenar comprobantes (o carpeta local si prefieres).
+- OCR: Tesseract (contenedor Docker) para extracción inicial.
+- LLM: OpenAI gpt‑3.5 (llamado SOLO en casos ambiguos según el flujo híbrido OCR→LLM).
+- Email: SMTP (Gmail/SendGrid simple).
+- Escalado: marcar filas en Sheets y notificar operador por email.
+- Logging: eventos y audit_log simplificado en Sheets + logs de n8n.
 
 Cobertura de requisitos
-- Cubre la mayoría de requisitos funcionales mínimos. 
-- Validación de comprobantes: básica (OCR + matching importe); necesita tolerancia/umbral.
-- Multilingüe: via prompts.
-- No usa BBDD relacional de producción (Sheets sustituye temporalmente).
+- Cubre los requisitos funcionales mínimos (recepción/envío WhatsApp, respuestas automáticas, historial básico, confirmaciones y validación de comprobantes) usando la estrategia híbrida: OCR determinista → LLM solo en casos ambiguos.
+- Multilingüe: mediante prompts por idioma en el LLM.
 
 Trade‑offs
-- Muy barato y rápido pero menos seguro y no recomendable para alto volumen.
-- OCR y fiabilidad menor que servicios cloud.
+- Muy bajo coste e instalación rápida; no recomendado para cargas altas ni datos sensibles sin cifrado.
+- OCR local (Tesseract) tiene menor precisión vs OCR cloud; por eso llamamos al LLM solo cuando el OCR es ambiguo.
 
 Estimación aproximada
 - Nodos n8n: ~15–25.
 - Horas desarrollo: 80–140 h (2–4 semanas).
-- Entregables: export n8n workflow, scripts simples, README de despliegue, pruebas de smoke.
-- Costes operativos: WhatsApp API, OpenAI, servidor n8n (bajo).
+- Entregables: export n8n workflow, scripts de sync (Sheets ↔ placeholder), README de despliegue, pruebas smoke y prompts base.
+- Costes operativos: API WhatsApp, OpenAI (uso reducido por invocar LLM solo en ~10–30% de comprobantes), hosting n8n.
 
-Recomendado para: validar negocio y flujo con mínimo coste.
+Recomendado para: validar el flujo y la UX con mínima inversión y obtener datos reales para mejora posterior.
 
 ---
 
 ## Propuesta B — Intermedia (MVP robusto) — Recomendado para producción
-Resumen: integración directa con Postgres/Supabase, almacenamiento objeto (S3), OCR cloud y mejores prácticas de logging.
+Resumen: MVP de producción ligera, directo a Postgres/Supabase y object storage. Implementa el flujo híbrido con OCR cloud y LLM como segunda línea para casos ambiguos.
 
 Componentes principales
-- n8n (Docker / VPS).
-- WhatsApp Cloud API (principal) + Twilio fallback.
-- Postgres (o Supabase) para entidades reales.
-- Object Storage (S3 / DigitalOcean Spaces) para comprobantes.
-- OCR: Google Vision o AWS Textract.
-- LLM: OpenAI gpt-3.5 (o gpt-4 si se necesita mayor precisión).
+- n8n (Docker en VPS o contenedor gestionado).
+- WhatsApp Cloud API (principal) con Twilio como fallback.
+- Postgres (o Supabase) para las entidades (activity, reservation, payment, audit_log).
+- Object Storage (S3 / DigitalOcean Spaces) para almacenar comprobantes.
+- OCR: Google Vision o AWS Textract para extracción robusta.
+- LLM: OpenAI gpt‑3.5 (o gpt‑4 si se requiere mayor precisión) invocado solo en casos no resueltos por reglas deterministas.
 - Email: SendGrid / SES.
-- Logging: tabla audit_log + Sentry / Papertrail.
-- Escalado humano: tickets en DB + notificaciones Slack/email.
+- Logging: audit_log en DB + Sentry / Papertrail para errores.
+- Escalado humano: creación de tickets en DB y notificaciones Slack/email a operadores.
 
 Cobertura de requisitos
-- Cubre todos los requisitos mínimos de forma robusta.
-- Escalable para 500+ consultas/mes.
+- Cubre todos los requisitos funcionales mínimos con mayor fiabilidad y trazabilidad; escalable para 500+ consultas/mes.
 
 Trade‑offs
-- Coste inicial y dependencia de servicios cloud; mejor fiabilidad y seguridad.
+- Coste inicial y dependencia de servicios cloud; justificado por mayor precisión y soporte a producción.
 
 Estimación aproximada
 - Nodos n8n: ~20–35.
 - Horas desarrollo: 160–260 h (4–6 semanas).
-- Entregables: workflows n8n, scripts de migración, docker-compose / IaC mínima, pruebas de integración, documentación.
+- Entregables: workflows n8n, migraciones y scripts DB, docker-compose / IaC mínima, pruebas de integración, documentación operativa.
 
-Recomendado para: producción real con acceso a la BBDD del cliente.
+Recomendado para: despliegue en producción con acceso a la BBDD del cliente y requisitos de trazabilidad y seguridad.
 
 ---
 
 ## Propuesta C — Completa / Producto (Mayor coste)
-Resumen: producto completo con dashboard, auth, RAG, observabilidad y CI/CD.
+Resumen: solución productizada con panel de control, auth, RAG para conocimiento operativo, ML adicional para detección de fraude y observabilidad completa.
 
 Componentes adicionales
-- Dashboard (Next.js), Auth (Supabase/Auth0/Keycloak).
-- RAG en Pinecone / Weaviate + proceso ETL para docs.
-- LLM premium (gpt-4) si se requiere.
-- Observabilidad completa, backups y políticas de seguridad/retención.
-- Alternativa multi‑dispositivo WhatsApp: servidor whatsapp-web.js (más mantenimiento).
+- Dashboard (Next.js) para gestión de proveedores, reservas y revisión de comprobantes.
+- Auth y permisos (Supabase/Auth0/Keycloak) para controlar acceso.
+- RAG: Pinecone / Weaviate + pipeline ETL para documentos y FAQs (mejora respuestas LLM).
+- LLM premium (gpt‑4) para casos complejos y mejores justificaciones.
+- ML/Clasificador de fraude (opcional) entrenado con comprobantes históricos.
+- Observabilidad: Sentry, métricas (Prometheus/Grafana) y backups automáticos.
+- Alternativa multi‑dispositivo WhatsApp: whatsapp-web.js como opción (mayor mantenimiento).
 
 Estimación
 - Horas: 300–500 h (8–12 semanas).
 - Nodos n8n: 30–50.
 
-Recomendado para: empresa que quiere producto listo para escala y soporte a largo plazo.
+Recomendado para: organización que requiere producto consolidado, panel administrativo y escalabilidad a largo plazo.
 
 ---
 
