@@ -21,11 +21,12 @@ Desarrollar un sistema automatizado de gestión de reservas por WhatsApp, con pa
 - Confirmación automática de reservas por WhatsApp y email.
 - Historial completo de conversaciones y reservas.
 
-### 3.3. Procesamiento de pagos y comprobantes
+## 3.3. Procesamiento de pagos y comprobantes
 - Recepción y validación de comprobantes de pago (imagen).
 - Procesamiento OCR (Tesseract/servicio en la nube).
 - Almacenamiento seguro de comprobantes (Supabase Storage/S3).
 - Flujo de revisión manual para comprobantes dudosos.
+- La validación automática de pagos (especialmente BIZUM/transferencia) se abordará inicialmente como prueba de concepto (PoC), ya que depende de la disponibilidad de integraciones externas (API bancaria, acceso a notificaciones de email, etc.). Se evaluarán alternativas y, si no es viable la automatización total, se propondrá un flujo asistido o manual.
 
 ### 3.4. Comunicación con proveedores
 - Notificaciones automáticas por WhatsApp y email a proveedores.
@@ -68,12 +69,35 @@ Desarrollar un sistema automatizado de gestión de reservas por WhatsApp, con pa
 - Observabilidad y monitoreo activos.
 
 
-## 6. Entregables
-- Workflows n8n exportados.
-- Panel Next.js desplegable.
-- Infraestructura Docker Compose.
-- Documentación técnica y operativa.
-- Scripts de migración y configuración.
+
+## 6. Entregables y fases
+
+El desarrollo se organizará en 4 entregables/fases principales, cada uno con entregables funcionales y validables:
+
+**Fase 1: Núcleo del flujo de reservas (Semana 1-2)**
+- Integración WhatsApp (recepción/envío de mensajes, webhook)
+- Registro básico de reservas en la base de datos
+- Flujo principal de consulta y reserva (sin validación de pagos)
+- Demo de flujo básico funcionando
+
+**Fase 2: Validación de pagos y gestión de comprobantes (Semana 2-3)**
+- Solicitud y recepción de comprobantes de pago
+- Integración OCR y validación automática (PoC)
+- Almacenamiento seguro de comprobantes
+- Flujo de revisión manual
+- Informe de viabilidad y alternativas para la validación automática de pagos
+
+**Fase 3: Panel administrativo y comunicación con proveedores (Semana 3-4)**
+- Dashboard Next.js (visualización de reservas, pagos, logs)
+- Gestión de usuarios y autenticación
+- Notificaciones automáticas a proveedores (WhatsApp/email)
+- Búsqueda y filtrado en el panel
+
+**Fase 4: Observabilidad, RAG y cierre (Semana 4-6)**
+- Integración de observabilidad (Prometheus/Grafana)
+- Integración RAG y pipeline ETL
+- Pruebas de integración, smoke tests y documentación final
+- Entrega de scripts, infra y manuales
 
 ---
 
