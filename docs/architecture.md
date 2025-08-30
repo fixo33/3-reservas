@@ -1,6 +1,6 @@
 ---
 title: Sistema Automatizado de Reservas WhatsApp Fullstack Architecture Document
-version: 0.7.0
+version: 0.8.0
 date: 2025-08-30
 status: draft
 source: prd.md
@@ -50,6 +50,7 @@ Riesgos tempranos mitigados: sobrecarga n8n (solución: delimitar hasta dónde l
 | 2025-08-30 | 0.5.0   | Sección 5 API Specification (OpenAPI 3.1, endpoints REST, schemas Zod, auth/validation) | AI |
 | 2025-08-30 | 0.6.0   | Sección 6 Observability & Monitoring (métricas negocio/técnicas, dashboards, alerting, tracing) | AI |
 | 2025-08-30 | 0.7.0   | Sección 7 Security & Compliance (hardening, GDPR, threat model, incident response, auditing) | AI |
+| 2025-08-30 | 0.8.0   | Sección 8 Deployment & DevOps (CI/CD, infrastructure automation, environments, scaling) | AI |
 
 ## 1.3 Próximo Paso
 Confirmar/ajustar esta sección. Tras confirmación se generará: High Level Architecture (resumen técnico, opciones plataforma vs elección VPS, diagrama mermaid, patrones) para tu revisión.
@@ -2359,3 +2360,893 @@ enterprise_features:
 - Sección 8: Deployment & DevOps (CI/CD, infrastructure automation, environments).
 
 Fin Sección 7.
+
+<!-- 8. Deployment & DevOps -->
+## 8. Deployment & DevOps
+
+Objetivo: Definir estrategia completa de deployment, CI/CD, gestión de entornos e infraestructura como código para garantizar entregas confiables, rollbacks seguros y escalabilidad operativa del sistema de reservas WhatsApp.
+
+### 8.1 Principios DevOps
+- **Infrastructure as Code:** Toda infraestructura versionada y reproducible mediante Terraform + Docker Compose.
+- **GitOps Workflow:** Deployments automáticos triggered por merge a ramas específicas (main→production, develop→staging).
+- **Immutable Infrastructure:** Contenedores inmutables con versioning; rollback mediante cambio de image tag.
+- **Blue-Green Deployments:** Zero-downtime deployments con health checks y automatic rollback en caso de fallo.
+- **Environment Parity:** Máxima similitud entre staging y production para reducir "works on my machine".
+- **Observability-First Deployments:** Métricas y logs configurados antes que la aplicación; monitoring de deployment success.
+- **Security by Default:** Secrets management centralizado, images escaneadas, networks aisladas.
+- **Gradual Rollouts:** Feature flags para separar deployment de release; canary deployments para cambios críticos.
+
+### 8.2 Arquitectura de Entornos
+
+#### 8.2.1 Entornos y Propósito
+| Entorno | Propósito | Infrastructure | Data Strategy | Access |
+|---------|-----------|----------------|---------------|---------|
+| **Local** | Desarrollo individual | Docker Compose + SQLite/Postgres local | Synthetic data + DB seeds | Developer workstation |
+| **Development** | Integration testing continuo | Shared VPS + Supabase development project | Refreshed weekly from production subset | Team developers |
+| **Staging** | Pre-production validation | Production-like VPS + Supabase staging project | Production-like data (anonymized) | QA + Product team |
+| **Production** | Live system | Dedicated VPS + Supabase production project | Real customer data | Admin + monitoring only |
+
+#### 8.2.2 Environment Configuration Strategy
+```bash
+# Environment variables per service
+# Base configuration (docker-compose.yml)
+services:
+  api:
+    environment:
+      - NODE_ENV=${NODE_ENV:-development}
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
+      - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+      - WHATSAPP_ACCESS_TOKEN=${WHATSAPP_ACCESS_TOKEN}
+      - WHATSAPP_WEBHOOK_VERIFY_TOKEN=${WHATSAPP_WEBHOOK_VERIFY_TOKEN}
+      - JWT_SECRET=${JWT_SECRET}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+      - CORS_ORIGINS=${CORS_ORIGINS}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - METRICS_ENABLED=${METRICS_ENABLED:-true}
+
+  n8n:
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=${N8N_BASIC_AUTH_ACTIVE:-true}
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD}
+      - WEBHOOK_URL=${N8N_WEBHOOK_URL}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - EXECUTIONS_DATA_PRUNE=${N8N_EXECUTIONS_DATA_PRUNE:-true}
+      - EXECUTIONS_DATA_MAX_AGE=${N8N_EXECUTIONS_DATA_MAX_AGE:-336}
+```
+
+### 8.3 Containerization Strategy
+
+#### 8.3.1 Docker Images Optimization
+```dockerfile
+# api/Dockerfile (Multi-stage build)
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+COPY packages/shared-types ./packages/shared-types
+COPY apps/api ./apps/api
+RUN npm ci --only=production && \
+    npm run build:api
+
+FROM node:20-alpine AS runtime
+RUN apk add --no-cache dumb-init curl
+WORKDIR /app
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s \
+  CMD curl -f http://localhost:3000/health || exit 1
+ENTRYPOINT ["dumb-init", "node", "dist/main.js"]
+```
+
+#### 8.3.2 Docker Compose Structure
+```yaml
+# docker-compose.yml (Base configuration)
+version: '3.8'
+services:
+  reverse-proxy:
+    image: caddy:2.7-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      - NODE_ENV=production
+    volumes:
+      - ./logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  panel:
+    build:
+      context: .
+      dockerfile: apps/panel/Dockerfile
+    restart: unless-stopped
+
+  n8n:
+    image: n8nio/n8n:1.70.0
+    environment:
+      - N8N_HOST=n8n.${DOMAIN}
+      - WEBHOOK_URL=https://${DOMAIN}/webhook
+    volumes:
+      - n8n_data:/home/node/.n8n
+    restart: unless-stopped
+
+  ocr-worker:
+    build:
+      context: .
+      dockerfile: services/ocr/Dockerfile
+    environment:
+      - TESSERACT_CONFIG_DIR=/usr/share/tesseract-ocr/configs
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=30d'
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.0.0
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./infra/grafana/datasources:/etc/grafana/provisioning/datasources
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:2.9.0
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./infra/loki-config.yaml:/etc/loki/local-config.yaml
+      - loki_data:/loki
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:2.9.0
+    volumes:
+      - /var/log:/var/log:ro
+      - ./logs:/app/logs:ro
+      - ./infra/promtail-config.yaml:/etc/promtail/config.yml
+    command: -config.file=/etc/promtail/config.yml
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
+  n8n_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+
+networks:
+  default:
+    name: reservas-network
+```
+
+### 8.4 CI/CD Pipeline
+
+#### 8.4.1 GitHub Actions Workflow
+```yaml
+# .github/workflows/deploy.yml
+name: Deploy Reservas System
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Type check
+        run: npm run type-check
+      
+      - name: Lint
+        run: npm run lint
+      
+      - name: Unit tests
+        run: npm run test:unit
+      
+      - name: Integration tests
+        run: npm run test:integration
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_TEST_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_TEST_SERVICE_KEY }}
+      
+      - name: E2E tests
+        run: npm run test:e2e
+        env:
+          BASE_URL: http://localhost:3000
+
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+      
+      - name: Upload Trivy scan results
+        uses: github/codeql-action/upload-sarif@v2
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+  build-and-push:
+    needs: [test, security-scan]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    outputs:
+      image-digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Login to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix={{branch}}-
+            type=raw,value=latest,enable={{is_default_branch}}
+      
+      - name: Build and push Docker images
+        id: build
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          platforms: linux/amd64,linux/arm64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-staging:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/develop'
+    environment: staging
+    steps:
+      - name: Deploy to staging
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.STAGING_HOST }}
+          username: ${{ secrets.STAGING_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          script: |
+            cd /opt/reservas-staging
+            export IMAGE_TAG=develop-${{ github.sha }}
+            docker-compose pull
+            docker-compose up -d
+            
+            # Health check
+            timeout 60 bash -c 'until curl -f http://localhost/health; do sleep 2; done'
+            
+            # Run post-deployment tests
+            npm run test:smoke
+
+  deploy-production:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    steps:
+      - name: Deploy to production
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.PRODUCTION_HOST }}
+          username: ${{ secrets.PRODUCTION_USER }}
+          key: ${{ secrets.PRODUCTION_SSH_KEY }}
+          script: |
+            cd /opt/reservas-production
+            
+            # Blue-green deployment
+            export BLUE_IMAGE_TAG=latest-${{ github.sha }}
+            export GREEN_IMAGE_TAG=$(docker-compose images api --format "{{.Tag}}")
+            
+            # Deploy to blue environment
+            docker-compose -f docker-compose.blue.yml pull
+            docker-compose -f docker-compose.blue.yml up -d
+            
+            # Health check
+            timeout 60 bash -c 'until curl -f http://blue.localhost/health; do sleep 2; done'
+            
+            # Switch traffic to blue (update load balancer)
+            sed -i 's/green\.localhost/blue.localhost/g' /etc/caddy/Caddyfile
+            docker exec caddy caddy reload --config /etc/caddy/Caddyfile
+            
+            # Wait for traffic switch confirmation
+            sleep 30
+            
+            # Stop green environment
+            docker-compose -f docker-compose.green.yml down
+            
+            # Promote blue to green for next deployment
+            mv docker-compose.blue.yml docker-compose.green.yml
+```
+
+### 8.5 Infrastructure as Code
+
+#### 8.5.1 Terraform Configuration
+```hcl
+# infra/terraform/main.tf
+terraform {
+  required_version = ">= 1.9"
+  required_providers {
+    digitalocean = {
+      source  = "digitalocean/digitalocean"
+      version = "~> 2.0"
+    }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 4.0"
+    }
+  }
+  
+  backend "s3" {
+    bucket = "reservas-terraform-state"
+    key    = "infrastructure/terraform.tfstate"
+    region = "eu-west-1"
+  }
+}
+
+# VPS Configuration
+resource "digitalocean_droplet" "reservas_app" {
+  image     = "ubuntu-22-04-x64"
+  name      = "reservas-${var.environment}"
+  region    = "fra1"
+  size      = var.environment == "production" ? "s-4vcpu-8gb" : "s-2vcpu-4gb"
+  ssh_keys  = [digitalocean_ssh_key.terraform.id]
+  
+  user_data = file("${path.module}/cloud-init.yml")
+  
+  tags = [
+    "environment:${var.environment}",
+    "project:reservas",
+    "terraform:true"
+  ]
+}
+
+# Firewall Rules
+resource "digitalocean_firewall" "reservas_fw" {
+  name = "reservas-${var.environment}-fw"
+  
+  droplet_ids = [digitalocean_droplet.reservas_app.id]
+  
+  inbound_rule {
+    protocol         = "tcp"
+    port_range       = "22"
+    source_addresses = var.admin_ips
+  }
+  
+  inbound_rule {
+    protocol         = "tcp"
+    port_range       = "80"
+    source_addresses = ["0.0.0.0/0", "::/0"]
+  }
+  
+  inbound_rule {
+    protocol         = "tcp"
+    port_range       = "443"
+    source_addresses = ["0.0.0.0/0", "::/0"]
+  }
+  
+  outbound_rule {
+    protocol              = "tcp"
+    port_range            = "1-65535"
+    destination_addresses = ["0.0.0.0/0", "::/0"]
+  }
+}
+
+# DNS Configuration
+resource "cloudflare_record" "api" {
+  zone_id = var.cloudflare_zone_id
+  name    = var.environment == "production" ? "api" : "api-${var.environment}"
+  value   = digitalocean_droplet.reservas_app.ipv4_address
+  type    = "A"
+  proxied = true
+}
+
+resource "cloudflare_record" "panel" {
+  zone_id = var.cloudflare_zone_id
+  name    = var.environment == "production" ? "panel" : "panel-${var.environment}"
+  value   = digitalocean_droplet.reservas_app.ipv4_address
+  type    = "A"
+  proxied = true
+}
+```
+
+#### 8.5.2 Cloud-Init Configuration
+```yaml
+# infra/terraform/cloud-init.yml
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - docker.io
+  - docker-compose
+  - curl
+  - git
+  - fail2ban
+  - ufw
+
+users:
+  - name: deployer
+    groups: docker
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - ssh-rsa AAAAB3NzaC1yc2E... # Deployment key
+
+write_files:
+  - path: /etc/fail2ban/jail.local
+    content: |
+      [sshd]
+      enabled = true
+      port = 22
+      filter = sshd
+      logpath = /var/log/auth.log
+      maxretry = 3
+      bantime = 3600
+
+  - path: /opt/deploy.sh
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      set -e
+      cd /opt/reservas-${ENVIRONMENT}
+      git pull origin ${BRANCH}
+      docker-compose pull
+      docker-compose up -d
+      docker system prune -f
+
+runcmd:
+  - systemctl enable docker
+  - systemctl start docker
+  - ufw allow 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443/tcp
+  - ufw --force enable
+  - systemctl enable fail2ban
+  - systemctl start fail2ban
+  - mkdir -p /opt/reservas-production /opt/reservas-staging
+  - chown deployer:deployer /opt/reservas-*
+```
+
+### 8.6 Monitoring & Alerting in Deployment
+
+#### 8.6.1 Deployment Health Checks
+```bash
+#!/bin/bash
+# scripts/health-check.sh
+set -e
+
+ENVIRONMENT=${1:-production}
+BASE_URL=${2:-https://api.reservas.domain.com}
+TIMEOUT=${3:-60}
+
+echo "Running health checks for $ENVIRONMENT environment..."
+
+# API Health Check
+echo "Checking API health..."
+HEALTH_RESPONSE=$(curl -sf "$BASE_URL/health" | jq -r '.status')
+if [ "$HEALTH_RESPONSE" != "ok" ]; then
+  echo "❌ API health check failed"
+  exit 1
+fi
+echo "✅ API health check passed"
+
+# Database Connectivity
+echo "Checking database connectivity..."
+DB_HEALTH=$(curl -sf "$BASE_URL/health/detailed" | jq -r '.database.status')
+if [ "$DB_HEALTH" != "connected" ]; then
+  echo "❌ Database connectivity check failed"
+  exit 1
+fi
+echo "✅ Database connectivity check passed"
+
+# n8n Webhooks
+echo "Checking n8n webhook endpoint..."
+WEBHOOK_RESPONSE=$(curl -sf "$BASE_URL/webhooks/health" | jq -r '.status')
+if [ "$WEBHOOK_RESPONSE" != "ok" ]; then
+  echo "❌ n8n webhook check failed"
+  exit 1
+fi
+echo "✅ n8n webhook check passed"
+
+# Supabase Services
+echo "Checking Supabase integration..."
+SUPABASE_HEALTH=$(curl -sf "$BASE_URL/health/supabase" | jq -r '.auth.status')
+if [ "$SUPABASE_HEALTH" != "ok" ]; then
+  echo "❌ Supabase integration check failed"
+  exit 1
+fi
+echo "✅ Supabase integration check passed"
+
+echo "🎉 All health checks passed for $ENVIRONMENT environment"
+```
+
+#### 8.6.2 Deployment Alerts
+```yaml
+# infra/alertmanager/deployment-alerts.yml
+groups:
+- name: deployment
+  rules:
+  - alert: DeploymentFailed
+    expr: increase(deployment_failures_total[5m]) > 0
+    for: 0m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Deployment failed for {{ $labels.environment }}"
+      description: "Deployment to {{ $labels.environment }} failed. Check CI/CD logs."
+
+  - alert: HealthCheckFailed
+    expr: up{job="api"} == 0
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: "API health check failed"
+      description: "API service is down or not responding to health checks."
+
+  - alert: HighErrorRateAfterDeployment
+    expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.05
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: "High error rate detected after deployment"
+      description: "Error rate increased to {{ $value }}% after recent deployment."
+```
+
+### 8.7 Rollback Strategy
+
+#### 8.7.1 Automated Rollback Triggers
+```bash
+#!/bin/bash
+# scripts/auto-rollback.sh
+ENVIRONMENT=$1
+HEALTH_CHECK_URL=$2
+ERROR_THRESHOLD=0.05
+CHECK_DURATION=300 # 5 minutes
+
+echo "Monitoring deployment for automatic rollback..."
+
+for i in $(seq 1 $CHECK_DURATION); do
+  # Check error rate
+  ERROR_RATE=$(curl -s "http://prometheus:9090/api/v1/query?query=rate(http_requests_total{status=~\"5..\"}[1m])" | \
+    jq -r '.data.result[0].value[1] // 0')
+  
+  if (( $(echo "$ERROR_RATE > $ERROR_THRESHOLD" | bc -l) )); then
+    echo "❌ Error rate $ERROR_RATE exceeds threshold $ERROR_THRESHOLD"
+    echo "Initiating automatic rollback..."
+    
+    # Execute rollback
+    docker-compose -f docker-compose.green.yml up -d
+    
+    # Update load balancer
+    sed -i 's/blue\.localhost/green.localhost/g' /etc/caddy/Caddyfile
+    docker exec caddy caddy reload --config /etc/caddy/Caddyfile
+    
+    echo "✅ Rollback completed"
+    
+    # Send alert
+    curl -X POST "$SLACK_WEBHOOK_URL" \
+      -H 'Content-type: application/json' \
+      --data "{\"text\":\"🚨 Automatic rollback executed for $ENVIRONMENT due to high error rate\"}"
+    
+    exit 0
+  fi
+  
+  sleep 1
+done
+
+echo "✅ Deployment monitoring completed - no rollback needed"
+```
+
+### 8.8 Backup & Disaster Recovery
+
+#### 8.8.1 Database Backup Strategy
+```bash
+#!/bin/bash
+# scripts/backup-database.sh
+set -e
+
+ENVIRONMENT=${1:-production}
+BACKUP_RETENTION_DAYS=${2:-30}
+BACKUP_BUCKET="reservas-backups-${ENVIRONMENT}"
+
+echo "Starting database backup for $ENVIRONMENT..."
+
+# Create Supabase backup using pg_dump via API
+BACKUP_FILE="db-backup-$(date +%Y%m%d-%H%M%S).sql"
+BACKUP_PATH="/tmp/$BACKUP_FILE"
+
+# Execute backup (adjust based on Supabase backup method)
+pg_dump "$DATABASE_URL" > "$BACKUP_PATH"
+
+# Compress backup
+gzip "$BACKUP_PATH"
+COMPRESSED_BACKUP="${BACKUP_PATH}.gz"
+
+# Upload to cloud storage
+aws s3 cp "$COMPRESSED_BACKUP" "s3://$BACKUP_BUCKET/$BACKUP_FILE.gz"
+
+# Cleanup old backups
+aws s3 ls "s3://$BACKUP_BUCKET/" | \
+  awk '{print $4}' | \
+  head -n -$BACKUP_RETENTION_DAYS | \
+  xargs -I {} aws s3 rm "s3://$BACKUP_BUCKET/{}"
+
+# Cleanup local files
+rm -f "$COMPRESSED_BACKUP"
+
+echo "✅ Database backup completed: $BACKUP_FILE.gz"
+```
+
+#### 8.8.2 Configuration Backup
+```bash
+#!/bin/bash
+# scripts/backup-config.sh
+set -e
+
+ENVIRONMENT=$1
+CONFIG_BACKUP_BUCKET="reservas-config-backups"
+TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+
+echo "Backing up configuration for $ENVIRONMENT..."
+
+# Create temporary directory
+TEMP_DIR="/tmp/config-backup-$TIMESTAMP"
+mkdir -p "$TEMP_DIR"
+
+# Backup docker-compose files
+cp docker-compose*.yml "$TEMP_DIR/"
+
+# Backup environment files (exclude secrets)
+cp .env.example "$TEMP_DIR/"
+
+# Backup infrastructure configs
+cp -r infra/ "$TEMP_DIR/"
+
+# Backup nginx/caddy configs
+cp -r proxy-config/ "$TEMP_DIR/" 2>/dev/null || true
+
+# Create archive
+tar -czf "/tmp/config-backup-${ENVIRONMENT}-${TIMESTAMP}.tar.gz" -C "$TEMP_DIR" .
+
+# Upload to cloud storage
+aws s3 cp "/tmp/config-backup-${ENVIRONMENT}-${TIMESTAMP}.tar.gz" \
+  "s3://$CONFIG_BACKUP_BUCKET/${ENVIRONMENT}/"
+
+# Cleanup
+rm -rf "$TEMP_DIR"
+rm -f "/tmp/config-backup-${ENVIRONMENT}-${TIMESTAMP}.tar.gz"
+
+echo "✅ Configuration backup completed"
+```
+
+### 8.9 Scaling Strategy
+
+#### 8.9.1 Horizontal Scaling Configuration
+```yaml
+# docker-compose.scale.yml (For high-load scenarios)
+version: '3.8'
+services:
+  api:
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+
+  n8n-worker:
+    image: n8nio/n8n:1.70.0
+    command: n8n worker
+    deploy:
+      replicas: 2
+    environment:
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - QUEUE_BULL_REDIS_HOST=redis
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7.2-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+```
+
+#### 8.9.2 Load Balancer Configuration
+```
+# infra/Caddyfile (Load balancing)
+{
+  email admin@reservas.domain.com
+}
+
+api.reservas.domain.com {
+  reverse_proxy {
+    to api-1:3000 api-2:3000 api-3:3000
+    health_uri /health
+    health_interval 30s
+    health_timeout 10s
+    lb_policy round_robin
+  }
+  
+  # Rate limiting
+  rate_limit {
+    zone api_limit
+    key {remote_ip}
+    events 100
+    window 1m
+  }
+  
+  # Logging for monitoring
+  log {
+    output file /var/log/caddy/api-access.log
+    format json
+  }
+}
+
+panel.reservas.domain.com {
+  reverse_proxy panel:3000
+  
+  # Static file caching
+  @static {
+    path *.js *.css *.png *.jpg *.jpeg *.gif *.ico *.svg *.woff *.woff2
+  }
+  header @static Cache-Control "public, max-age=31536000"
+}
+```
+
+### 8.10 Performance Monitoring & Optimization
+
+#### 8.10.1 Performance Budget Enforcement
+```yaml
+# .github/workflows/performance-budget.yml
+name: Performance Budget Check
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  lighthouse-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Build application
+        run: npm run build:panel
+      
+      - name: Start application
+        run: |
+          npm run start:panel &
+          sleep 30
+      
+      - name: Run Lighthouse CI
+        uses: treosh/lighthouse-ci-action@v9
+        with:
+          configPath: '.lighthouserc.js'
+          uploadArtifacts: true
+          temporaryPublicStorage: true
+        env:
+          LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
+```
+
+#### 8.10.2 Performance Budget Configuration
+```javascript
+// .lighthouserc.js
+module.exports = {
+  ci: {
+    collect: {
+      url: ['http://localhost:3000', 'http://localhost:3000/dashboard'],
+      startServerCommand: 'npm run start:panel',
+      numberOfRuns: 3,
+    },
+    assert: {
+      assertions: {
+        'categories:performance': ['warn', { minScore: 0.9 }],
+        'categories:accessibility': ['error', { minScore: 0.9 }],
+        'categories:best-practices': ['warn', { minScore: 0.9 }],
+        'categories:seo': ['warn', { minScore: 0.9 }],
+        'first-contentful-paint': ['warn', { maxNumericValue: 2000 }],
+        'largest-contentful-paint': ['error', { maxNumericValue: 4000 }],
+        'cumulative-layout-shift': ['warn', { maxNumericValue: 0.1 }],
+      },
+    },
+    upload: {
+      target: 'temporary-public-storage',
+    },
+  },
+};
+```
+
+### 8.11 Próximos Pasos
+- Implementar Terraform modules para reutilización entre entornos.
+- Configurar secrets management con HashiCorp Vault o AWS Secrets Manager.
+- Añadir chaos engineering tests (simular fallos de red, CPU spikes).
+- Implementar canary deployments con métricas automáticas de rollback.
+- Configurar disaster recovery cross-region para alta disponibilidad.
+- Sección 9: Testing Strategy (unit, integration, e2e, performance).
+
+Fin Sección 8.
