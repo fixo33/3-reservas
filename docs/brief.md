@@ -1,102 +1,57 @@
-Aquí tienes el documento preparado para el **Product Manager**. He consolidado todo el trabajo de análisis que hemos realizado, incluyendo el resumen del proyecto, los requisitos funcionales, la arquitectura de la solución, las estimaciones y el diagrama de flujo.
+# Brief — Agente Autónomo de Reservas (Opción C Seleccionada)
 
-Este documento servirá como la base para que el Product Manager pueda crear un **Product Requirement Document (PRD)** detallado.
+Este documento consolida el análisis y la decisión final de producto: **se ha seleccionado la Propuesta C** como base para el desarrollo del sistema automatizado de reservas. A continuación, se resumen los puntos clave y se alinean con el PRD definitivo.
 
------
 
-### **Entrega del Project Brief al Product Manager**
+## 1. Resumen Ejecutivo y Declaración del Problema
 
------
+- **Objetivo:** Desarrollar un sistema automatizado de gestión de reservas por WhatsApp, con panel administrativo, integración a base de datos, procesamiento de comprobantes, comunicación multicanal y observabilidad avanzada.
+- **Problema:** La gestión manual actual es ineficiente, poco trazable y no escalable, limitando el crecimiento y la calidad del servicio.
 
-Hola equipo,
+## 2. Solución Seleccionada (Propuesta C)
 
-Adjunto el **Project Brief** para el proyecto del **Agente Autónomo de Reservas** que hemos trabajado. Este documento consolida todo el análisis inicial del negocio, el usuario, los requisitos y la propuesta de solución técnica.
+- El sistema cubrirá la automatización de reservas, confirmaciones y pagos vía WhatsApp, centralizando la administración y monitoreo de operaciones.
+- Se implementará un panel Next.js, integración con Supabase/PostgreSQL, validación de pagos (PoC), notificaciones multicanal y observabilidad con Prometheus/Grafana.
+- El desarrollo se organizará en 4 fases: núcleo de reservas, validación de pagos, panel administrativo y observabilidad/RAG.
 
-El objetivo de esta entrega es que el equipo de Producto tome esta información y la refine en un `Product Requirement Document (PRD)`, definiendo las historias de usuario y la estrategia del producto de manera más detallada.
+## 3. Alcance Funcional y Requisitos
 
-A continuación, un resumen de los puntos clave del documento, así como el diagrama de flujo y las estimaciones.
+- Integración WhatsApp Cloud API (mensajes, imágenes, documentos, webhook, escalado a humano).
+- Registro y gestión de reservas en base de datos.
+- Consulta de disponibilidad, cálculo de precios y confirmación automática.
+- Procesamiento y validación de comprobantes de pago (OCR, revisión manual, PoC de automatización).
+- Notificaciones automáticas a proveedores (WhatsApp/email).
+- Panel administrativo (dashboard, gestión de usuarios, proveedores, actividades, operadores, logs).
+- Integración RAG y pipeline ETL para respuestas automáticas.
+- Observabilidad y monitoreo avanzado.
+- Infraestructura escalable y segura (Docker, Redis, migraciones, control de acceso, GDPR).
 
-#### **1. Resumen Ejecutivo y Declaración del Problema**
+## 4. Fases y Entregables
 
-  * **Objetivo:** Desarrollar un agente de reservas con **n8n** y IA para automatizar la gestión de consultas y reservas de actividades por WhatsApp, reemplazando el proceso manual del cliente.
-  * **Problema:** La gestión manual actual es ineficiente y no escalable, lo que limita el crecimiento del negocio.
+1. **Núcleo del flujo de reservas:** WhatsApp, registro en BDD, flujo principal sin pagos.
+2. **Validación de pagos y comprobantes:** Solicitud, OCR, almacenamiento, revisión manual, PoC automatización.
+3. **Panel administrativo y comunicación proveedores:** Dashboard, gestión de usuarios, notificaciones, búsqueda y filtrado.
+4. **Observabilidad, RAG y cierre:** Métricas, alertas, integración RAG, pruebas y documentación.
 
-#### **2. Propuesta de Solución (MVP)**
+## 5. Criterios de Aceptación
 
-  * El MVP se centrará en automatizar el flujo de consulta y reserva, incluyendo la validación de pagos.
-  * **Fases del MVP:**
-    1.  **Integración de Comunicación:** Conexión con la API de WhatsApp y un LLM para manejar las consultas.
-    2.  **Gestión de Reservas:** Conexión con la base de datos de actividades y un flujo para interactuar con los proveedores.
-    3.  **Validación de Pagos:** Implementación de un sistema para validar automáticamente los comprobantes de pago recibidos por WhatsApp.
+- Reserva registrada y confirmada automáticamente.
+- Comprobante procesado o marcado para revisión.
+- Notificaciones enviadas correctamente a clientes y proveedores.
+- Panel administrativo funcional y seguro.
+- Observabilidad y monitoreo activos.
 
-#### **3. Requisitos Funcionales y No Funcionales**
+## 6. Diagrama de Flujo General
 
-Se han identificado los siguientes requisitos, tanto los solicitados explícitamente por el cliente como los implícitos para una solución funcional:
-
-  * **Requisitos Funcionales:**
-      * Integración con la API de WhatsApp y un LLM.
-      * Manejo de consultas, reservas, y escalamiento a un humano.
-      * Conexión con la base de datos de actividades.
-      * Validación automática de comprobantes de pago.
-      * Envío de notificaciones por WhatsApp y correo electrónico.
-  * **Requisitos Implícitos:**
-      * Diseño escalable y robusto.
-      * Registro de errores y transacciones para depuración y seguimiento.
-      * Facilidad para agregar futuros idiomas o proveedores.
-
-#### **4. Arquitectura de la Solución y Estimaciones**
-
-  * **Arquitectura:** La solución se basa en **n8n** como orquestador, integrando servicios como la API de WhatsApp (ej. Twilio), una base de datos (Postgres), un LLM (ej. OpenAI), un servicio de validación de imágenes y un servicio de correo electrónico.
-  * **Nodos Estimados:** Se espera que el flujo principal de n8n requiera entre **20 a 30 nodos** para el MVP.
-  * **Tiempo Estimado:** El desarrollo del MVP se estima entre **6 y 9 semanas**.
-
-#### **5. Diagrama de Flujo del Proceso**
-
-He incluido un diagrama de flujo de trabajo de n8n para visualizar el proceso.
+El flujo general del sistema es el siguiente (alineado con el PRD):
 
 ```mermaid
-graph TD
-    A[Inicio: Mensaje de WhatsApp del Cliente] --> B{Webhook de Twilio};
-    B --> C[Analisis de Intencion con LLM];
-    C -->|Pregunta sobre actividad| D{Respuesta en Base de Datos?};
-    D -->|Si| E[Busqueda en Base de Datos];
-    E --> F[Generar Respuesta con LLM];
-    F --> G[Enviar Mensaje por WhatsApp];
-    G --> H[Fin];
-
-    D -->|No| I[Comunicacion con Proveedor por WhatsApp];
-    I --> J{Respuesta Recibida?};
-    J -->|Si| K[Generar Respuesta con LLM];
-    K --> G;
-    J -->|No| L[Escalar a Humano];
-
-    C -->|Deseo de Reservar| M[Solicitar Comprobante de Pago];
-    M --> N{Comprobante Recibido?};
-    N -->|Si| O[Validar Comprobante con Servicio de Terceros];
-    O -->|Pago Valido| P[Confirmar Reserva en BDD];
-    P --> Q[Enviar Email de Confirmacion al Cliente];
-    P --> R[Enviar WhatsApp de Confirmacion al Cliente];
-    P --> S[Enviar Email y WhatsApp al Proveedor];
-    S --> T[Fin];
-    
-    O -->|Pago No Valido| U[Enviar Mensaje de Error al Cliente];
-    U --> V[Fin];
-
-    style A fill:#D0E7F5
-    style B fill:#C1D8E9
-    style C fill:#E0F0E0
-    style E fill:#D0E7F5
-    style F fill:#E0F0E0
-    style I fill:#D0E7F5
-    style M fill:#D0E7F5
-    style P fill:#E0F0E0
-    style Q fill:#D0E7F5
-    style R fill:#D0E7F5
-    style S fill:#D0E7F5
-    style T fill:#C1D8E9
-    style U fill:#F5D0D0
-    style L fill:#F5D0D0
+... (ver PRD para diagramas completos de flujos y variaciones) ...
 ```
+
+---
+
+Este brief queda actualizado y alineado con la Propuesta C y el PRD final. Para detalles completos de flujos, fases y criterios, consultar `prd-propuesta-c.md`.
 
 He completado mi parte del trabajo. Por favor, revisa el documento y hazme saber si necesitas alguna aclaración o si quieres que te ayude a crear las primeras historias de usuario. Mi trabajo como **Analista** ha concluido por ahora.
 
