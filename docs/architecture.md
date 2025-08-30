@@ -1,6 +1,6 @@
 ---
 title: Sistema Automatizado de Reservas WhatsApp Fullstack Architecture Document
-version: 0.6.0
+version: 0.7.0
 date: 2025-08-30
 status: draft
 source: prd.md
@@ -49,6 +49,7 @@ Riesgos tempranos mitigados: sobrecarga n8n (solución: delimitar hasta dónde l
 | 2025-08-30 | 0.4.1   | Política retención comprobantes (opción 1) + hashes y expiración en payment_proofs | AI |
 | 2025-08-30 | 0.5.0   | Sección 5 API Specification (OpenAPI 3.1, endpoints REST, schemas Zod, auth/validation) | AI |
 | 2025-08-30 | 0.6.0   | Sección 6 Observability & Monitoring (métricas negocio/técnicas, dashboards, alerting, tracing) | AI |
+| 2025-08-30 | 0.7.0   | Sección 7 Security & Compliance (hardening, GDPR, threat model, incident response, auditing) | AI |
 
 ## 1.3 Próximo Paso
 Confirmar/ajustar esta sección. Tras confirmación se generará: High Level Architecture (resumen técnico, opciones plataforma vs elección VPS, diagrama mermaid, patrones) para tu revisión.
@@ -1630,3 +1631,731 @@ post_deploy_health_checks_total{service, check_type, result="pass|fail"}
 - Sección 7: Security & Compliance (hardening, GDPR, penetration testing).
 
 Fin Sección 6.
+
+<!-- 7. Security & Compliance -->
+## 7. Security & Compliance
+
+Objetivo: Definir estrategia integral de seguridad que proteja datos PII, cumpla con GDPR, implemente defensa en profundidad y establezca procedimientos de respuesta a incidentes. Enfoque pragmático adaptado al contexto (VPS + servicios gestionados) sin sobre-ingeniería temprana.
+
+### 7.1 Principios de Seguridad
+- **Defense in Depth:** Múltiples capas de protección (network, application, data, identity).
+- **Least Privilege:** Acceso mínimo necesario para cada rol y servicio.
+- **Zero Trust Network:** Validación explícita de todas las conexiones, incluso internas.
+- **Privacy by Design:** Minimización PII desde diseño; cifrado por defecto; retención controlada.
+- **Incident Response:** Procedimientos documentados para detección, contención y recuperación.
+- **Compliance as Code:** Políticas automatizadas donde sea posible (RLS, retention, access logs).
+- **Security Awareness:** Training básico para operadores del panel; documentación amenazas comunes.
+
+### 7.2 Threat Model & Risk Assessment
+
+#### 7.2.1 Assets Críticos
+| Asset | Valor | Impacto Compromiso | Probabilidad |
+|-------|-------|-------------------|-------------|
+| **Customer PII** (phone, name) | Alto | Regulatorio (GDPR) + reputacional | Medio |
+| **Payment Proofs** (comprobantes) | Alto | Financiero + legal (disputas) | Medio |
+| **Conversation History** | Medio | Privacidad + competitivo | Bajo |
+| **Provider Business Data** | Medio | Competitivo + operacional | Bajo |
+| **System Credentials** | Crítico | Acceso total + lateral movement | Alto |
+| **API Keys** (WhatsApp, Supabase) | Crítico | Interrupción servicio + costi | Medio |
+
+#### 7.2.2 Threat Actors & Attack Vectors
+```
+1. EXTERNAL ATTACKERS
+   - Web Application Attacks: SQLi, XSS, CSRF, API abuse
+   - Credential Stuffing: panel login, API keys exposure
+   - Data Exfiltration: scraping PII, payment proofs
+   
+2. INTERNAL THREATS
+   - Malicious Insiders: operators accessing unauthorized data
+   - Accidental Exposure: misconfiguración, logs verbose
+   
+3. SUPPLY CHAIN
+   - Dependency Vulnerabilities: npm packages, Docker images
+   - Third-party Service Compromise: Supabase, WhatsApp API
+   
+4. COMPLIANCE VIOLATIONS
+   - GDPR Non-compliance: retention excessive, consent missing
+   - Data Residency: almacenamiento fuera UE
+```
+
+#### 7.2.3 Risk Matrix
+```
+         Low Impact    Medium Impact    High Impact
+High Probability:    API DoS          Credential Leak   Customer PII Breach
+Med Probability:     Config Drift     Payment Fraud     Ransom/Encryption  
+Low Probability:     Minor Bugs       Service Outage    Full System Comp.
+```
+
+### 7.3 Network Security
+
+#### 7.3.1 VPS Hardening
+```yaml
+# Firewall rules (iptables/ufw)
+allowed_ports:
+  - 22: SSH (key-only, rate limited)
+  - 80: HTTP (redirect to HTTPS)
+  - 443: HTTPS (API, panel, webhooks)
+  - 3000: n8n UI (VPN/IP restricted)
+  - 9090: Prometheus (internal only)
+  - 3100: Grafana (auth required)
+
+blocked_by_default:
+  - All other inbound traffic
+  - All outbound except: 80, 443, 53 (DNS), 123 (NTP)
+
+ssh_hardening:
+  - PasswordAuthentication: no
+  - PermitRootLogin: no
+  - AllowUsers: deployer, monitoring
+  - MaxAuthTries: 3
+  - ClientAliveInterval: 300
+```
+
+#### 7.3.2 TLS/SSL Configuration
+```yaml
+# Reverse proxy TLS (Caddy/NGINX)
+tls_policy:
+  min_version: "1.2"
+  ciphers: "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384"
+  hsts: "max-age=31536000; includeSubDomains; preload"
+  
+certificates:
+  - type: "Let's Encrypt"
+    domains: ["api.reservas.domain.com", "panel.reservas.domain.com"]
+    auto_renewal: true
+    
+headers:
+  X-Frame-Options: "DENY"
+  X-Content-Type-Options: "nosniff"
+  X-XSS-Protection: "1; mode=block"
+  Referrer-Policy: "strict-origin-when-cross-origin"
+  Content-Security-Policy: "default-src 'self'; img-src 'self' data:; script-src 'self'"
+```
+
+#### 7.3.3 Internal Service Communication
+```yaml
+# Docker network isolation
+networks:
+  frontend:
+    - reverse-proxy
+    - panel (Next.js)
+  backend:
+    - api (NestJS)
+    - n8n
+    - ocr-worker
+  data:
+    - prometheus
+    - grafana
+    - loki
+  # Supabase: external managed (TLS required)
+
+service_auth:
+  - API ↔ Supabase: service role key (env var)
+  - n8n ↔ API: internal JWT (rotating)
+  - OCR ↔ API: shared secret (rotating)
+  - Monitoring: basic auth (Grafana) + IP restriction
+```
+
+### 7.4 Application Security
+
+#### 7.4.1 Authentication & Authorization
+```typescript
+// Multi-layer auth strategy
+interface SecurityConfig {
+  // Panel users (Supabase Auth)
+  panel: {
+    provider: 'supabase-auth';
+    mfa_required: boolean; // true for admin
+    session_timeout: '4h';
+    roles: ['admin', 'agent', 'viewer'];
+  };
+  
+  // API authentication
+  api: {
+    webhook_endpoints: {
+      whatsapp: 'signature_verification'; // Meta webhook signature
+      internal: 'bearer_jwt'; // Supabase service role
+    };
+    rate_limiting: {
+      global: '1000/hour';
+      per_ip: '100/hour';
+      per_user: '500/hour';
+    };
+  };
+  
+  // Service-to-service
+  internal: {
+    n8n_api: 'rotating_jwt'; // 24h rotation
+    ocr_worker: 'hmac_signature';
+    monitoring: 'basic_auth + ip_whitelist';
+  };
+}
+
+// Role-based access control (RBAC)
+const permissions = {
+  admin: ['*'], // Full access
+  agent: [
+    'reservations:read',
+    'reservations:update_status',
+    'customers:read',
+    'conversations:read',
+    'conversations:respond',
+    'payments:read'
+  ],
+  viewer: [
+    'reservations:read',
+    'customers:read',
+    'conversations:read',
+    'analytics:dashboard'
+  ]
+};
+```
+
+#### 7.4.2 Input Validation & Sanitization
+```typescript
+// API input validation layers
+const validationLayers = {
+  // 1. Schema validation (Zod)
+  schema: 'strict_typing + business_rules',
+  
+  // 2. Sanitization
+  sanitize: {
+    phone_numbers: 'e164_normalization',
+    text_content: 'html_entities + length_limits',
+    file_uploads: 'content_type + size + virus_scan',
+    ocr_results: 'pii_redaction + sensitive_pattern_detection'
+  },
+  
+  // 3. Business logic validation
+  business_rules: {
+    reservation_dates: 'future_only + availability_check',
+    payment_amounts: 'positive + currency_validation + fraud_detection',
+    file_size: 'max_10mb + allowed_extensions'
+  }
+};
+
+// SQL injection prevention
+const dbSecurity = {
+  query_builder: 'parameterized_queries_only', // Zod + Supabase client
+  raw_queries: 'prohibited_in_application',
+  connection: 'least_privilege_db_user',
+  rls: 'row_level_security_enabled' // Future Supabase RLS
+};
+```
+
+#### 7.4.3 File Upload Security
+```typescript
+// Payment proof upload hardening
+interface FileUploadSecurity {
+  validation: {
+    allowed_types: ['image/jpeg', 'image/png', 'application/pdf'];
+    max_size: 10 * 1024 * 1024; // 10MB
+    filename_sanitization: true;
+    content_type_verification: true; // Check magic bytes
+  };
+  
+  storage: {
+    bucket: 'payment-proofs-quarantine'; // Initial upload
+    virus_scan: 'clamav_integration'; // Before moving to main bucket
+    encryption: 'supabase_managed_kms';
+    signed_urls: {
+      upload: '15min_expiry';
+      download: '1hour_expiry + auth_required';
+    };
+  };
+  
+  processing: {
+    ocr_sandboxing: 'isolated_container';
+    metadata_extraction: 'exif_strip + file_analysis';
+    suspicious_content_detection: 'ml_based_fraud_detection';
+  };
+}
+```
+
+### 7.5 Data Protection & Privacy
+
+#### 7.5.1 GDPR Compliance Implementation
+```typescript
+// Data classification and handling
+interface GDPRCompliance {
+  data_categories: {
+    personal_data: {
+      fields: ['phone_e164', 'customer.name'];
+      legal_basis: 'legitimate_interest'; // Service provision
+      retention: '2_years_after_last_interaction';
+      processing_location: 'eu_only';
+    };
+    
+    special_categories: {
+      fields: []; // None currently
+      legal_basis: 'n/a';
+    };
+    
+    financial_data: {
+      fields: ['payment_proofs.storage_path', 'ocr_text'];
+      legal_basis: 'contract_performance';
+      retention: '7_years'; // Tax law requirement
+      encryption: 'required';
+    };
+    
+    metadata: {
+      fields: ['ip_addresses', 'user_agent', 'correlation_ids'];
+      legal_basis: 'legitimate_interest';
+      retention: '30_days';
+      pseudonymization: 'hash_with_salt';
+    };
+  };
+  
+  data_subject_rights: {
+    access: 'api_endpoint_gdpr_export';
+    rectification: 'customer_self_service + admin_panel';
+    erasure: 'soft_delete + anonymization_job';
+    portability: 'json_export_format';
+    objection: 'opt_out_flag + processing_halt';
+  };
+  
+  breach_notification: {
+    detection: 'automated_alerts + manual_reporting';
+    assessment: '72_hour_timeline';
+    notification: 'supervisory_authority + data_subjects';
+    documentation: 'incident_register + evidence_preservation';
+  };
+}
+```
+
+#### 7.5.2 PII Minimization & Pseudonymization
+```sql
+-- Database-level privacy controls
+CREATE OR REPLACE FUNCTION anonymize_customer_data(retention_days INT DEFAULT 730)
+RETURNS TABLE(processed_count INT) AS $$
+BEGIN
+  -- Pseudonymize old customer data
+  UPDATE customers 
+  SET 
+    phone_e164 = 'ANONYMIZED_' || id,
+    name = NULL
+  WHERE created_at < NOW() - INTERVAL '1 day' * retention_days
+    AND phone_e164 NOT LIKE 'ANONYMIZED_%';
+  
+  GET DIAGNOSTICS processed_count = ROW_COUNT;
+  
+  -- Keep phone_hash_sha256 for analytics (irreversible)
+  -- Audit log entry
+  INSERT INTO audit_log (entity_type, action, metadata)
+  VALUES ('customers', 'bulk_anonymization', 
+          jsonb_build_object('processed_count', processed_count));
+  
+  RETURN NEXT;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Log sanitization for PII
+CREATE OR REPLACE FUNCTION sanitize_log_entry(log_content TEXT)
+RETURNS TEXT AS $$
+BEGIN
+  -- Remove phone numbers (E.164 format)
+  log_content := regexp_replace(log_content, '\+[1-9]\d{1,14}', '***PHONE***', 'g');
+  
+  -- Remove potential IBAN/account numbers
+  log_content := regexp_replace(log_content, '[A-Z]{2}\d{2}[A-Z0-9]{4}\d{7}[A-Z0-9]{1,}', '***IBAN***', 'g');
+  
+  -- Remove email addresses
+  log_content := regexp_replace(log_content, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}', '***EMAIL***', 'g');
+  
+  RETURN log_content;
+END;
+$$ LANGUAGE plpgsql;
+```
+
+#### 7.5.3 Encryption Strategy
+```yaml
+encryption_layers:
+  # Data at rest
+  database: 'supabase_managed_encryption' # AES-256
+  file_storage: 'supabase_storage_encryption' # Customer-managed keys future
+  backups: 'encrypted_by_default'
+  
+  # Data in transit
+  api_calls: 'tls_1.3_minimum'
+  internal_services: 'tls_mutual_auth' # Future enhancement
+  webhook_payloads: 'https_only + signature_verification'
+  
+  # Application level
+  sensitive_fields:
+    - field: 'customers.phone_e164'
+      method: 'deterministic_encryption' # Future: search capability
+    - field: 'payment_proofs.ocr_text'
+      method: 'application_layer_encryption' # Before DB storage
+    - field: 'audit_log.diff'
+      method: 'envelope_encryption' # Separate key per record
+  
+  key_management:
+    provider: 'supabase_vault' # Initially; future: dedicated KMS
+    rotation: 'annual_automatic'
+    access_logging: 'all_key_operations'
+```
+
+### 7.6 Monitoring & Incident Response
+
+#### 7.6.1 Security Monitoring
+```yaml
+# Security-specific metrics and alerts
+security_metrics:
+  authentication:
+    - failed_login_attempts{user, ip, rate}
+    - successful_login_anomalies{user, location, time}
+    - session_duration_outliers{user, duration}
+    - mfa_bypass_attempts{user}
+  
+  authorization:
+    - privilege_escalation_attempts{user, requested_role}
+    - unauthorized_api_access{endpoint, user, ip}
+    - data_access_anomalies{table, user, row_count}
+  
+  data_protection:
+    - pii_access_events{table, user, query_type}
+    - gdpr_request_volume{type, status}
+    - data_export_size_anomalies{user, size_mb}
+    - encryption_key_usage{operation, frequency}
+  
+  infrastructure:
+    - unusual_network_connections{source_ip, destination, port}
+    - container_escape_attempts{container, user}
+    - file_system_modifications{path, process}
+    - resource_consumption_spikes{service, resource_type}
+
+# Automated threat detection
+intrusion_detection:
+  rate_limiting_violations:
+    threshold: '100_requests_per_minute'
+    action: 'temporary_ip_block'
+    duration: '15_minutes'
+  
+  sql_injection_patterns:
+    detection: 'query_analysis + pattern_matching'
+    action: 'block_request + alert_admin'
+  
+  credential_stuffing:
+    detection: 'failed_login_clustering'
+    threshold: '5_failures_per_ip_per_hour'
+    action: 'captcha_challenge + ip_slow_down'
+  
+  data_exfiltration:
+    detection: 'large_query_results + rapid_succession'
+    threshold: '1000_records_per_minute'
+    action: 'rate_limit + admin_notification'
+```
+
+#### 7.6.2 Incident Response Plan
+```yaml
+incident_classification:
+  P0_CRITICAL:
+    - Active data breach (PII exposed)
+    - Ransom/encryption attack
+    - Complete service unavailability
+    - Payment system compromise
+    
+  P1_HIGH:
+    - Unauthorized admin access
+    - API keys compromised  
+    - Data integrity issues
+    - Significant GDPR violation
+    
+  P2_MEDIUM:
+    - Repeated failed intrusion attempts
+    - Minor data exposure (non-PII)
+    - Service degradation
+    - Configuration drift
+    
+  P3_LOW:
+    - Single failed attack
+    - Minor compliance gap
+    - Performance issues
+    - Non-security bugs
+
+response_procedures:
+  detection:
+    automated: 'prometheus_alerts + log_analysis'
+    manual: 'user_reports + admin_observation'
+    
+  triage: # Within 15 minutes
+    assess_severity: 'impact_and_urgency_matrix'
+    initial_containment: 'isolate_affected_systems'
+    stakeholder_notification: 'admin_team + provider_contacts'
+    
+  investigation: # Within 2 hours
+    evidence_collection: 'logs + system_snapshots + network_captures'
+    root_cause_analysis: 'timeline_reconstruction + attack_vector_id'
+    impact_assessment: 'affected_data + customer_count + business_impact'
+    
+  containment: # Within 4 hours
+    system_isolation: 'network_segmentation + service_shutdown'
+    credential_rotation: 'api_keys + db_passwords + certificates'
+    patch_deployment: 'emergency_fixes + configuration_updates'
+    
+  recovery: # Within 24 hours
+    system_restoration: 'clean_backups + verified_integrity'
+    service_validation: 'functionality_tests + security_verification'
+    monitoring_enhancement: 'improved_detection + additional_alerts'
+    
+  post_incident: # Within 1 week
+    documentation: 'incident_report + lessons_learned'
+    compliance_notification: 'gdpr_breach_notification_if_required'
+    process_improvement: 'updated_procedures + training_updates'
+```
+
+### 7.7 Vulnerability Management
+
+#### 7.7.1 Dependency Scanning
+```yaml
+# Automated security scanning
+dependency_management:
+  npm_audit:
+    frequency: 'daily'
+    action: 'auto_fix_low_severity + alert_high_severity'
+    
+  docker_scanning:
+    base_images: 'official_images_only + security_updates'
+    vulnerability_db: 'trivy + grype'
+    policy: 'no_critical_vulnerabilities_in_production'
+    
+  infrastructure_scanning:
+    terraform: 'checkov + tfsec'
+    kubernetes: 'kube-bench + polaris' # Future if K8s adopted
+    
+security_policies:
+  dependency_updates:
+    critical: 'immediate_patching'
+    high: 'within_7_days'
+    medium: 'within_30_days'
+    low: 'next_maintenance_window'
+    
+  zero_day_response:
+    assessment: 'within_4_hours'
+    mitigation: 'temporary_workarounds + monitoring'
+    patching: 'emergency_deployment_process'
+```
+
+#### 7.7.2 Penetration Testing
+```yaml
+# Security testing strategy
+penetration_testing:
+  frequency: 'annual + after_major_releases'
+  scope:
+    - Web application (panel + API)
+    - Infrastructure (VPS + network)
+    - Social engineering (limited scope)
+  
+  methodology: 'OWASP_Testing_Guide + PTES'
+  
+  automated_scanning:
+    tools: ['OWASP ZAP', 'Nuclei', 'Nmap']
+    frequency: 'weekly'
+    integration: 'CI/CD pipeline + pre-deployment'
+  
+  findings_management:
+    triage: 'risk_based_prioritization'
+    tracking: 'issue_tracker + remediation_timeline'
+    verification: 'retest_after_fix + regression_testing'
+
+# Bug bounty program (future consideration)
+bug_bounty:
+  scope: 'public_endpoints + defined_assets'
+  exclusions: 'social_engineering + physical_access + third_party_services'
+  rewards: 'monetary_based_on_severity'
+  disclosure: 'coordinated_90_day_timeline'
+```
+
+### 7.8 Compliance Auditing
+
+#### 7.8.1 Audit Logging
+```typescript
+// Comprehensive audit trail
+interface AuditEvent {
+  event_id: string; // ULID
+  timestamp: string; // ISO 8601
+  actor: {
+    type: 'user' | 'system' | 'service';
+    id: string;
+    ip_address?: string; // Hashed for privacy
+    user_agent?: string;
+  };
+  
+  action: {
+    type: 'create' | 'read' | 'update' | 'delete' | 'login' | 'logout' | 'export';
+    resource: string; // 'customers', 'reservations', etc.
+    resource_id?: string;
+    details: Record<string, unknown>;
+  };
+  
+  result: {
+    status: 'success' | 'failure' | 'partial';
+    error_code?: string;
+    affected_records?: number;
+  };
+  
+  context: {
+    correlation_id: string;
+    session_id?: string;
+    api_version: string;
+    data_classification: 'public' | 'internal' | 'confidential' | 'restricted';
+  };
+}
+
+// Critical events requiring audit
+const auditableEvents = [
+  'customer.create', 'customer.update', 'customer.delete',
+  'payment_proof.upload', 'payment_proof.download', 'payment_proof.verify',
+  'reservation.status_change', 'reservation.cancel',
+  'user.login', 'user.logout', 'user.permission_change',
+  'data.export', 'data.anonymization', 'gdpr.request',
+  'system.configuration_change', 'security.incident'
+];
+```
+
+#### 7.8.2 Compliance Reporting
+```sql
+-- GDPR compliance queries
+-- Data processing inventory
+CREATE VIEW gdpr_data_inventory AS
+SELECT 
+  'customers' as table_name,
+  'personal_data' as category,
+  COUNT(*) as record_count,
+  MIN(created_at) as oldest_record,
+  MAX(created_at) as newest_record,
+  'legitimate_interest' as legal_basis,
+  '2_years' as retention_period
+FROM customers
+WHERE phone_e164 NOT LIKE 'ANONYMIZED_%'
+
+UNION ALL
+
+SELECT 
+  'payment_proofs' as table_name,
+  'financial_data' as category,
+  COUNT(*) as record_count,
+  MIN(created_at) as oldest_record,
+  MAX(created_at) as newest_record,
+  'contract_performance' as legal_basis,
+  '7_years' as retention_period
+FROM payment_proofs;
+
+-- Data subject requests tracking
+CREATE TABLE gdpr_requests (
+  id TEXT PRIMARY KEY,
+  request_type TEXT NOT NULL CHECK (request_type IN ('access', 'rectification', 'erasure', 'portability', 'objection')),
+  customer_id TEXT,
+  requester_email TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed', 'rejected')),
+  requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  completed_at TIMESTAMPTZ,
+  admin_notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Compliance monitoring
+SELECT 
+  DATE_TRUNC('month', requested_at) as month,
+  request_type,
+  COUNT(*) as request_count,
+  AVG(EXTRACT(EPOCH FROM (completed_at - requested_at))/86400) as avg_response_days
+FROM gdpr_requests 
+WHERE completed_at IS NOT NULL
+GROUP BY DATE_TRUNC('month', requested_at), request_type
+ORDER BY month DESC;
+```
+
+### 7.9 Security Training & Awareness
+
+#### 7.9.1 Team Training Program
+```yaml
+security_training:
+  all_team_members:
+    - GDPR basics and data handling
+    - Password security and MFA setup
+    - Phishing recognition and reporting
+    - Incident reporting procedures
+    
+  developers:
+    - Secure coding practices (OWASP Top 10)
+    - API security and input validation
+    - Dependency management and vulnerability scanning
+    - Infrastructure security best practices
+    
+  operators:
+    - Panel user management and permissions
+    - Data access logging and monitoring
+    - Customer data privacy requirements
+    - Incident response procedures
+    
+  frequency: 'quarterly_updates + annual_comprehensive'
+  
+  simulations:
+    phishing_tests: 'monthly_random_selection'
+    security_drills: 'quarterly_incident_response'
+    
+compliance_documentation:
+  policies:
+    - Data Protection Policy
+    - Information Security Policy  
+    - Incident Response Plan
+    - Acceptable Use Policy
+    
+  procedures:
+    - GDPR Data Subject Request Handling
+    - Security Incident Response
+    - Vulnerability Management
+    - Access Control Management
+    
+  review_cycle: 'annual_review + update_as_needed'
+```
+
+### 7.10 Future Security Enhancements
+
+#### 7.10.1 Advanced Security Features (Roadmap)
+```yaml
+# Phase 2 enhancements (6-12 months)
+advanced_features:
+  identity_management:
+    - Single Sign-On (SSO) integration
+    - Advanced MFA (hardware tokens)
+    - Just-in-time (JIT) access
+    
+  data_protection:
+    - Field-level encryption
+    - Customer-managed encryption keys
+    - Data loss prevention (DLP)
+    
+  threat_detection:
+    - Machine learning anomaly detection
+    - User behavior analytics (UBA)
+    - Advanced persistent threat (APT) detection
+    
+  compliance:
+    - SOC 2 Type II certification
+    - ISO 27001 preparation
+    - Additional privacy frameworks (CCPA, etc.)
+
+# Phase 3 enhancements (12+ months)
+enterprise_features:
+  security_operations:
+    - Security Operations Center (SOC)
+    - Security Information and Event Management (SIEM)
+    - Automated incident response (SOAR)
+    
+  governance:
+    - Risk management framework
+    - Third-party security assessments
+    - Supply chain security program
+```
+
+### 7.11 Próximos Pasos
+- Implementar configuración VPS hardening y firewall rules.
+- Configurar monitoring de seguridad (alertas intrusión, access anomalies).
+- Documentar procedimientos GDPR (data subject requests, breach notification).
+- Establecer rotación de credenciales y secrets management.
+- Planificar primera auditoría de seguridad externa (6 meses).
+- Sección 8: Deployment & DevOps (CI/CD, infrastructure automation, environments).
+
+Fin Sección 7.
