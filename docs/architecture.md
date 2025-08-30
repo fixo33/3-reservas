@@ -1,6 +1,6 @@
 ---
 title: Sistema Automatizado de Reservas WhatsApp Fullstack Architecture Document
-version: 0.4.1
+version: 0.6.0
 date: 2025-08-30
 status: draft
 source: prd.md
@@ -47,6 +47,8 @@ Riesgos tempranos mitigados: sobrecarga n8n (solución: delimitar hasta dónde l
 | 2025-08-30 | 0.3.3   | Actualización: adopción Next.js 15.x estable (features PPR/streaming) | AI |
 | 2025-08-30 | 0.4.0   | Sección 4 Data Models (entidades, DDL, interfaces, índices, FSM) | AI |
 | 2025-08-30 | 0.4.1   | Política retención comprobantes (opción 1) + hashes y expiración en payment_proofs | AI |
+| 2025-08-30 | 0.5.0   | Sección 5 API Specification (OpenAPI 3.1, endpoints REST, schemas Zod, auth/validation) | AI |
+| 2025-08-30 | 0.6.0   | Sección 6 Observability & Monitoring (métricas negocio/técnicas, dashboards, alerting, tracing) | AI |
 
 ## 1.3 Próximo Paso
 Confirmar/ajustar esta sección. Tras confirmación se generará: High Level Architecture (resumen técnico, opciones plataforma vs elección VPS, diagrama mermaid, patrones) para tu revisión.
@@ -471,4 +473,1160 @@ export interface AuditLog { id: number; entityType: string; entityId: string; ac
 
 Fin Sección 4.
 
-<!-- 5. API Specification (next) -->
+<!-- 5. API Specification -->
+## 5. API Specification
+
+Objetivo: Definir contratos REST OpenAPI 3.1 para interacción panel administrativo ↔ backend y n8n workflows ↔ backend. Organizado por dominios funcionales con esquemas Zod derivados de interfaces TypeScript. Incluye versionado, autenticación, manejo de errores estándar y patrones de paginación.
+
+### 5.1 Principios API Design
+- **RESTful Resource-Oriented:** Endpoints siguen convenciones REST estándar (GET, POST, PUT, DELETE) sobre recursos (`/reservations`, `/payments`).
+- **OpenAPI 3.1 Specification:** Documentación máquina-readable con generación automática de SDKs y validación request/response.
+- **Consistent Error Envelope:** Formato uniforme errores HTTP con `error_code`, `message`, `details` y `correlation_id`.
+- **Pagination Standards:** Cursor-based para recursos grandes (mensajes) y offset-based para listados pequeños (reservas por provider).
+- **Request/Response Validation:** Zod schemas en runtime + OpenAPI types en compile-time.
+- **API Versioning:** URL versioning (`/api/v1/`) con deprecation policy (6 meses notice).
+- **Authentication:** Bearer JWT (Supabase Auth) con scopes diferenciados por rol (admin, agent, webhook).
+- **Idempotency:** Headers `Idempotency-Key` para operaciones mutantes críticas (crear reserva, procesar pago).
+- **Rate Limiting:** Implementado en reverse proxy (future Redis-backed) con headers informativos.
+
+### 5.2 Base URL & Authentication
+```
+Base URL: https://api.reservas.domain.com/api/v1
+Authentication: Bearer <supabase_jwt_token>
+Content-Type: application/json
+```
+
+Roles y scopes:
+- `admin`: CRUD completo sobre todas las entidades + analytics endpoints.
+- `agent`: Lectura reservas/conversaciones + actualización estado reservas (no delete).
+- `webhook`: Solo endpoints específicos webhook (inbound messages, payment notifications).
+- `system`: Para workflows n8n (interno, service role key).
+
+### 5.3 Error Handling Standard
+Formato error uniforme:
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Los datos proporcionados son inválidos",
+    "details": {
+      "field_errors": {
+        "start_date": ["Fecha debe ser futura"],
+        "party_size": ["Debe ser mayor que 0"]
+      }
+    },
+    "correlation_id": "req_01HZ8K9XMWQT7R2F4YKGB3N5S7"
+  }
+}
+```
+
+HTTP Status Codes:
+- `200` OK, `201` Created, `204` No Content
+- `400` Bad Request (validación), `401` Unauthorized, `403` Forbidden, `404` Not Found
+- `409` Conflict (optimistic locking), `422` Unprocessable Entity (business rules)
+- `429` Too Many Requests, `500` Internal Server Error
+
+### 5.4 Endpoints por Dominio
+
+#### 5.4.1 Providers Management
+```
+GET    /providers                    # List providers (admin only)
+POST   /providers                    # Create provider (admin only)
+GET    /providers/{id}               # Get provider details
+PUT    /providers/{id}               # Update provider (admin only)
+DELETE /providers/{id}               # Delete provider (admin only)
+GET    /providers/{id}/activities    # List activities for provider
+GET    /providers/{id}/reservations  # List reservations for provider (paginated)
+```
+
+#### 5.4.2 Activities Management
+```
+GET    /activities                   # List activities (filtros: provider_id, available_date)
+POST   /activities                   # Create activity (admin only)
+GET    /activities/{id}              # Get activity details
+PUT    /activities/{id}              # Update activity (admin only)
+DELETE /activities/{id}              # Delete activity (admin only)
+GET    /activities/{id}/availability # Check availability for date range
+```
+
+#### 5.4.3 Customers Management
+```
+GET    /customers                    # List customers (admin/agent, search by phone_hash)
+POST   /customers                    # Create customer (usually via webhook)
+GET    /customers/{id}               # Get customer details
+PUT    /customers/{id}               # Update customer (minimal PII updates)
+GET    /customers/{id}/reservations  # Customer reservation history
+GET    /customers/{id}/conversations # Customer conversation history
+```
+
+#### 5.4.4 Reservations (Core Domain)
+```
+GET    /reservations                 # List reservations (filtros: status, provider_id, date_range)
+POST   /reservations                 # Create reservation (webhook/panel)
+GET    /reservations/{id}            # Get reservation details + related entities
+PUT    /reservations/{id}            # Update reservation (business rules validation)
+DELETE /reservations/{id}            # Cancel reservation (FSM transition)
+POST   /reservations/{id}/transitions # Execute state transition (con reason)
+GET    /reservations/{id}/state-history # Get FSM transition history
+POST   /reservations/{id}/confirm    # Confirm reservation (shortcut transition)
+POST   /reservations/{id}/cancel     # Cancel reservation (shortcut transition)
+```
+
+#### 5.4.5 Payments & Proofs
+```
+GET    /payments                     # List payments (filtros: status, reservation_id)
+POST   /payments                     # Create payment (via webhook typically)
+GET    /payments/{id}                # Get payment details
+PUT    /payments/{id}                # Update payment status
+GET    /payments/{id}/proofs         # List payment proofs for payment
+POST   /payments/{id}/proofs         # Upload payment proof (multipart)
+GET    /payment-proofs/{id}          # Get proof details + metadata
+PUT    /payment-proofs/{id}          # Update proof status (verification result)
+DELETE /payment-proofs/{id}          # Delete proof (before verification only)
+GET    /payment-proofs/{id}/download # Download proof file (signed URL)
+POST   /payment-proofs/{id}/verify   # Trigger OCR verification
+```
+
+#### 5.4.6 Conversations & Messages
+```
+GET    /conversations               # List conversations (filtros: customer_id, open)
+POST   /conversations               # Create conversation
+GET    /conversations/{id}          # Get conversation details
+PUT    /conversations/{id}          # Update conversation (close/reopen)
+GET    /conversations/{id}/messages # List messages (cursor paginated, desc order)
+POST   /conversations/{id}/messages # Send message (inbound/outbound)
+GET    /messages/{id}               # Get message details
+POST   /conversations/{id}/memory   # Store memory embedding
+GET    /conversations/{id}/memory   # Retrieve relevant memories (vector search)
+```
+
+#### 5.4.7 Webhooks (External Integration)
+```
+POST   /webhooks/whatsapp           # WhatsApp Cloud API webhook
+POST   /webhooks/payment-gateway    # Payment gateway notifications
+GET    /webhooks/events             # List webhook events (admin debugging)
+POST   /webhooks/events/{id}/replay # Replay failed webhook event
+```
+
+#### 5.4.8 Analytics & Reporting
+```
+GET    /analytics/dashboard         # KPIs dashboard (reservations, revenue)
+GET    /analytics/reservations      # Reservation analytics (time series)
+GET    /analytics/conversations     # Conversation metrics (volume, resolution)
+GET    /analytics/payments          # Payment success rates, amounts
+```
+
+#### 5.4.9 System & Health
+```
+GET    /health                      # Health check (public)
+GET    /health/detailed             # Detailed health (admin only)
+GET    /metrics                     # Prometheus metrics endpoint
+GET    /api-docs                    # OpenAPI 3.1 specification (public)
+```
+
+### 5.5 Request/Response Schemas (OpenAPI)
+
+#### 5.5.1 Reservation Schemas
+```yaml
+CreateReservationRequest:
+  type: object
+  required: [activity_id, customer_id, start_date, end_date, party_size]
+  properties:
+    activity_id: { type: string, pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
+    customer_id: { type: string, pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
+    start_date: { type: string, format: date }
+    end_date: { type: string, format: date }
+    party_size: { type: integer, minimum: 1, maximum: 20 }
+    notes: { type: string, maxLength: 500 }
+
+ReservationResponse:
+  type: object
+  properties:
+    id: { type: string }
+    activity_id: { type: string }
+    provider_id: { type: string }
+    customer_id: { type: string }
+    start_date: { type: string, format: date }
+    end_date: { type: string, format: date }
+    party_size: { type: integer }
+    status: { type: string, enum: [pending, awaiting_payment, payment_submitted, payment_verifying, confirmed, cancelled, expired] }
+    total_price_cents: { type: integer }
+    currency: { type: string, default: EUR }
+    expires_at: { type: string, format: date-time, nullable: true }
+    notes: { type: string, nullable: true }
+    version: { type: integer }
+    created_at: { type: string, format: date-time }
+    updated_at: { type: string, format: date-time }
+    # Expanded relations (optional)
+    activity: { $ref: '#/components/schemas/ActivityResponse' }
+    customer: { $ref: '#/components/schemas/CustomerResponse' }
+    payments: { type: array, items: { $ref: '#/components/schemas/PaymentResponse' } }
+
+TransitionReservationRequest:
+  type: object
+  required: [to_status]
+  properties:
+    to_status: { type: string, enum: [awaiting_payment, payment_submitted, confirmed, cancelled, expired] }
+    reason: { type: string, maxLength: 200 }
+    metadata: { type: object }
+```
+
+#### 5.5.2 Payment & Proof Schemas
+```yaml
+CreatePaymentRequest:
+  type: object
+  required: [reservation_id, amount_cents]
+  properties:
+    reservation_id: { type: string }
+    amount_cents: { type: integer, minimum: 1 }
+    currency: { type: string, default: EUR }
+    external_reference: { type: string, maxLength: 100 }
+
+PaymentResponse:
+  type: object
+  properties:
+    id: { type: string }
+    reservation_id: { type: string }
+    amount_cents: { type: integer }
+    currency: { type: string }
+    status: { type: string, enum: [pending, proof_received, verifying, confirmed, rejected] }
+    external_reference: { type: string, nullable: true }
+    version: { type: integer }
+    created_at: { type: string, format: date-time }
+    updated_at: { type: string, format: date-time }
+    proofs: { type: array, items: { $ref: '#/components/schemas/PaymentProofResponse' } }
+
+PaymentProofResponse:
+  type: object
+  properties:
+    id: { type: string }
+    payment_id: { type: string }
+    storage_path: { type: string }
+    sha256: { type: string }
+    phash: { type: string, nullable: true }
+    expires_at: { type: string, format: date-time }
+    ocr_text: { type: string, nullable: true }
+    status: { type: string, enum: [pending, verified, rejected] }
+    created_at: { type: string, format: date-time }
+    download_url: { type: string, format: uri, description: "Signed URL for file download" }
+```
+
+#### 5.5.3 Conversation & Message Schemas
+```yaml
+CreateConversationRequest:
+  type: object
+  required: [customer_id]
+  properties:
+    customer_id: { type: string }
+    provider_id: { type: string, nullable: true }
+    reservation_id: { type: string, nullable: true }
+
+MessageResponse:
+  type: object
+  properties:
+    id: { type: string }
+    conversation_id: { type: string }
+    role: { type: string, enum: [user, assistant, system, provider] }
+    direction: { type: string, enum: [inbound, outbound] }
+    content: { type: string }
+    created_at: { type: string, format: date-time }
+
+CreateMessageRequest:
+  type: object
+  required: [role, direction, content]
+  properties:
+    role: { type: string, enum: [user, assistant, system, provider] }
+    direction: { type: string, enum: [inbound, outbound] }
+    content: { type: string, maxLength: 2000 }
+    raw_payload: { type: object, description: "Original webhook payload" }
+```
+
+### 5.6 Pagination & Filtering
+
+#### 5.6.1 Cursor Pagination (Messages)
+```yaml
+MessageListResponse:
+  type: object
+  properties:
+    data: { type: array, items: { $ref: '#/components/schemas/MessageResponse' } }
+    pagination:
+      type: object
+      properties:
+        next_cursor: { type: string, nullable: true }
+        prev_cursor: { type: string, nullable: true }
+        has_more: { type: boolean }
+
+# Query parameters:
+# ?cursor=eyJjcmVhdGVkX2F0IjoiMjAyNS0wOC0zMFQxMDowMDowMFoiLCJpZCI6Im1zZ18uLi4ifQ&limit=50
+```
+
+#### 5.6.2 Offset Pagination (Reservations)
+```yaml
+ReservationListResponse:
+  type: object
+  properties:
+    data: { type: array, items: { $ref: '#/components/schemas/ReservationResponse' } }
+    pagination:
+      type: object
+      properties:
+        total: { type: integer }
+        page: { type: integer }
+        per_page: { type: integer }
+        total_pages: { type: integer }
+
+# Query parameters:
+# ?page=2&per_page=25&status=pending&provider_id=prov_123&start_date_gte=2025-09-01
+```
+
+### 5.7 OpenAPI 3.1 Spec Structure
+```yaml
+openapi: 3.1.0
+info:
+  title: Reservas WhatsApp API
+  version: 1.0.0
+  description: Backend API para sistema automatizado de reservas
+  contact:
+    name: API Support
+    email: dev@reservas.domain.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.reservas.domain.com/api/v1
+    description: Production server
+  - url: http://localhost:3000/api/v1
+    description: Development server
+
+security:
+  - BearerAuth: []
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Supabase JWT token"
+  
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      schema: { type: string, pattern: '^[a-zA-Z0-9_-]+$' }
+      description: "Client-generated unique key for idempotent operations"
+    
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      schema: { type: string }
+      description: "Request correlation ID for tracing"
+
+  responses:
+    UnauthorizedError:
+      description: Authentication required
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    
+    ConflictError:
+      description: Resource conflict (optimistic locking)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+            correlation_id: { type: string }
+```
+
+### 5.8 Zod Schema Mapping Strategy
+Para mantener consistencia TypeScript interfaces ↔ OpenAPI ↔ Runtime validation:
+
+```ts
+// shared-types/src/schemas/reservation.ts
+import { z } from 'zod';
+
+export const CreateReservationSchema = z.object({
+  activity_id: z.string().ulid(),
+  customer_id: z.string().ulid(),
+  start_date: z.string().date(),
+  end_date: z.string().date(),
+  party_size: z.number().int().min(1).max(20),
+  notes: z.string().max(500).optional()
+}).strict();
+
+export const ReservationSchema = z.object({
+  id: z.string().ulid(),
+  activity_id: z.string().ulid(),
+  provider_id: z.string().ulid(),
+  customer_id: z.string().ulid(),
+  start_date: z.string().date(),
+  end_date: z.string().date(),
+  party_size: z.number().int(),
+  status: z.enum(['pending', 'awaiting_payment', 'payment_submitted', 'payment_verifying', 'confirmed', 'cancelled', 'expired']),
+  total_price_cents: z.number().int().positive(),
+  currency: z.string().default('EUR'),
+  expires_at: z.string().datetime().nullable(),
+  notes: z.string().nullable(),
+  version: z.number().int(),
+  created_at: z.string().datetime(),
+  updated_at: z.string().datetime()
+});
+
+export type CreateReservationRequest = z.infer<typeof CreateReservationSchema>;
+export type Reservation = z.infer<typeof ReservationSchema>;
+```
+
+### 5.9 Middleware & Validation Pipeline
+```ts
+// api/src/common/validation.middleware.ts
+export function validateRequest(schema: ZodSchema) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    try {
+      req.body = schema.parse(req.body);
+      next();
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Request validation failed',
+            details: { field_errors: formatZodErrors(error) },
+            correlation_id: req.headers['x-correlation-id']
+          }
+        });
+      }
+      next(error);
+    }
+  };
+}
+
+// Usage in controller:
+@Post('/reservations')
+@UseGuards(AuthGuard)
+@UseInterceptors(validateRequest(CreateReservationSchema))
+async createReservation(@Body() data: CreateReservationRequest) {
+  // Implementation
+}
+```
+
+### 5.10 Authentication & Authorization
+```ts
+// api/src/auth/auth.guard.ts
+@Injectable()
+export class AuthGuard implements CanActivate {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest();
+    const token = extractTokenFromHeader(request);
+    
+    try {
+      const { data: user } = await supabase.auth.getUser(token);
+      request.user = user;
+      request.roles = await this.getRolesFromUser(user);
+      return true;
+    } catch {
+      throw new UnauthorizedException('Invalid token');
+    }
+  }
+}
+
+// Role-based access:
+@Roles('admin', 'agent')
+@UseGuards(AuthGuard, RolesGuard)
+```
+
+### 5.11 Rate Limiting & Idempotency
+```ts
+// api/src/common/idempotency.middleware.ts
+@Injectable()
+export class IdempotencyMiddleware implements NestMiddleware {
+  async use(req: Request, res: Response, next: NextFunction) {
+    const idempotencyKey = req.headers['idempotency-key'];
+    
+    if (idempotencyKey && ['POST', 'PUT', 'PATCH'].includes(req.method)) {
+      const cached = await this.redis.get(`idempotency:${idempotencyKey}`);
+      if (cached) {
+        const response = JSON.parse(cached);
+        return res.status(response.status).json(response.body);
+      }
+      
+      // Store response after processing
+      res.on('finish', () => {
+        this.redis.setex(`idempotency:${idempotencyKey}`, 3600, JSON.stringify({
+          status: res.statusCode,
+          body: res.locals.responseBody
+        }));
+      });
+    }
+    
+    next();
+  }
+}
+```
+
+### 5.12 Próximos Pasos
+- Implementar generación automática OpenAPI spec desde Zod schemas.
+- Configurar SDK generation para panel frontend (openapi-generator).
+- Añadir API testing suite (Postman/Insomnia collections).
+- Implementar circuit breaker para external services (WhatsApp API).
+- Configurar rate limiting avanzado con Redis.
+- Sección 6: Observability & Monitoring (métricas específicas, alerting).
+
+Fin Sección 5.
+
+<!-- 6. Observability & Monitoring -->
+## 6. Observability & Monitoring
+
+Objetivo: Definir estrategia completa de observabilidad que permita diagnóstico rápido, alerting proactivo y análisis de rendimiento del sistema. Basado en stack Prometheus + Grafana + Loki con métricas de negocio específicas y trazabilidad end-to-end mediante correlation IDs.
+
+### 6.1 Principios de Observabilidad
+- **Three Pillars:** Métricas (Prometheus), Logs (Loki + Pino), Traces (futuro Tempo/Jaeger).
+- **Business-First Metrics:** KPIs operativos (conversiones, SLA respuesta) antes que métricas puramente técnicas.
+- **Correlation IDs:** Propagación request-id desde webhook WhatsApp hasta completion workflows.
+- **Structured Logging:** JSON format con campos estándar (level, timestamp, correlation_id, component, action).
+- **Alert Fatigue Prevention:** Alertas actionables únicamente; escalation basado en severidad y horario.
+- **Self-Healing Where Possible:** Restart automático contenedores, retry automático failures transitorios.
+- **Performance Budgets:** Umbrales definidos para latencia API (<200ms p95), throughput mensajes, memoria/CPU.
+
+### 6.2 Métricas de Negocio (Business KPIs)
+
+#### 6.2.1 Métricas Core de Reservas
+```prometheus
+# Conversion funnel
+reservas_conversions_total{stage="inquiry|quote_sent|payment_requested|confirmed", provider_id}
+reservas_conversion_rate{from_stage, to_stage, provider_id}
+
+# Revenue tracking
+reservas_revenue_cents{provider_id, currency, status="confirmed|cancelled"}
+reservas_average_value_cents{provider_id, time_window="24h|7d|30d"}
+
+# Booking velocity
+reservas_created_total{provider_id, source="whatsapp|panel"}
+reservas_confirmed_duration_seconds{provider_id, quantile="0.5|0.95|0.99"}
+reservas_cancellation_rate{provider_id, reason="client|provider|timeout|system"}
+
+# Capacity utilization
+activities_capacity_utilization_ratio{activity_id, date}
+activities_overbooking_total{activity_id}
+```
+
+#### 6.2.2 Métricas Conversacionales
+```prometheus
+# Conversation engagement
+conversations_total{provider_id, initiated_by="customer|provider"}
+conversations_response_time_seconds{direction="inbound|outbound", quantile="0.5|0.95"}
+conversations_resolution_rate{provider_id, resolved_within="1h|4h|24h"}
+
+# Message volume and quality
+messages_total{direction="inbound|outbound", role="user|assistant|provider|system"}
+messages_sentiment_score{provider_id, sentiment="positive|neutral|negative"}
+conversations_average_length{provider_id, unit="messages|duration_minutes"}
+
+# Intent classification performance
+intents_classified_total{intent_label, confidence_bucket="high|medium|low"}
+intents_misclassification_rate{intent_label}
+```
+
+#### 6.2.3 Métricas de Pagos y Verificación
+```prometheus
+# Payment processing
+payments_total{status="pending|proof_received|confirmed|rejected", provider_id}
+payments_verification_duration_seconds{ocr_method="tesseract|manual", quantile="0.95"}
+payments_fraud_detection_total{result="clean|suspicious|blocked", risk_score_bucket}
+
+# OCR performance
+ocr_accuracy_rate{document_type="transfer|card_payment|other"}
+ocr_processing_duration_seconds{quantile="0.5|0.95"}
+payment_proofs_manual_review_rate{reason="ocr_failed|suspicious_amount|fraud_detected"}
+```
+
+### 6.3 Métricas Técnicas (System Performance)
+
+#### 6.3.1 API Performance
+```prometheus
+# Request metrics
+http_requests_total{method, endpoint, status_code}
+http_request_duration_seconds{method, endpoint, quantile="0.5|0.95|0.99"}
+http_requests_size_bytes{method, endpoint, quantile="0.95"}
+
+# Error tracking
+api_errors_total{endpoint, error_type="validation|auth|business|system"}
+api_circuit_breaker_state{service="whatsapp|email|ocr"}
+api_rate_limit_exceeded_total{client_type="panel|webhook|system"}
+
+# Database performance
+db_query_duration_seconds{operation="select|insert|update|delete", table, quantile="0.95"}
+db_connections_active{pool="api|n8n"}
+db_slow_queries_total{duration_threshold="1s|5s"}
+```
+
+#### 6.3.2 n8n Workflows
+```prometheus
+# Workflow execution
+n8n_workflows_executions_total{workflow_name, status="success|error|timeout"}
+n8n_workflow_duration_seconds{workflow_name, quantile="0.5|0.95"}
+n8n_nodes_executed_total{workflow_name, node_type, status="success|error"}
+
+# Queue and backlog
+n8n_queue_size{queue_type="incoming|ocr|notifications"}
+n8n_queue_processing_lag_seconds{queue_type}
+n8n_webhooks_received_total{source="whatsapp|payment_gateway", status="processed|failed"}
+```
+
+#### 6.3.3 Infrastructure
+```prometheus
+# Container resources
+container_cpu_usage_ratio{service="api|n8n|ocr|proxy"}
+container_memory_usage_bytes{service}
+container_restarts_total{service, reason="oom|crash|healthcheck"}
+
+# Supabase integration
+supabase_requests_total{operation="auth|db|storage", status_code}
+supabase_response_duration_seconds{operation, quantile="0.95"}
+supabase_storage_usage_bytes{bucket="payment-proofs"}
+
+# Vector operations
+pgvector_similarity_queries_total{table="memory_embeddings|intent_embeddings"}
+pgvector_index_size_bytes{table}
+pgvector_query_duration_seconds{table, quantile="0.95"}
+```
+
+### 6.4 Logging Strategy
+
+#### 6.4.1 Log Levels y Estructura
+```typescript
+// Structured logging format (Pino)
+interface LogEntry {
+  timestamp: string;
+  level: 'debug' | 'info' | 'warn' | 'error' | 'fatal';
+  correlation_id: string;
+  component: 'api' | 'n8n' | 'ocr' | 'proxy';
+  action: string; // 'reservation.create', 'payment.verify', 'message.send'
+  
+  // Business context
+  customer_id?: string;
+  reservation_id?: string;
+  provider_id?: string;
+  
+  // Technical context
+  duration_ms?: number;
+  error_code?: string;
+  user_agent?: string;
+  ip_address?: string; // hashed for privacy
+  
+  // PII-safe content
+  sanitized_content?: string; // OCR result with sensitive data masked
+  metadata?: Record<string, unknown>;
+}
+
+// Usage examples:
+logger.info({
+  correlation_id: 'req_01HZ8K9X...',
+  component: 'api',
+  action: 'reservation.create',
+  customer_id: 'cust_01HZ8K9X...',
+  provider_id: 'prov_01HZ8K9X...',
+  duration_ms: 156,
+  metadata: { party_size: 4, start_date: '2025-09-15' }
+}, 'Reservation created successfully');
+
+logger.error({
+  correlation_id: 'req_01HZ8K9Y...',
+  component: 'ocr',
+  action: 'payment_proof.process',
+  payment_id: 'pay_01HZ8K9Y...',
+  error_code: 'OCR_CONFIDENCE_LOW',
+  metadata: { confidence: 0.23, fallback: 'manual_review' }
+}, 'OCR processing failed, routing to manual review');
+```
+
+#### 6.4.2 Log Aggregation y Retention
+```yaml
+# Loki configuration
+loki:
+  ingester:
+    chunk_idle_period: 5m
+    chunk_retain_period: 30s
+    max_chunk_age: 1h
+  limits_config:
+    retention_period: 30d # API logs
+    ingestion_rate_mb: 16
+    ingestion_burst_size_mb: 32
+
+# Log streams and labels
+stream_labels:
+  - service: [api, n8n, ocr, proxy]
+  - level: [debug, info, warn, error, fatal]
+  - component: [auth, reservations, payments, conversations]
+  - environment: [development, staging, production]
+
+# Retention by criticality
+retention_policies:
+  audit_logs: 2y      # Business compliance
+  error_logs: 90d     # Debugging and analysis
+  access_logs: 30d    # Security monitoring
+  debug_logs: 7d      # Development troubleshooting
+```
+
+### 6.5 Dashboards Grafana
+
+#### 6.5.1 Business Dashboard (Reservas KPIs)
+```json
+{
+  "dashboard": {
+    "title": "Reservas Business Metrics",
+    "panels": [
+      {
+        "title": "Conversion Funnel (24h)",
+        "type": "stat",
+        "targets": [
+          "rate(reservas_conversions_total{stage=\"inquiry\"}[24h])",
+          "rate(reservas_conversions_total{stage=\"confirmed\"}[24h])"
+        ],
+        "thresholds": { "red": 0.1, "yellow": 0.3, "green": 0.5 }
+      },
+      {
+        "title": "Revenue Trend (7d)",
+        "type": "graph",
+        "targets": [
+          "sum(rate(reservas_revenue_cents{status=\"confirmed\"}[1h])) by (provider_id)"
+        ]
+      },
+      {
+        "title": "Response Time SLA",
+        "type": "heatmap",
+        "targets": [
+          "histogram_quantile(0.95, rate(conversations_response_time_seconds_bucket[5m]))"
+        ],
+        "alert": { "condition": "> 300s", "frequency": "5m" }
+      },
+      {
+        "title": "Payment Success Rate",
+        "type": "gauge",
+        "targets": [
+          "rate(payments_total{status=\"confirmed\"}[1h]) / rate(payments_total[1h])"
+        ]
+      }
+    ]
+  }
+}
+```
+
+#### 6.5.2 Technical Health Dashboard
+```json
+{
+  "dashboard": {
+    "title": "System Health & Performance",
+    "panels": [
+      {
+        "title": "API Latency (p95)",
+        "type": "graph",
+        "targets": [
+          "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) by (endpoint)"
+        ],
+        "alert": { "condition": "> 0.5s", "for": "2m" }
+      },
+      {
+        "title": "Error Rate by Service",
+        "type": "graph",
+        "targets": [
+          "rate(api_errors_total[5m]) by (endpoint, error_type)"
+        ]
+      },
+      {
+        "title": "n8n Workflow Health",
+        "type": "table",
+        "targets": [
+          "rate(n8n_workflows_executions_total{status=\"error\"}[5m]) by (workflow_name)"
+        ]
+      },
+      {
+        "title": "Resource Utilization",
+        "type": "graph",
+        "targets": [
+          "container_cpu_usage_ratio by (service)",
+          "container_memory_usage_bytes by (service)"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### 6.6 Alerting Strategy
+
+#### 6.6.1 Critical Business Alerts
+```yaml
+groups:
+- name: business_critical
+  rules:
+  - alert: ReservationConversionDropped
+    expr: |
+      (
+        rate(reservas_conversions_total{stage="confirmed"}[1h]) /
+        rate(reservas_conversions_total{stage="inquiry"}[1h])
+      ) < 0.1
+    for: 10m
+    severity: critical
+    summary: "Conversion rate dropped below 10%"
+    description: "Only {{$value}}% of inquiries converting to confirmed reservations"
+    
+  - alert: PaymentVerificationBacklog
+    expr: n8n_queue_size{queue_type="ocr"} > 20
+    for: 5m
+    severity: warning
+    summary: "Payment verification queue building up"
+    
+  - alert: CustomerResponseSLABreach
+    expr: |
+      histogram_quantile(0.95, 
+        rate(conversations_response_time_seconds_bucket{direction="outbound"}[5m])
+      ) > 300
+    for: 2m
+    severity: critical
+    summary: "Customer response time SLA breached (>5min p95)"
+```
+
+#### 6.6.2 Technical System Alerts
+```yaml
+- name: system_health
+  rules:
+  - alert: APIHighErrorRate
+    expr: |
+      rate(api_errors_total[5m]) / rate(http_requests_total[5m]) > 0.05
+    for: 2m
+    severity: critical
+    summary: "API error rate >5%"
+    
+  - alert: DatabaseSlowQueries
+    expr: rate(db_slow_queries_total{duration_threshold="5s"}[5m]) > 1
+    for: 1m
+    severity: warning
+    summary: "Database experiencing slow queries"
+    
+  - alert: SupabaseConnectivityIssue
+    expr: |
+      rate(supabase_requests_total{status_code=~"5.."}[5m]) > 0.1
+    for: 30s
+    severity: critical
+    summary: "Supabase connectivity degraded"
+    
+  - alert: ContainerRestartLoop
+    expr: rate(container_restarts_total[10m]) > 0.1
+    for: 0s # Immediate alert
+    severity: critical
+    summary: "Container {{$labels.service}} restarting frequently"
+```
+
+### 6.7 Tracing & Distributed Requests
+
+#### 6.7.1 Correlation ID Propagation
+```typescript
+// Middleware correlation ID
+export class CorrelationMiddleware implements NestMiddleware {
+  use(req: Request, res: Response, next: NextFunction) {
+    const correlationId = req.headers['x-correlation-id'] as string || 
+                         `req_${ulid()}`;
+    
+    req.correlationId = correlationId;
+    res.setHeader('X-Correlation-ID', correlationId);
+    
+    // Inject into AsyncLocalStorage for automatic propagation
+    this.asyncLocalStorage.run({ correlationId }, () => {
+      next();
+    });
+  }
+}
+
+// n8n workflow correlation
+const webhookData = {
+  correlationId: headers['x-correlation-id'],
+  originalPayload: body,
+  timestamp: new Date().toISOString()
+};
+
+// Database audit with correlation
+await auditLog.create({
+  entity_type: 'reservation',
+  entity_id: reservation.id,
+  action: 'status_transition',
+  correlation_id: correlationId,
+  metadata: { from: 'pending', to: 'confirmed' }
+});
+```
+
+#### 6.7.2 Performance Profiling
+```typescript
+// Request timing middleware
+export class TimingMiddleware implements NestMiddleware {
+  use(req: Request, res: Response, next: NextFunction) {
+    const startTime = process.hrtime.bigint();
+    
+    res.on('finish', () => {
+      const duration = Number(process.hrtime.bigint() - startTime) / 1e6; // ms
+      
+      // Prometheus metric
+      httpRequestDuration.observe(
+        { method: req.method, endpoint: req.route?.path, status: res.statusCode },
+        duration / 1000 // seconds
+      );
+      
+      // Structured log
+      logger.info({
+        correlation_id: req.correlationId,
+        component: 'api',
+        action: 'request.completed',
+        duration_ms: Math.round(duration),
+        endpoint: req.route?.path,
+        status_code: res.statusCode,
+        user_agent: req.headers['user-agent']
+      }, `${req.method} ${req.route?.path} completed`);
+    });
+    
+    next();
+  }
+}
+```
+
+### 6.8 Health Checks & Circuit Breakers
+
+#### 6.8.1 Health Check Endpoints
+```typescript
+@Controller('health')
+export class HealthController {
+  @Get()
+  async basic(): Promise<{ status: string; timestamp: string }> {
+    return {
+      status: 'ok',
+      timestamp: new Date().toISOString()
+    };
+  }
+  
+  @Get('detailed')
+  @Roles('admin')
+  async detailed(): Promise<HealthCheckResult> {
+    const results = await Promise.allSettled([
+      this.checkDatabase(),
+      this.checkSupabase(),
+      this.checkRedis(),
+      this.checkN8n(),
+      this.checkOCRService()
+    ]);
+    
+    return {
+      status: results.every(r => r.status === 'fulfilled') ? 'healthy' : 'degraded',
+      timestamp: new Date().toISOString(),
+      checks: {
+        database: this.extractResult(results[0]),
+        supabase: this.extractResult(results[1]),
+        redis: this.extractResult(results[2]),
+        n8n: this.extractResult(results[3]),
+        ocr: this.extractResult(results[4])
+      }
+    };
+  }
+  
+  private async checkDatabase(): Promise<ServiceHealth> {
+    const start = Date.now();
+    try {
+      await this.db.raw('SELECT 1');
+      return {
+        status: 'healthy',
+        latency_ms: Date.now() - start,
+        message: 'Database connection OK'
+      };
+    } catch (error) {
+      return {
+        status: 'unhealthy',
+        latency_ms: Date.now() - start,
+        message: error.message
+      };
+    }
+  }
+}
+```
+
+#### 6.8.2 Circuit Breaker Implementation
+```typescript
+@Injectable()
+export class CircuitBreakerService {
+  private breakers = new Map<string, CircuitBreakerState>();
+  
+  async execute<T>(
+    serviceName: string,
+    operation: () => Promise<T>,
+    options: CircuitBreakerOptions = {}
+  ): Promise<T> {
+    const breaker = this.getOrCreateBreaker(serviceName, options);
+    
+    if (breaker.state === 'OPEN') {
+      if (Date.now() - breaker.lastFailureTime < breaker.timeout) {
+        throw new ServiceUnavailableException(`Circuit breaker OPEN for ${serviceName}`);
+      }
+      breaker.state = 'HALF_OPEN';
+    }
+    
+    try {
+      const result = await operation();
+      this.onSuccess(breaker);
+      return result;
+    } catch (error) {
+      this.onFailure(breaker);
+      throw error;
+    }
+  }
+  
+  private onFailure(breaker: CircuitBreakerState) {
+    breaker.failureCount++;
+    breaker.lastFailureTime = Date.now();
+    
+    if (breaker.failureCount >= breaker.failureThreshold) {
+      breaker.state = 'OPEN';
+      
+      // Emit metric
+      circuitBreakerState.set(
+        { service: breaker.serviceName },
+        breaker.state === 'OPEN' ? 1 : 0
+      );
+    }
+  }
+}
+```
+
+### 6.9 Performance Monitoring & Optimization
+
+#### 6.9.1 Database Query Analysis
+```sql
+-- Slow query monitoring (periodic execution)
+SELECT 
+  query,
+  calls,
+  total_time,
+  mean_time,
+  min_time,
+  max_time,
+  stddev_time,
+  rows
+FROM pg_stat_statements 
+WHERE calls > 100 
+  AND mean_time > 100  -- >100ms average
+ORDER BY mean_time DESC
+LIMIT 20;
+
+-- Index usage analysis
+SELECT 
+  schemaname,
+  tablename,
+  indexname,
+  idx_tup_read,
+  idx_tup_fetch,
+  CASE 
+    WHEN idx_tup_read = 0 THEN 0 
+    ELSE round((idx_tup_fetch::float / idx_tup_read) * 100, 2) 
+  END as efficiency_pct
+FROM pg_stat_user_indexes 
+WHERE idx_tup_read > 0
+ORDER BY efficiency_pct ASC;
+```
+
+#### 6.9.2 Vector Performance Monitoring
+```typescript
+// pgvector performance tracking
+export class VectorMetricsCollector {
+  async recordSimilarityQuery(
+    table: string,
+    queryVector: number[],
+    limit: number,
+    duration: number,
+    resultCount: number
+  ) {
+    // Prometheus metrics
+    pgvectorQueryDuration.observe(
+      { table, operation: 'similarity' },
+      duration / 1000
+    );
+    
+    pgvectorSimilarityQueries.inc({
+      table,
+      result_count_bucket: this.getBucket(resultCount, [0, 10, 50, 100])
+    });
+    
+    // Log slow queries
+    if (duration > 1000) { // >1s
+      logger.warn({
+        component: 'pgvector',
+        action: 'similarity_query.slow',
+        table,
+        duration_ms: duration,
+        limit,
+        result_count: resultCount,
+        vector_dimensions: queryVector.length
+      }, 'Slow vector similarity query detected');
+    }
+  }
+}
+```
+
+### 6.10 Deployment & Rollback Monitoring
+
+#### 6.10.1 Deployment Health Tracking
+```yaml
+# Deployment success metrics
+deployment_status{service, version, status="success|failed|rolled_back"}
+deployment_duration_seconds{service, stage="build|test|deploy"}
+
+# Canary deployment monitoring
+canary_error_rate{service, version}
+canary_latency_p95{service, version}
+canary_traffic_percentage{service}
+
+# Health check during deployment
+post_deploy_health_checks_total{service, check_type, result="pass|fail"}
+```
+
+#### 6.10.2 Rollback Triggers
+```yaml
+- name: deployment_health
+  rules:
+  - alert: CanaryDeploymentHighErrors
+    expr: |
+      rate(api_errors_total{version=~"canary.*"}[5m]) > 
+      rate(api_errors_total{version!~"canary.*"}[5m]) * 2
+    for: 2m
+    severity: critical
+    summary: "Canary deployment showing high error rates"
+    
+  - alert: PostDeploymentHealthFailing
+    expr: |
+      rate(post_deploy_health_checks_total{result="fail"}[5m]) > 0
+    for: 30s
+    severity: critical
+    summary: "Post-deployment health checks failing"
+```
+
+### 6.11 Próximos Pasos
+- Implementar distributed tracing con Tempo/Jaeger para workflows complejos.
+- Configurar automated anomaly detection (Prometheus + ML models).
+- Añadir synthetic monitoring (health checks externos).
+- Implementar chaos engineering (random failures para resilience testing).
+- Desarrollar runbooks automatizados para alertas comunes.
+- Sección 7: Security & Compliance (hardening, GDPR, penetration testing).
+
+Fin Sección 6.
