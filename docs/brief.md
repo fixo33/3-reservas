@@ -25,6 +25,8 @@ Este documento consolida el análisis y la decisión final de producto: **se ha 
 - Integración RAG y pipeline ETL para respuestas automáticas.
 - Observabilidad y monitoreo avanzado.
 - Infraestructura escalable y segura (Docker, Redis, migraciones, control de acceso, GDPR).
+- Multilenguaje inicial (ES/EN) para mensajes clave (plantillas parametrizadas).
+- Registro exhaustivo de eventos conversacionales y de reservas (auditoría y analítica).
 
 ## 4. Fases y Entregables
 
@@ -41,7 +43,45 @@ Este documento consolida el análisis y la decisión final de producto: **se ha 
 - Panel administrativo funcional y seguro.
 - Observabilidad y monitoreo activos.
 
-## 6. Diagrama de Flujo General
+## 6. Supuestos Principales
+- Acceso aprobado a WhatsApp Cloud API y credenciales configuradas antes de inicio Fase 1.
+- Proveedores responden a solicitudes de disponibilidad en < 2h (ventana laboral) durante MVP.
+- Base de datos (PostgreSQL/Supabase) ya provisionada o lista en Semana 1.
+- Volumen inicial < 50 conversaciones/día; escalado progresivo.
+- Validación automática de pagos limitada a PoC (no conciliación bancaria directa).
+- Equipo de operaciones disponible para revisión manual de comprobantes dudosos.
+
+## 7. Fuera de Alcance Inicial (MVP)
+- Automatización completa de conciliación bancaria / APIs bancarias.
+- Facturación fiscal y generación de factura oficial (se podrá añadir luego).
+- Marketplace multi-tenant (solo un operador interno).
+- Sistema de reputación avanzada de proveedores.
+- Soporte multimoneda.
+- Integración con CRM externo.
+- Cancelaciones con reembolso automático condicionado al clima (manual inicialmente).
+
+## 8. Riesgos y Mitigaciones
+| Riesgo | Impacto | Mitigación |
+|--------|---------|------------|
+| Retraso en confirmaciones de proveedores | Bloqueo de cierres de reserva | Recordatorio automático + fallback sugerir alternativas |
+| OCR impreciso en comprobantes | Falsos negativos/positivos | Umbral de confianza + cola de revisión manual |
+| Picos temporada alta | Lentitud / timeouts | Colas + métricas + autoscaling contenedor (manual v1) |
+| Discrepancias de precio manuales | Pérdida de confianza cliente | Pre-check precio + log discrepancias + plantilla disculpa |
+| Dependencia de un solo canal (WhatsApp) | Interrupción servicio | Plan futuro canal email/chat web; logs persistentes |
+| Datos personales (GDPR) | Riesgo cumplimiento | Minimizar PII en logs, cifrar emails, política retención |
+
+## 9. KPIs Iniciales
+- Conversión Conversación → Reserva Confirmada (%).
+- Tiempo medio: primer mensaje → solicitud de pago (min).
+- Tiempo medio: comprobante recibido → confirmación (min).
+- Ratio abandono tras solicitud de pago (%).
+- % pagos verificados automáticamente (PoC accuracy).
+- % conversaciones con escalado a humano.
+- Nº reprogramaciones / cancelaciones por causa.
+- % feedback / reseñas generadas post-actividad.
+- % mensajes sin clasificación de intención (calidad NL).
+
+## 10. Diagrama de Flujo General
 
 El flujo general del sistema es el siguiente (alineado con el PRD):
 
@@ -55,47 +95,11 @@ Este brief queda actualizado y alineado con la Propuesta C y el PRD final. Para 
 
 Anexo: El análisis detallado de patrones conversacionales, intenciones, entidades y modelo de estado se encuentra en `analisis-conversaciones.md` (referencia operativa para diseño del agente y dashboard).
 
-He completado mi parte del trabajo. Por favor, revisa el documento y hazme saber si necesitas alguna aclaración o si quieres que te ayude a crear las primeras historias de usuario. Mi trabajo como **Analista** ha concluido por ahora.
-
-¡Por supuesto! Es crucial definir los requisitos para asegurar que no se nos escape nada y que el proyecto cumpla con las expectativas. He analizado la información proporcionada y la he organizado en una lista clara de **requisitos funcionales**.
-
-Estos requisitos se dividen en dos categorías:
-
-1.  **Requisitos explícitos:** Aquellos que el cliente mencionó directamente en la publicación, comentarios o cuestionario.
-2.  **Requisitos implícitos:** Aquellos que son necesarios para que el sistema funcione correctamente, aunque el cliente no los haya solicitado de forma explícita. Por ejemplo, si el cliente pide que se envíen correos, el sistema necesita una integración de email, que es un requisito implícito.
+## Anexo A (Resumen de Requisitos Clave Operativos)
+- Intenciones iniciales: consulta actividad, disponibilidad, logística, iniciar reserva, pago, comprobante, discrepancia precio, reprogramación.
+- Estados de reserva: iniciado → pendiente_pago → validando_pago → confirmada → pre_evento → completada → post_seguimiento → cerrada.
+- Eventos críticos loggeados: message_received, payment_requested, payment_validated, reservation_confirmed, post_feedback_requested.
 
 ---
-
-### **Requisitos Funcionales del Proyecto**
-
-#### **1. Comunicación e Interacción con el Cliente**
-* El sistema debe recibir y enviar mensajes de WhatsApp a través de una API (ej. Twilio).
-* El agente debe responder a preguntas frecuentes sobre actividades y gestionar consultas.
-* El agente debe ser capaz de tomar decisiones autónomas en el flujo de reserva (confirmar, enviar seguimiento, etc.).
-* El agente debe poder escalarse a un humano en caso de no poder resolver una consulta.
-* El sistema debe guardar un historial de todas las conversaciones para seguimiento.
-* El agente debe enviar un WhatsApp de confirmación al cliente una vez que la reserva esté completada.
-* El agente debe ser multilingüe (español/inglés).
-
-#### **2. Gestión de Actividades y Proveedores**
-* El sistema debe conectarse a una base de datos existente de actividades.
-* El agente debe consultar la disponibilidad, precios y detalles de las actividades en la base de datos.
-* El agente debe comunicarse automáticamente por WhatsApp con los proveedores para confirmar o preguntar sobre una actividad.
-* El agente debe enviar un WhatsApp de confirmación al proveedor una vez que la reserva esté completada.
-* El agente debe enviar un email de confirmación al proveedor.
-
-#### **3. Gestión de Pagos y Notificaciones**
-* El agente debe guiar al cliente para que realice pagos a través de transferencia o BIZUM.
-* El agente debe solicitar y recibir un comprobante de pago (captura de pantalla).
-* El sistema debe validar automáticamente el comprobante de pago (importe y detalles) en el MVP.
-* El agente debe enviar un email de confirmación al cliente una vez que la reserva esté completada.
-* El sistema debe poder generar links de pago de Stripe de forma opcional.
-
-#### **4. Escalabilidad y Mantenimiento (Requisitos Implícitos)**
-* El flujo de `n8n` debe ser diseñado para ser **escalable y robusto**, permitiendo manejar un volumen alto de consultas (hasta 500+ al mes).
-* El sistema debe tener un diseño modular para poder agregar fácilmente nuevos proveedores, idiomas o métodos de pago en el futuro.
-* Se requerirá un sistema de **autenticación y permisos** para el acceso al dashboard futuro, asegurando que solo el cliente o su equipo puedan ver las métricas y el historial.
-* El sistema debe tener un sistema de **registro de errores (logging)** para facilitar el mantenimiento y la depuración por parte del equipo del cliente.
-* El proyecto requerirá un **repositorio de código** (ej. GitHub) para gestionar el código de `n8n` y las integraciones, facilitando el trabajo del equipo de desarrollo y el mantenimiento.
 
 ---
