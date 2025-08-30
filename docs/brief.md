@@ -53,6 +53,8 @@ El flujo general del sistema es el siguiente (alineado con el PRD):
 
 Este brief queda actualizado y alineado con la Propuesta C y el PRD final. Para detalles completos de flujos, fases y criterios, consultar `prd-propuesta-c.md`.
 
+Anexo: El análisis detallado de patrones conversacionales, intenciones, entidades y modelo de estado se encuentra en `analisis-conversaciones.md` (referencia operativa para diseño del agente y dashboard).
+
 He completado mi parte del trabajo. Por favor, revisa el documento y hazme saber si necesitas alguna aclaración o si quieres que te ayude a crear las primeras historias de usuario. Mi trabajo como **Analista** ha concluido por ahora.
 
 ¡Por supuesto! Es crucial definir los requisitos para asegurar que no se nos escape nada y que el proyecto cumpla con las expectativas. He analizado la información proporcionada y la he organizado en una lista clara de **requisitos funcionales**.
