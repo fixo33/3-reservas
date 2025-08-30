@@ -1,0 +1,171 @@
+---
+title: PRD – Sistema Automatizado de Reservas (Versión Estándar)
+version: 1.0.0
+date: 2025-08-30
+status: draft
+owner: Producto
+sources:
+  - brief.md
+  - prd-propuesta-c.md
+  - analisis-conversaciones.md
+  - entities-mvp.md
+  - flujos-interacciones-clientes.md
+---
+
+# 1. Resumen Ejecutivo
+Construir un sistema automatizado para gestionar reservas de actividades vía WhatsApp (MVP canal único) con panel administrativo, validación básica de pagos mediante OCR + revisión manual, comunicación a proveedores y observabilidad. Objetivo: reducir fricción operativa, aumentar conversión y garantizar trazabilidad extremo a extremo.
+
+# 2. Problema / Oportunidad
+- Operación manual actual → alta carga, inconsistencias y poca visibilidad.
+- Falta de trazabilidad (mensajes dispersos, comprobantes sin estructurar).
+- Escalabilidad limitada (crecimiento de conversaciones sin tooling ni automatización de estados/pagos).
+
+# 3. Objetivos (SMART)
+1. Automatizar ≥60% de interacciones estándar hasta la solicitud de pago en el primer mes post-MVP.
+2. Reducir tiempo medio primer mensaje → solicitud de pago a <12 min (p90) tras mes 2.
+3. Lograr verificación (automática + manual) del 95% de comprobantes en <120 min laborales.
+4. Aumentar ratio conversación→reserva confirmada al ≥35% (base desconocida, establecer línea en semana 2).
+
+# 4. KPIs Principales
+- Conversión funnel: lead → calificado → reserva iniciada → pago solicitado → pago recibido → reserva confirmada.
+- Tiempos: (a) inicio→solicitud pago, (b) comprobante→confirmación.
+- % pagos verificados automáticamente (OCR + heurística) vs manual.
+- % escalados a humano / causas.
+- Ratio discrepancias de precio detectadas.
+- % mensajes sin clasificación de intención (calidad NL pipeline).
+
+# 5. Alcance Funcional (In / Out MVP)
+IN (MVP):
+- Webhook WhatsApp Cloud API: recepción/envío texto + media (imágenes comprobante).
+- Detección básica de intención + extracción slots principales (actividad, fecha, nº personas, email, método pago, comprobante sí/no).
+- Flujo núcleo reserva hasta confirmación (estados: pending → awaiting_payment → payment_received → confirmed).
+- Registro estructurado de reservas, pagos, comprobantes, mensajes y eventos.
+- Panel mínimo (Next.js) lectura: listado reservas, detalle, estado pago, comprobante + logs.
+- Notificación proveedor (WhatsApp/email) al confirmar.
+- OCR PoC (Tesseract/local o API) + heurística importe = esperado ± tolerancia.
+- Observabilidad básica: métricas clave (conteo eventos, latencia pasos) + logs estructurados.
+- Seguridad mínima: control acceso panel (roles: operator, admin) + retención comprobantes.
+
+OUT (Futuro / No MVP inmediato):
+- Conciliación bancaria real / integración API bancaria.
+- Marketplace multi-tenant / multi-operador externo.
+- Pagos Stripe / links inteligentes (fase posterior).
+- Facturación fiscal oficial.
+- Multicanal completo (email inbound, webchat) – solo outbound email MVP.
+- Reembolsos automáticos según clima.
+- Sistema reputación proveedores.
+- Soporte multimoneda.
+
+# 6. Usuarios / Personas
+- Operador interno: gestiona incidencias, valida pagos dudosos, reprograma.
+- Administrador: configura actividades, proveedores, usuarios y revisa métricas.
+- Cliente final: interactúa por WhatsApp para informarse y reservar.
+- Proveedor: recibe notificaciones de reserva confirmada (pasivo en MVP).
+
+# 7. Historias de Usuario (Selección Prioritaria MVP)
+1. Como cliente quiero iniciar una conversación y recibir preguntas claras para proporcionar fecha y nº de personas.
+2. Como sistema quiero solicitar el comprobante tras enviar instrucciones de pago si la reserva pasó a awaiting_payment.
+3. Como operador quiero ver en el panel reservas pendientes de comprobante para priorizar seguimiento.
+4. Como sistema quiero validar automáticamente el importe del comprobante para acelerar confirmación.
+5. Como sistema quiero notificar al proveedor cuando la reserva se confirma para garantizar ejecución.
+6. Como operador quiero filtrar reservas por estado (awaiting_payment, payment_received) para gestionar cola.
+7. Como administrador quiero ver métricas daily (nuevas reservas, pagos, confirmaciones) para evaluar rendimiento.
+8. Como sistema quiero detectar intents básicos para encaminar conversación sin bloquear por intentos ambiguos.
+
+# 8. Requisitos Funcionales Detallados (MVP)
+RF1 Webhook inbound WhatsApp persiste evento, normaliza número, vincula/crea customer y conversation.
+RF2 Clasificador intención v1 (reglas + keywords + fallback LLM) etiqueta mensaje y retorna slots extraídos simples.
+RF3 Router de estado (FSM) actualiza contexto y decide siguiente acción (preguntar falta de slot, ofrecer instrucciones pago, confirmar etc.).
+RF4 Creación de reserva cuando se dispone de actividad + fecha + personas (status=awaiting_payment inicial si requiere pago por adelantado).
+RF5 Emisión instrucciones pago (plantilla) con importe calculado (pricing base + posibles ajustes simples).
+RF6 Recepción comprobante: almacenar media (URL) + crear registro payment_proof + lanzar OCR.
+RF7 Validación OCR: extraer texto, buscar importe numérico, comparar con esperado; si coincide → payment.status=validated; else → status=rejected|manual_review.
+RF8 Confirmación reserva: enviar WhatsApp + email cliente + notificación proveedor; reservar estado=confirmed.
+RF9 Panel: login, tabla reservas (filtros: estado, fecha), vista detalle (datos cliente, actividad, pago, comprobante, timeline eventos).
+RF10 Registro eventos auditable (audit_log + logs_eventos) consultable.
+RF11 Métricas expuestas (endpoint /metrics o integración Prometheus) con contadores clave.
+RF12 Reintentos envío mensaje en caso de error API (x3 exponencial) + DLQ manual si falla.
+
+# 9. Requisitos No Funcionales
+- Seguridad: enmascarar email y teléfono en logs no necesarios; HTTPS en transporte; roles RBAC panel.
+- Rendimiento: p95 respuesta webhook <1.5s (excluyendo tareas async OCR / notificaciones).
+- Escalabilidad inicial: soportar 50–100 conversaciones/día (target recursos modestos VPS + Redis + Postgres).
+- Observabilidad: métricas: total_messages, reservations_created, payments_validated, intent_unclassified, ocr_failures.
+- Fiabilidad: reintento idempotente para creación de reserva y validación comprobante.
+- Trazabilidad: cada cambio estado reserva genera audit_log.
+
+# 10. Modelo de Datos (Resumen)
+Basado en `entities-mvp.md` con tablas: activity, provider, customer, reservation, payment, payment_proof, conversation, message, audit_log, webhook_event, user. Estados y enums conforme documento entidades.
+
+# 11. Integraciones Externas
+- WhatsApp Cloud API (webhook + send message).
+- OCR: Tesseract local o servicio (abstract interface). PoC: proceso batch en worker asíncrono.
+- Email (SendGrid / SMTP) para confirmaciones.
+- (Opcional) Prometheus scrape /metrics.
+
+# 12. Arquitectura / Componentes
+- n8n orchestación: workflows clave (inbound_router, payment_request, payment_proof_processing, reservation_confirm, reminders).
+- Postgres + Prisma/SQL migrations.
+- Servicio OCR (container sidecar) + cola Redis para jobs.
+- Panel Next.js (SSR) consumiendo API interna (REST simple o n8n HTTP nodes expuestos detrás de gateway).
+- Storage comprobantes: bucket S3/Supabase Storage (firma temporal en panel).
+
+# 13. Flujos Principales
+1. Inbound Mensaje → Clasificar → FSM decide → Solicitar datos faltantes o crear reserva / solicitar pago.
+2. Envío Instrucciones Pago → Espera comprobante (timer recordatorio 6h) → Recepción → OCR → Validar → Confirmar.
+3. No disponibilidad → ofrecer alternativas (lookup actividades similares por categoría/ubicación).
+4. Post-confirmación → Notificación proveedor + email cliente.
+
+# 14. Estados y Transiciones (Reserva)
+pending → awaiting_payment → payment_received → confirmed → completed
+awaiting_payment → (timeout) followup_pending (virtual) → awaiting_payment
+payment_received → (validación KO) manual_review → (operador valida) confirmed
+
+# 15. Roadmap / Fases
+F1 (Sem 1-2): Webhook, intents básicos, creación reserva, instrucciones pago, panel lectura simple.
+F2 (Sem 2-3): OCR + flujo comprobante, validación automática, confirmación + notificaciones, panel pagos.
+F3 (Sem 3-4): Métricas Prometheus, mejoras panel (filtros, auditoría), recordatorios, alternativas automáticas simple.
+F4 (Sem 4-6): RAG conocimiento actividades/políticas, optimización intents ML, dashboards ampliados, hardening seguridad.
+
+# 16. Criterios de Aceptación (MVP Go-Live)
+CA1 Flujo completo reserva confirmada sin intervención humana para caso simple (actividad existente + pago correcto).
+CA2 Panel muestra reservas y estados actualizándose en <5s tras evento (polling o websocket simple).
+CA3 OCR con ≥80% de acierto importe esperado en comprobantes legibles.
+CA4 Métricas expuestas y contadores incrementan correctamente tras eventos simulados.
+CA5 Logs auditables de cada transición estado disponibles.
+
+# 17. Métricas Técnicas / Calidad
+- Coverage flujos n8n test: smoke de nodos críticos (simulación inbound).
+- Ratio mensajes sin intent → <15% tras primera iteración ML/reglas.
+- Latencia OCR job promedio <30s (cola baja).
+
+# 18. Riesgos y Mitigaciones
+R1 Retrasos proveedor → Alternativas + recordatorios → fallback escalado humano.
+R2 OCR bajo desempeño → Ajustar thresholds + cola revisión manual + dataset incremental.
+R3 Escalada volumen mensajes → Añadir caching / batching clasificación + horizontalizar n8n workers.
+R4 Pérdida de mensajes webhook → Persistir raw webhook_event y reintentos idempotentes.
+R5 Fugas PII en logs → Filtro sanitizador + revisión seguridad.
+
+# 19. Supuestos
+- Credenciales WhatsApp listas antes Sprint 1.
+- Lista actividades inicial cargada manualmente (seed script) antes pruebas E2E.
+- Operador disponible para manual_review horario laboral.
+
+# 20. Out of Scope (Reiteración)
+Conciliación bancaria, multimoneda, factura fiscal, multi-tenant, reembolsos automáticos, reputación proveedores avanzada, canal inbound email.
+
+# 21. Anexos
+- Detalle intents y entidades: ver `analisis-conversaciones.md` secciones 4 y 5.
+- Esquema completo ER y campos: ver `entities-mvp.md`.
+- Diagramas de flujos conversacionales: ver `flujos-interacciones-clientes.md`.
+- Propuesta detallada fases y variaciones: ver `prd-propuesta-c.md`.
+
+# 22. Próximos Pasos Inmediatos
+1. Validar este PRD con stakeholders (marcar secciones CHANGE si se modifica).
+2. Generar migraciones SQL a partir del modelo entidades.
+3. Definir mapping intent→acción (tabla FSM) y crear backlog de historias faltantes.
+4. Preparar dataset arranque (ej. 30 ejemplos anotados) para intent classifier v1.
+
+---
+CHANGE LOG
+- 1.0.0 (2025-08-30): Versión inicial generada automáticamente a partir de documentos base.
