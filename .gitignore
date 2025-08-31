@@ -1,0 +1,96 @@
+# Archivos de entorno y configuración sensible
+.env
+.env.local
+.env.production
+.env.staging
+*.env
+
+# Datos de volúmenes Docker
+volumes/db/data/
+volumes/storage/
+volumes/n8n/
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Dependencias de Node.js (si las hay)
+node_modules/
+npm-debug.log
+yarn.lock
+package-lock.json
+
+# Archivos temporales del sistema
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Archivos de respaldo de editores
+*~
+*.swp
+*.swo
+.vscode/settings.json
+.idea/
+
+# Archivos de certificados y claves
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Backups de base de datos
+*.sql.backup
+*.dump
+*.backup
+
+# Archivos de configuración local específicos
+docker-compose.override.yml
+docker-compose.local.yml
+
+# Archivos temporales de Supabase
+supabase/.temp/
+.supabase/
+
+# Archivos temporales de n8n
+.n8n/
+
+# Archivos de desarrollo local
+.local/
+.cache/
+
+# Archivos de configuración específicos del desarrollador
+config.local.*
+settings.local.*
+
+# Archivos de pruebas y coverage
+coverage/
+.nyc_output/
+.coverage/
+
+# Archivos de construcción
+dist/
+build/
+out/
+
+# Archivos de documentación generada automáticamente
+docs/generated/
+
+# Archivos específicos de Windows
+*.lnk
+
+# Archivos específicos de Linux/Mac
+.bash_history
+.zsh_history
+
+# Credenciales y tokens
+credentials.json
+token.json
+*.credentials
