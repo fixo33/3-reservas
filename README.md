@@ -1,8 +1,83 @@
-# Reservas WhatsApp - Setup Guide
+# Sistema de Reservas - WhatsApp + n8n + Supabase
 
-Este proyecto incluye una configuración completa con Docker Compose que levanta Supabase y n8n para el sistema de reservas WhatsApp.
+Sistema completo de gestión de reservas turísticas con integración WhatsApp, orquestación n8n y backend Supabase.
 
 ## 🚀 Quick Start
+
+### Prerequisites
+- Node.js 18+
+- Docker & Docker Compose  
+- PostgreSQL (via Supabase)
+- WhatsApp Business API Account
+
+### Setup
+
+1. **Clone & Install**
+```bash
+git clone <repo-url>
+cd 3-reservas
+npm install
+```
+
+2. **Environment Setup**
+```bash
+cp .env.example .env
+# Editar .env con tus credenciales
+```
+
+3. **Start Infrastructure**
+```bash
+# Supabase + n8n
+docker-compose up -d
+
+# API Development
+npm run api:dev
+```
+
+4. **Apply Database Schema**
+```bash
+# Run migration
+psql -h <supabase-host> -U postgres -d postgres -f scripts/migrations/001_initial_schema.sql
+
+# Seed test data
+psql -h <supabase-host> -U postgres -d postgres -f scripts/seeds/001_basic_data.sql
+```
+
+## 📁 Project Structure
+
+```
+3-reservas/
+├── apps/                    # Applications
+│   └── api/                # NestJS REST API
+├── packages/               # Shared packages
+│   └── shared-types/       # TypeScript type definitions
+├── orchestrator/           # n8n workflows and scripts
+│   ├── workflows/          # Exported n8n workflows
+│   └── scripts/           # Import/export utilities
+├── scripts/               # Database scripts
+│   ├── migrations/        # Database migrations
+│   └── seeds/            # Test data
+├── docs/                  # Documentation
+│   ├── stories/          # User stories
+│   ├── architecture/     # Technical docs
+│   └── prd/             # Product requirements
+└── supabase-project/     # Supabase configuration
+```
+
+## � Development
+
+### API Development
+```bash
+npm run api:dev      # Start API in development mode
+npm run api:build    # Build API for production
+```
+
+### Types Development
+```bash
+npm run types:build  # Build shared types package
+```
+
+### Original Setup Guide
 
 ### 1. Preparar el entorno
 
