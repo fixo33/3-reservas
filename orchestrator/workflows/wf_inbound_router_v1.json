@@ -2,257 +2,294 @@
   "name": "wf_inbound_router_v1",
   "nodes": [
     {
-      "id": "10_webhook_inbound",
-      "name": "Webhook Inbound",
       "parameters": {
-        "httpMethod": "POST",
-        "options": {
-          "allowedOrigins": "*"
-        },
-        "path": "whatsapp-webhook"
+        "updates": [
+          "messages"
+        ],
+        "options": {}
       },
-      "position": [100, 100],
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 1
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        -368,
+        0
+      ],
+      "id": "9a7500c9-9a1e-4546-808f-6043a411768f",
+      "name": "WhatsApp Trigger",
+      "webhookId": "e37b5287-760c-4087-b440-30e90eb6c6a8",
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "OJvLHYJpzKMGPu61",
+          "name": "WhatsApp OAuth account"
+        }
+      }
     },
     {
-      "id": "20_normalize_phone",
-      "name": "Normalize Phone",
       "parameters": {
-        "functionCode": "// Phone normalization and hash generation (n8n compatible)\n\n// Extract phone from WhatsApp payload\nconst payload = $input.all()[0].json;\nlet phone = '';\nlet contact = null;\nlet message = null;\n\nconsole.log('DEBUG - Payload structure:', JSON.stringify(payload, null, 2));\n\n// Extract from WhatsApp webhook structure - CORREGIDO\n// El payload real viene directamente, no dentro de entry[0].changes[0].value\nif (payload.messages?.[0]) {\n  message = payload.messages[0];\n  phone = message.from;\n}\n\nif (payload.contacts?.[0]) {\n  contact = payload.contacts[0];\n  if (!phone) phone = contact.wa_id;\n}\n\nconsole.log('DEBUG - Extracted:', { phone, contact, message });\n\n// Normalize to E.164 format\nfunction normalizeToE164(phoneNumber) {\n  if (!phoneNumber) return '';\n  \n  console.log('DEBUG - Normalizing phone:', phoneNumber);\n  \n  // Si ya tiene +, úsalo directamente\n  if (phoneNumber.startsWith('+')) {\n    return phoneNumber;\n  }\n  \n  // Si no tiene +, agrégalo\n  return '+' + phoneNumber;\n}\n\nconst phoneE164 = normalizeToE164(phone);\nconsole.log('DEBUG - Normalized phone:', phoneE164);\n\n// Simple hash function since crypto.createHash is not available in n8n\nfunction simpleHash(str) {\n  let hash = 0;\n  if (str.length === 0) return hash.toString();\n  for (let i = 0; i < str.length; i++) {\n    const char = str.charCodeAt(i);\n    hash = ((hash << 5) - hash) + char;\n    hash = hash & hash; // Convert to 32-bit integer\n  }\n  return Math.abs(hash).toString(16) + '_' + str.length;\n}\n\n// Use simple deterministic hash (not SHA-256 but consistent)\nconst phoneHashSha256 = simpleHash(phoneE164);\n\n// Generate correlation ID using timestamp and random\nconst correlationId = 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);\n\nreturn {\n  originalPayload: payload,\n  phoneE164,\n  phoneHashSha256,\n  correlationId,\n  customerName: contact?.profile?.name || null,\n  messageContent: message?.text?.body || message?.type || '',\n  messageId: message?.id || null,\n  timestamp: new Date().toISOString()\n};"
+        "operation": "__CUSTOM_API_CALL__"
       },
-      "position": [300, 100],
-      "type": "n8n-nodes-base.function",
-      "typeVersion": 1
-    },
-    {
-      "id": "30_upsert_customer",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        64,
+        -480
+      ],
+      "id": "2f03bd42-8448-4ec1-ad13-3df41d8eb5d3",
       "name": "Upsert Customer",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
       "parameters": {
-        "bodyParameters": {
-          "parameters": []
-        },
+        "operation": "update",
+        "tableId": "customers"
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        256,
+        -400
+      ],
+      "id": "e2a4660b-c934-4f1a-bb68-5008d5ba5162",
+      "name": "Update Customer",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "conversations"
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        304,
+        -224
+      ],
+      "id": "24754f90-179d-4ca5-85a5-828aa65e7006",
+      "name": "Get Conversation",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://supabase.devaw.xyz/rest/v1/rpc/upsert_customer",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"phone_e164_param\": \"{{ $json.phoneE164 }}\",\n  \"phone_hash_sha256_param\": \"{{ $json.phoneHashSha256 }}\",\n  \"name_param\": \"{{ $json.customerName }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        80,
+        0
+      ],
+      "id": "d13f48d5-c1ee-44dd-989d-1d1433bc69aa",
+      "name": "Upsert Customers",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://supabase.devaw.xyz/rest/v1/webhook_events",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "Content-Type",
-              "value": "application/json"
+              "name": "Prefer",
+              "value": "resolution=ignore-duplicates,return=representation"
             }
           ]
         },
-        "jsonBody": "{\n  \"phone_e164\": \"{{ $json.phoneE164 }}\",\n  \"phone_hash_sha256\": \"{{ $json.phoneHashSha256 }}\",\n  \"correlation_id\": \"{{ $json.correlationId }}\"\n}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"external_event_id\": \"{{ $('20_normalize_phone').item.json.messageId }}\",\n  \"source\": \"whatsapp\",\n  \"payload\": {{ JSON.stringify($('20_normalize_phone').item.json.originalPayload) }},\n  \"processed\": true,\n  \"processed_at\": \"{{ new Date().toISOString() }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        0
+      ],
+      "id": "4c4fb51c-cac4-4532-8f55-551594677e71",
+      "name": "50_Persist_Webhook_Event",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "/**\n * Función de normalización de teléfonos para n8n\n * Nodo: 20_normalize_phone\n * Workflow: wf_inbound_router_v1\n * \n * Propósito:\n * - Extrae datos del webhook WhatsApp Cloud API\n * - Normaliza número de teléfono a formato E.164\n * - Genera hash determinista para privacidad\n * - Crea correlation ID para trazabilidad\n */\n\n// Phone normalization and hash generation (n8n compatible)\n\n// Extract phone from WhatsApp payload\nconst payload = $input.all()[0].json;\nlet phone = '';\nlet contact = null;\nlet message = null;\n\nconsole.log('DEBUG - Payload structure:', JSON.stringify(payload, null, 2));\n\n// Extract from WhatsApp webhook structure - CORREGIDO\n// El payload real viene directamente, no dentro de entry[0].changes[0].value\nif (payload.messages?.[0]) {\n  message = payload.messages[0];\n  phone = message.from;\n}\n\nif (payload.contacts?.[0]) {\n  contact = payload.contacts[0];\n  if (!phone) phone = contact.wa_id;\n}\n\nconsole.log('DEBUG - Extracted:', { phone, contact, message });\n\n// Normalize to E.164 format\nfunction normalizeToE164(phoneNumber) {\n  if (!phoneNumber) return '';\n  \n  console.log('DEBUG - Normalizing phone:', phoneNumber);\n  \n  // Si ya tiene +, úsalo directamente\n  if (phoneNumber.startsWith('+')) {\n    return phoneNumber;\n  }\n  \n  // Si no tiene +, agrégalo\n  return '+' + phoneNumber;\n}\n\nconst phoneE164 = normalizeToE164(phone);\nconsole.log('DEBUG - Normalized phone:', phoneE164);\n\n// Simple hash function since crypto.createHash is not available in n8n\nfunction simpleHash(str) {\n  let hash = 0;\n  if (str.length === 0) return hash.toString();\n  for (let i = 0; i < str.length; i++) {\n    const char = str.charCodeAt(i);\n    hash = ((hash << 5) - hash) + char;\n    hash = hash & hash; // Convert to 32-bit integer\n  }\n  return Math.abs(hash).toString(16) + '_' + str.length;\n}\n\n// Use simple deterministic hash (not SHA-256 but consistent)\nconst phoneHashSha256 = simpleHash(phoneE164);\n\n// Generate correlation ID using timestamp and random\nconst correlationId = 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);\n\nreturn {\n  originalPayload: payload,\n  phoneE164,\n  phoneHashSha256,\n  correlationId,\n  customerName: contact?.profile?.name || null,\n  messageContent: message?.text?.body || message?.type || '',\n  messageId: message?.id || null,\n  timestamp: new Date().toISOString()\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        0
+      ],
+      "id": "834b4878-1c66-470e-a48b-8434b0ae31c7",
+      "name": "20_normalize_phone"
+    },
+    {
+      "parameters": {
         "method": "POST",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "json"
+        "url": "https://supabase.devaw.xyz/rest/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "return=representation"
             }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id\": \"{{ $('40_FindOrCreateConversation').item.json.id }}\",\n  \"role\": \"user\",\n  \"direction\": \"inbound\",\n  \"content\": \"{{ $('20_normalize_phone').item.json.messageContent }}\",\n  \"raw_payload\": {\n    \"correlation_id\": \"{{ $('20_normalize_phone').item.json.correlationId }}\",\n    \"message_id\": \"{{ $('20_normalize_phone').item.json.messageId }}\",\n    \"timestamp\": \"{{ $('20_normalize_phone').item.json.timestamp }}\",\n    \"original_payload\": {{ JSON.stringify($('20_normalize_phone').item.json.originalPayload) }}\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        752,
+        0
+      ],
+      "id": "a6b98094-cbee-45ef-8442-7aa72db3bae8",
+      "name": "60_Persist_Message",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://supabase.devaw.xyz/rest/v1/rpc/find_or_create_conversation",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"customer_id_param\": \"{{ $json.id }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        304,
+        0
+      ],
+      "id": "adcca482-9e1a-41b8-86d7-cdb75aa93d5e",
+      "name": "40_FindOrCreateConversation",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "20_normalize_phone",
+            "type": "main",
+            "index": 0
           }
-        },
-        "sendBody": true,
-        "sendHeaders": true,
-        "sendQuery": false,
-        "url": "http://localhost:3000/api/v1/customers/upsert"
-      },
-      "position": [500, 100],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4
+        ]
+      ]
     },
-    {
-      "id": "40_upsert_conversation",
-      "name": "Upsert Conversation",
-      "parameters": {
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
-        "jsonBody": "{\n  \"customer_id\": \"{{ $('Upsert Customer').item.json.id }}\",\n  \"correlation_id\": \"{{ $('Normalize Phone').item.json.correlationId }}\"\n}",
-        "method": "POST",
-        "sendBody": true,
-        "sendHeaders": true,
-        "url": "http://localhost:3000/api/v1/conversations/inbound"
-      },
-      "position": [700, 100],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4
+    "Upsert Customers": {
+      "main": [
+        [
+          {
+            "node": "40_FindOrCreateConversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    {
-      "id": "50_persist_webhook_event",
-      "name": "Persist Webhook Event",
-      "parameters": {
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
-        "jsonBody": "{\n  \"external_event_id\": \"{{ $('Normalize Phone').item.json.originalPayload.entry[0].changes[0].value.messages[0].id }}\",\n  \"source\": \"whatsapp\",\n  \"payload\": {{ JSON.stringify($('Normalize Phone').item.json.originalPayload) }},\n  \"correlation_id\": \"{{ $('Normalize Phone').item.json.correlationId }}\"\n}",
-        "method": "POST",
-        "sendBody": true,
-        "sendHeaders": true,
-        "url": "http://localhost:3000/api/v1/webhook-events"
-      },
-      "position": [900, 100],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4
+    "20_normalize_phone": {
+      "main": [
+        [
+          {
+            "node": "Upsert Customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    {
-      "id": "60_persist_message",
-      "name": "Persist Message",
-      "parameters": {
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
-        "jsonBody": "{\n  \"conversation_id\": \"{{ $('Upsert Conversation').item.json.id }}\",\n  \"role\": \"user\",\n  \"direction\": \"inbound\",\n  \"content\": \"{{ $('Normalize Phone').item.json.originalPayload.entry[0].changes[0].value.messages[0].text.body }}\",\n  \"raw_payload\": {{ JSON.stringify($('Normalize Phone').item.json.originalPayload) }},\n  \"correlation_id\": \"{{ $('Normalize Phone').item.json.correlationId }}\"\n}",
-        "method": "POST",
-        "sendBody": true,
-        "sendHeaders": true,
-        "url": "http://localhost:3000/api/v1/messages"
-      },
-      "position": [1100, 100],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4
+    "50_Persist_Webhook_Event": {
+      "main": [
+        [
+          {
+            "node": "60_Persist_Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    {
-      "id": "70_update_metrics",
-      "name": "Update Metrics",
-      "parameters": {
-        "functionCode": "// Simple metrics tracking\nconst metrics = {\n  timestamp: new Date().toISOString(),\n  workflow: 'wf_inbound_router_v1',\n  status: 'success',\n  processing_time_ms: Date.now() - new Date($('Normalize Phone').item.json.timestamp).getTime(),\n  correlation_id: $('Normalize Phone').item.json.correlationId\n};\n\n// Log metrics (future: send to monitoring system)\nconsole.log('WORKFLOW_METRICS:', JSON.stringify(metrics));\n\nreturn metrics;"
-        },
-        "position": [1300, 100],
-        "type": "n8n-nodes-base.function",
-        "typeVersion": 1
-      },
-      {
-        "id": "80_response_payload",
-        "name": "Response Payload",
-        "parameters": {
-          "functionCode": "// Prepare webhook response\nconst response = {\n  status: 'success',\n  message: 'Webhook processed successfully',\n  correlation_id: $('Normalize Phone').item.json.correlationId,\n  timestamp: new Date().toISOString()\n};\n\nreturn response;"
-        },
-        "position": [1500, 100],
-        "type": "n8n-nodes-base.function",
-        "typeVersion": 1
-      },
-      {
-        "id": "90_reply",
-        "name": "Reply",
-        "parameters": {
-          "responseCode": 200,
-          "responseData": "{{ JSON.stringify($json) }}"
-        },
-        "position": [1700, 100],
-        "type": "n8n-nodes-base.respondToWebhook",
-        "typeVersion": 1
-      }
-    ],
-    "connections": {
-      "Webhook Inbound": {
-        "main": [
-          [
-            {
-              "index": 0,
-              "node": "Normalize Phone",
-              "type": "main"
-            }
-          ]
+    "40_FindOrCreateConversation": {
+      "main": [
+        [
+          {
+            "node": "50_Persist_Webhook_Event",
+            "type": "main",
+            "index": 0
+          }
         ]
-      },
-      "Normalize Phone": {
-        "main": [
-          [
-            {
-              "index": 0,
-              "node": "Upsert Customer",
-              "type": "main"
-            }
-          ]
-        ]
-      },
-      "Upsert Customer": {
-        "main": [
-          [
-            {
-              "index": 0,
-              "node": "Upsert Conversation",
-              "type": "main"
-            }
-          ]
-        ]
-      },
-      "Upsert Conversation": {
-        "main": [
-          [
-            {
-              "index": 0,
-              "node": "Persist Webhook Event",
-              "type": "main"
-            }
-          ]
-        ]
-      },
-      "Persist Webhook Event": {
-        "main": [
-          [
-            {
-              "index": 0,
-              "node": "Persist Message",
-              "type": "main"
-            }
-          ]
-        ]
-      },
-      "Persist Message": {
-        "main": [
-          [
-            {
-              "index": 0,
-              "node": "Update Metrics",
-              "type": "main"
-            }
-          ]
-        ]
-      },
-      "Update Metrics": {
-        "main": [
-          [
-            {
-              "index": 0,
-              "node": "Response Payload",
-              "type": "main"
-            }
-          ]
-        ]
-      },
-      "Response Payload": {
-        "main": [
-          [
-            {
-              "index": 0,
-              "node": "Reply",
-              "type": "main"
-            }
-          ]
-        ]
-      }
-    },
-    "settings": {
-      "executionOrder": "v1",
-      "saveDataErrorExecution": "all",
-      "saveDataSuccessExecution": "all",
-      "saveManualExecutions": true,
-      "saveExecutionProgress": true
-    },
-    "active": false,
-    "id": "Rc3nICGVIWCCk8Ke"
-  }
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true
+  },
+  "versionId": "16c7c020-0d4c-4672-b7f7-cb79e4bf0716",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
+  },
+  "id": "Rc3nICGVIWCCk8Ke",
+  "tags": []
+}

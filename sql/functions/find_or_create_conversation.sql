@@ -21,7 +21,7 @@ BEGIN
     SELECT * INTO existing_conv
     FROM conversations 
     WHERE customer_id = customer_id_param 
-      AND open = true
+      AND status = 'open'
     ORDER BY created_at DESC
     LIMIT 1;
     
@@ -35,11 +35,11 @@ BEGIN
         RETURN row_to_json(existing_conv);
     ELSE
         -- Si no existe, crear nueva conversación
-        INSERT INTO conversations (id, customer_id, open, last_message_at)
+        INSERT INTO conversations (id, customer_id, status, last_message_at)
         VALUES (
             'conv_' || extract(epoch from now())::bigint || '_' || substr(md5(random()::text), 1, 8),
             customer_id_param,
-            true,
+            'open',
             NOW()
         )
         RETURNING * INTO new_conv;
