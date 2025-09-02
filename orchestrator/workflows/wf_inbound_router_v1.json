@@ -1,0 +1,258 @@
+{
+  "name": "wf_inbound_router_v1",
+  "nodes": [
+    {
+      "id": "10_webhook_inbound",
+      "name": "Webhook Inbound",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {
+          "allowedOrigins": "*"
+        },
+        "path": "whatsapp-webhook"
+      },
+      "position": [100, 100],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1
+    },
+    {
+      "id": "20_normalize_phone",
+      "name": "Normalize Phone",
+      "parameters": {
+        "functionCode": "// Phone normalization and hash generation\nconst crypto = require('crypto');\n\n// Extract phone from WhatsApp payload\nconst payload = $input.all()[0].json;\nlet phone = '';\n\nif (payload.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.from) {\n  phone = payload.entry[0].changes[0].value.messages[0].from;\n} else if (payload.entry?.[0]?.changes?.[0]?.value?.contacts?.[0]?.wa_id) {\n  phone = payload.entry[0].changes[0].value.contacts[0].wa_id;\n}\n\n// Normalize to E.164 format\nfunction normalizeToE164(phoneNumber) {\n  // Remove all non-digits\n  let cleaned = phoneNumber.replace(/\\D/g, '');\n  \n  // Add + if not present and doesn't start with country code\n  if (!cleaned.startsWith('1') && !cleaned.startsWith('34') && !cleaned.startsWith('52')) {\n    // Assume international format, add +\n    cleaned = '+' + cleaned;\n  } else {\n    cleaned = '+' + cleaned;\n  }\n  \n  return cleaned;\n}\n\nconst phoneE164 = normalizeToE164(phone);\nconst phoneHashSha256 = crypto.createHash('sha256').update(phoneE164).digest('hex');\n\n// Generate correlation ID\nconst correlationId = 'req_' + crypto.randomBytes(16).toString('hex');\n\nreturn {\n  originalPayload: payload,\n  phoneE164,\n  phoneHashSha256,\n  correlationId,\n  timestamp: new Date().toISOString()\n};"
+      },
+      "position": [300, 100],
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1
+    },
+    {
+      "id": "30_upsert_customer",
+      "name": "Upsert Customer",
+      "parameters": {
+        "bodyParameters": {
+          "parameters": []
+        },
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "jsonBody": "{\n  \"phone_e164\": \"{{ $json.phoneE164 }}\",\n  \"phone_hash_sha256\": \"{{ $json.phoneHashSha256 }}\",\n  \"correlation_id\": \"{{ $json.correlationId }}\"\n}",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        },
+        "sendBody": true,
+        "sendHeaders": true,
+        "sendQuery": false,
+        "url": "http://localhost:3000/api/v1/customers/upsert"
+      },
+      "position": [500, 100],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4
+    },
+    {
+      "id": "40_upsert_conversation",
+      "name": "Upsert Conversation",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "jsonBody": "{\n  \"customer_id\": \"{{ $('Upsert Customer').item.json.id }}\",\n  \"correlation_id\": \"{{ $('Normalize Phone').item.json.correlationId }}\"\n}",
+        "method": "POST",
+        "sendBody": true,
+        "sendHeaders": true,
+        "url": "http://localhost:3000/api/v1/conversations/inbound"
+      },
+      "position": [700, 100],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4
+    },
+    {
+      "id": "50_persist_webhook_event",
+      "name": "Persist Webhook Event",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "jsonBody": "{\n  \"external_event_id\": \"{{ $('Normalize Phone').item.json.originalPayload.entry[0].changes[0].value.messages[0].id }}\",\n  \"source\": \"whatsapp\",\n  \"payload\": {{ JSON.stringify($('Normalize Phone').item.json.originalPayload) }},\n  \"correlation_id\": \"{{ $('Normalize Phone').item.json.correlationId }}\"\n}",
+        "method": "POST",
+        "sendBody": true,
+        "sendHeaders": true,
+        "url": "http://localhost:3000/api/v1/webhook-events"
+      },
+      "position": [900, 100],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4
+    },
+    {
+      "id": "60_persist_message",
+      "name": "Persist Message",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "jsonBody": "{\n  \"conversation_id\": \"{{ $('Upsert Conversation').item.json.id }}\",\n  \"role\": \"user\",\n  \"direction\": \"inbound\",\n  \"content\": \"{{ $('Normalize Phone').item.json.originalPayload.entry[0].changes[0].value.messages[0].text.body }}\",\n  \"raw_payload\": {{ JSON.stringify($('Normalize Phone').item.json.originalPayload) }},\n  \"correlation_id\": \"{{ $('Normalize Phone').item.json.correlationId }}\"\n}",
+        "method": "POST",
+        "sendBody": true,
+        "sendHeaders": true,
+        "url": "http://localhost:3000/api/v1/messages"
+      },
+      "position": [1100, 100],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4
+    },
+    {
+      "id": "70_update_metrics",
+      "name": "Update Metrics",
+      "parameters": {
+        "functionCode": "// Simple metrics tracking\nconst metrics = {\n  timestamp: new Date().toISOString(),\n  workflow: 'wf_inbound_router_v1',\n  status: 'success',\n  processing_time_ms: Date.now() - new Date($('Normalize Phone').item.json.timestamp).getTime(),\n  correlation_id: $('Normalize Phone').item.json.correlationId\n};\n\n// Log metrics (future: send to monitoring system)\nconsole.log('WORKFLOW_METRICS:', JSON.stringify(metrics));\n\nreturn metrics;"
+        },
+        "position": [1300, 100],
+        "type": "n8n-nodes-base.function",
+        "typeVersion": 1
+      },
+      {
+        "id": "80_response_payload",
+        "name": "Response Payload",
+        "parameters": {
+          "functionCode": "// Prepare webhook response\nconst response = {\n  status: 'success',\n  message: 'Webhook processed successfully',\n  correlation_id: $('Normalize Phone').item.json.correlationId,\n  timestamp: new Date().toISOString()\n};\n\nreturn response;"
+        },
+        "position": [1500, 100],
+        "type": "n8n-nodes-base.function",
+        "typeVersion": 1
+      },
+      {
+        "id": "90_reply",
+        "name": "Reply",
+        "parameters": {
+          "responseCode": 200,
+          "responseData": "{{ JSON.stringify($json) }}"
+        },
+        "position": [1700, 100],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1
+      }
+    ],
+    "connections": {
+      "Webhook Inbound": {
+        "main": [
+          [
+            {
+              "index": 0,
+              "node": "Normalize Phone",
+              "type": "main"
+            }
+          ]
+        ]
+      },
+      "Normalize Phone": {
+        "main": [
+          [
+            {
+              "index": 0,
+              "node": "Upsert Customer",
+              "type": "main"
+            }
+          ]
+        ]
+      },
+      "Upsert Customer": {
+        "main": [
+          [
+            {
+              "index": 0,
+              "node": "Upsert Conversation",
+              "type": "main"
+            }
+          ]
+        ]
+      },
+      "Upsert Conversation": {
+        "main": [
+          [
+            {
+              "index": 0,
+              "node": "Persist Webhook Event",
+              "type": "main"
+            }
+          ]
+        ]
+      },
+      "Persist Webhook Event": {
+        "main": [
+          [
+            {
+              "index": 0,
+              "node": "Persist Message",
+              "type": "main"
+            }
+          ]
+        ]
+      },
+      "Persist Message": {
+        "main": [
+          [
+            {
+              "index": 0,
+              "node": "Update Metrics",
+              "type": "main"
+            }
+          ]
+        ]
+      },
+      "Update Metrics": {
+        "main": [
+          [
+            {
+              "index": 0,
+              "node": "Response Payload",
+              "type": "main"
+            }
+          ]
+        ]
+      },
+      "Response Payload": {
+        "main": [
+          [
+            {
+              "index": 0,
+              "node": "Reply",
+              "type": "main"
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "saveDataErrorExecution": "all",
+      "saveDataSuccessExecution": "all",
+      "saveManualExecutions": true,
+      "saveExecutionProgress": true
+    },
+    "active": false,
+    "id": "Rc3nICGVIWCCk8Ke"
+  }
