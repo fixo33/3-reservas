@@ -36,7 +36,7 @@ flowchart TD
     
     N --> O{🔍 ¿Mensaje guardado?}
     O -->|❌ Error| Z3[⚠️ Message Error<br/>- Log critical error<br/>- Notify admin<br/>- Continue anyway]
-    O -->|✅ Success| P[📊 Function: Update Metrics<br/>- Calculate processing_time<br/>- Log structured metrics<br/>- Update counters]
+    O -->|✅ Success| P[📊 Function: Update Metrics<br/>- Calculate processing_time<br/>- Log structured metrics< br/>- Update counters]
     
     %% Finalización
     P --> Q[✅ Function: Success Response<br/>- Prepare HTTP 200<br/>- Include correlation_id<br/>- Timestamp response]

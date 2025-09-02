@@ -8,14 +8,14 @@ Este directorio contiene todos los workflows de n8n y scripts relacionados con l
 orchestrator/
 ├── README.md                 # Este archivo
 ├── workflows/               # Workflows exportados de n8n (.json)
-│   ├── inbound/            # Workflows de entrada (WhatsApp, webhooks)
-│   ├── outbound/           # Workflows de salida (envío mensajes)
-│   ├── processing/         # Workflows de procesamiento interno
-│   └── admin/              # Workflows administrativos
-├── scripts/                # Scripts auxiliares
-│   ├── export-workflows.js # Exportar workflows desde n8n
-│   ├── import-workflows.js # Importar workflows a n8n
-│   └── backup-n8n.sh      # Backup de configuración n8n
+│   └── wf_inbound_router_v1.json  # Router principal WhatsApp
+├── scripts/                # Scripts auxiliares y funciones de nodos
+│   ├── normalize-phone-function.js     # Función normalización teléfonos
+│   ├── update-metrics-function.js      # Función métricas workflow
+│   ├── response-payload-function.js    # Función respuesta webhook
+│   ├── export-workflows.js            # Exportar workflows desde n8n
+│   ├── import-workflows.js            # Importar workflows a n8n
+│   └── backup-n8n.sh                 # Backup de configuración n8n
 └── docs/                   # Documentación específica de workflows
     ├── workflow-naming.md
     └── deployment-guide.md
@@ -23,18 +23,42 @@ orchestrator/
 
 ## Workflows Principales
 
-### 1. Inbound Flows
-- **wf_inbound_router_v1**: Router principal de mensajes entrantes WhatsApp
-- **wf_webhook_processor_v1**: Procesador genérico de webhooks externos
+### 1. wf_inbound_router_v1
+**Archivo**: `workflows/wf_inbound_router_v1.json`  
+**Propósito**: Router principal de mensajes entrantes WhatsApp  
+**Webhook URL**: `https://n8n2.devaw.xyz/webhook/whatsapp-webhook`  
 
-### 2. Processing Flows  
-- **wf_conversation_manager_v1**: Gestión de conversaciones y contexto
-- **wf_reservation_processor_v1**: Procesamiento de reservas y validaciones
-- **wf_payment_verification_v1**: Verificación de comprobantes de pago
+**Nodos y Funciones**:
+- `10_webhook_inbound`: Recibe webhook WhatsApp Cloud API
+- `20_normalize_phone`: Normaliza teléfono E.164 + hash → `scripts/normalize-phone-function.js`
+- `30_upsert_customer`: HTTP Request → NestJS `/customers/upsert`
+- `40_upsert_conversation`: HTTP Request → NestJS `/conversations/inbound`
+- `50_persist_webhook_event`: HTTP Request → NestJS `/webhook-events`
+- `60_persist_message`: HTTP Request → NestJS `/messages`
+- `70_update_metrics`: Métricas workflow → `scripts/update-metrics-function.js`
+- `80_response_payload`: Prepara respuesta → `scripts/response-payload-function.js`
+- `90_reply`: Responde HTTP 200 a WhatsApp
 
-### 3. Outbound Flows
-- **wf_whatsapp_sender_v1**: Envío de mensajes WhatsApp
-- **wf_notification_dispatcher_v1**: Dispatcher de notificaciones multi-canal
+## Scripts de Funciones
+
+### normalize-phone-function.js
+Función JavaScript para el nodo `20_normalize_phone`:
+- Extrae datos del webhook WhatsApp
+- Normaliza número a formato E.164
+- Genera hash determinista (sin crypto module)
+- Crea correlation ID único
+
+### update-metrics-function.js  
+Función JavaScript para el nodo `70_update_metrics`:
+- Calcula tiempo de procesamiento
+- Genera métricas estructuradas
+- Log para sistema de monitoreo
+
+### response-payload-function.js
+Función JavaScript para el nodo `80_response_payload`:
+- Prepara respuesta HTTP estándar
+- Incluye correlation ID
+- Formato JSON consistente
 
 ## Convenciones
 
