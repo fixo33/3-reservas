@@ -9,12 +9,19 @@
  * - Formato JSON consistente
  */
 
-// Prepare webhook response
+// Preparar respuesta final para WhatsApp
 const response = {
   status: 'success',
-  message: 'Webhook processed successfully',
-  correlation_id: $('Normalize Phone').item.json.correlationId,
+  correlation_id: $('70_Update_Metrics').item.json.metrics.correlation_id,
+  processing_time_ms: $('70_Update_Metrics').item.json.metrics.processing_time_ms,
+  entities: {
+    customer_id: $('70_Update_Metrics').item.json.summary.entities_created.customer,
+    conversation_id: $('70_Update_Metrics').item.json.summary.entities_created.conversation,
+    message_id: $('70_Update_Metrics').item.json.summary.entities_created.message
+  },
   timestamp: new Date().toISOString()
 };
+
+console.log('FINAL_RESPONSE:', JSON.stringify(response));
 
 return response;
