@@ -3,36 +3,13 @@
   "nodes": [
     {
       "parameters": {
-        "updates": [
-          "messages"
-        ],
-        "options": {}
-      },
-      "type": "n8n-nodes-base.whatsAppTrigger",
-      "typeVersion": 1,
-      "position": [
-        -368,
-        0
-      ],
-      "id": "9a7500c9-9a1e-4546-808f-6043a411768f",
-      "name": "WhatsApp Trigger",
-      "webhookId": "e37b5287-760c-4087-b440-30e90eb6c6a8",
-      "credentials": {
-        "whatsAppTriggerApi": {
-          "id": "OJvLHYJpzKMGPu61",
-          "name": "WhatsApp OAuth account"
-        }
-      }
-    },
-    {
-      "parameters": {
         "operation": "__CUSTOM_API_CALL__"
       },
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        64,
-        -480
+        -32,
+        -608
       ],
       "id": "2f03bd42-8448-4ec1-ad13-3df41d8eb5d3",
       "name": "Upsert Customer",
@@ -51,8 +28,8 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        256,
-        -400
+        160,
+        -528
       ],
       "id": "e2a4660b-c934-4f1a-bb68-5008d5ba5162",
       "name": "Update Customer",
@@ -71,37 +48,11 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        304,
-        -224
+        208,
+        -352
       ],
       "id": "24754f90-179d-4ca5-85a5-828aa65e7006",
       "name": "Get Conversation",
-      "credentials": {
-        "supabaseApi": {
-          "id": "XFQBfZHnjGLvXT1V",
-          "name": "Supabase VPS"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://supabase.devaw.xyz/rest/v1/rpc/upsert_customer",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "supabaseApi",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"phone_e164_param\": \"{{ $json.phoneE164 }}\",\n  \"phone_hash_sha256_param\": \"{{ $json.phoneHashSha256 }}\",\n  \"name_param\": \"{{ $json.customerName }}\"\n}",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        80,
-        0
-      ],
-      "id": "d13f48d5-c1ee-44dd-989d-1d1433bc69aa",
-      "name": "Upsert Customers",
       "credentials": {
         "supabaseApi": {
           "id": "XFQBfZHnjGLvXT1V",
@@ -160,6 +111,72 @@
     {
       "parameters": {
         "method": "POST",
+        "url": "https://supabase.devaw.xyz/rest/v1/rpc/find_or_create_conversation",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"customer_id_param\": \"{{ $json.id }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        304,
+        0
+      ],
+      "id": "adcca482-9e1a-41b8-86d7-cdb75aa93d5e",
+      "name": "40_FindOrCreateConversation",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "/**\n * Función de métricas para n8n\n * Nodo: 70_update_metrics\n * Workflow: wf_inbound_router_v1\n * \n * Propósito:\n * - Calcula tiempo de procesamiento\n * - Genera métricas estructuradas\n * - Log para monitoreo\n */\n\n// Calcular métricas del workflow\nconst startTime = new Date($('20_normalize_phone').item.json.timestamp);\nconst endTime = new Date();\nconst processingTimeMs = endTime - startTime;\n\nconst metrics = {\n  workflow_name: 'wf_inbound_router_v1',\n  correlation_id: $('20_normalize_phone').item.json.correlationId,\n  customer_id: $('30_UpsertCustomer').item.json.id,\n  conversation_id: $('40_FindOrCreateConversation').item.json.id,\n  message_id: $('60_PersistMessage').item.json.id,\n  processing_time_ms: processingTimeMs,\n  status: 'success',\n  timestamp: endTime.toISOString(),\n  phone_hash_partial: $('20_normalize_phone').item.json.phoneHashSha256.substring(0, 8) // Solo primeros 8 chars para debug\n};\n\n// Log estructurado para monitoring\nconsole.log('WORKFLOW_METRICS:', JSON.stringify(metrics));\n\n// Retornar métricas para el siguiente nodo\nreturn {\n  metrics: metrics,\n  summary: {\n    processed_successfully: true,\n    processing_time_ms: processingTimeMs,\n    entities_created: {\n      customer: $('30_UpsertCustomer').item.json.id,\n      conversation: $('40_FindOrCreateConversation').item.json.id,\n      message: $('60_PersistMessage').item.json.id\n    }\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2384,
+        -112
+      ],
+      "id": "29dee717-01eb-4657-b3f0-180acadad5df",
+      "name": "70_Update_Metrics"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://supabase.devaw.xyz/rest/v1/rpc/upsert_customer",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"phone_e164_param\": \"{{ $json.phoneE164 }}\",\n  \"phone_hash_sha256_param\": \"{{ $json.phoneHashSha256 }}\",\n  \"name_param\": \"{{ $json.customerName }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        80,
+        0
+      ],
+      "id": "d13f48d5-c1ee-44dd-989d-1d1433bc69aa",
+      "name": "30_UpsertCustomer",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
         "url": "https://supabase.devaw.xyz/rest/v1/messages",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "supabaseApi",
@@ -184,7 +201,7 @@
         0
       ],
       "id": "a6b98094-cbee-45ef-8442-7aa72db3bae8",
-      "name": "60_Persist_Message",
+      "name": "60_PersistMessage",
       "credentials": {
         "supabaseApi": {
           "id": "XFQBfZHnjGLvXT1V",
@@ -194,60 +211,188 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "https://supabase.devaw.xyz/rest/v1/rpc/find_or_create_conversation",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "supabaseApi",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"customer_id_param\": \"{{ $json.id }}\"\n}",
+        "mode": "runOnceForEachItem",
+        "jsCode": "/**\n * Función de respuesta para webhook\n * Nodo: 80_response_payload\n * Workflow: wf_inbound_router_v1\n * \n * Propósito:\n * - Prepara respuesta HTTP estándar para WhatsApp\n * - Incluye correlation ID para trazabilidad\n * - Formato JSON consistente\n */\n\n// Preparar respuesta final para WhatsApp\nconst response = {\n  status: 'success',\n  correlation_id: $('70_Update_Metrics').item.json.metrics.correlation_id,\n  processing_time_ms: $('70_Update_Metrics').item.json.metrics.processing_time_ms,\n  entities: {\n    customer_id: $('70_Update_Metrics').item.json.summary.entities_created.customer,\n    conversation_id: $('70_Update_Metrics').item.json.summary.entities_created.conversation,\n    message_id: $('70_Update_Metrics').item.json.summary.entities_created.message\n  },\n  timestamp: new Date().toISOString()\n};\n\nconsole.log('FINAL_RESPONSE:', JSON.stringify(response));\n\nreturn response;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2544,
+        -112
+      ],
+      "id": "7530b071-5e82-44b6-b2ca-96f49736fc14",
+      "name": "80_Response_Payload"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
         "options": {}
       },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
       "position": [
-        304,
+        -368,
         0
       ],
-      "id": "adcca482-9e1a-41b8-86d7-cdb75aa93d5e",
-      "name": "40_FindOrCreateConversation",
+      "id": "9a7500c9-9a1e-4546-808f-6043a411768f",
+      "name": "10_WhatsApp_Trigger",
+      "webhookId": "e37b5287-760c-4087-b440-30e90eb6c6a8",
       "credentials": {
-        "supabaseApi": {
-          "id": "XFQBfZHnjGLvXT1V",
-          "name": "Supabase VPS"
+        "whatsAppTriggerApi": {
+          "id": "OJvLHYJpzKMGPu61",
+          "name": "WhatsApp OAuth account"
         }
       }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "705856592617576",
+        "recipientPhoneNumber": "={{ $('20_normalize_phone').item.json.phoneE164 }}",
+        "textBody": "=¡Hola! 👋 Hemos recibido tu mensaje. \n\n📋 Tu solicitud ha sido registrada:\n- ID: {{ $('80_Response_Payload').item.json.correlation_id.substring(4, 15) }}\n- Hora: {{ new Date().toLocaleString('es-ES') }}\n\nTe contactaremos pronto para ayudarte con tu reserva. 🏡✨",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        2752,
+        -112
+      ],
+      "id": "015b6c11-8000-434e-bac8-263a9f183b33",
+      "name": "Send message",
+      "webhookId": "0b451ca8-54d7-4009-9f08-0e3cd39906dc",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "4muSdXUr7zmOZ2DR",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Story 1.2: Intent Classification & Slot Extraction\n// Node: 21_ClassifyIntent\n// Purpose: Classify message intent using deterministic rules + LLM fallback\n\n// Input expected: message object with content, conversation_id, etc.\nconst messageContent = $json.message?.content || $json.content || '';\nconst conversationId = $json.conversation?.id || $json.conversation_id || '';\n\n// Intent classification results\nlet classificationResult = {\n  intent: 'other',\n  confidence: 0.0,\n  method: 'unknown',\n  reasoning: '',\n  timestamp: new Date().toISOString()\n};\n\n// Keywords and patterns for deterministic classification\nconst intentRules = {\n  greeting: {\n    keywords: ['hola', 'hi', 'buenos días', 'buenas tardes', 'buenas noches', 'saludos', 'qué tal'],\n    patterns: [\n      /^(hola|hi|buenos?\\s+(días?|tardes?|noches?))/i,\n      /^(saludos?|qué\\s+tal)/i\n    ],\n    confidence: 0.95\n  },\n  \n  activity_inquiry: {\n    keywords: ['actividades', 'qué hacer', 'opciones', 'turismo', 'servicios', 'ofertas', 'paquetes'],\n    patterns: [\n      /qué\\s+(actividades|opciones|servicios)/i,\n      /(actividades|opciones|servicios)\\s+(tienen|hay|ofrecen)/i,\n      /qué\\s+se\\s+puede\\s+hacer/i,\n      /información\\s+sobre/i,\n      /qué\\s+incluye/i\n    ],\n    confidence: 0.90\n  },\n  \n  booking_request: {\n    keywords: ['reservar', 'reserva', 'disponibilidad', 'quiero', 'necesito'],\n    patterns: [\n      /(quiero|necesito|me\\s+gustaría)\\s+(reservar|hacer\\s+una\\s+reserva)/i,\n      /(hay|tienen)\\s+disponibilidad/i,\n      /reservar\\s+(casa|camping|senderismo)/i,\n      /para\\s+\\d+\\s+personas?/i,\n      /del?\\s+\\d+/i // fechas\n    ],\n    confidence: 0.92\n  },\n  \n  payment_info: {\n    keywords: ['precio', 'costo', 'cuánto', 'pagar', 'pago', 'tarjeta', 'efectivo', 'factura'],\n    patterns: [\n      /(cuánto|qué)\\s+(cuesta|precio)/i,\n      /(precios?|costos?)\\s+(manejan|tienen)/i,\n      /cómo\\s+(puedo\\s+)?pagar/i,\n      /(aceptan|reciben)\\s+(tarjeta|efectivo)/i,\n      /necesito\\s+factura/i\n    ],\n    confidence: 0.93\n  }\n};\n\n// Function to classify using deterministic rules\nfunction classifyWithRules(content) {\n  const lowerContent = content.toLowerCase().trim();\n  \n  for (const [intent, rules] of Object.entries(intentRules)) {\n    // Check patterns first (higher priority)\n    for (const pattern of rules.patterns) {\n      if (pattern.test(content)) {\n        return {\n          intent,\n          confidence: rules.confidence,\n          method: 'pattern_match',\n          reasoning: `Matched pattern: ${pattern.source}`\n        };\n      }\n    }\n    \n    // Check keywords\n    const keywordMatches = rules.keywords.filter(keyword => \n      lowerContent.includes(keyword.toLowerCase())\n    );\n    \n    if (keywordMatches.length > 0) {\n      // Calculate confidence based on keyword matches\n      const matchRatio = keywordMatches.length / rules.keywords.length;\n      const confidence = Math.min(rules.confidence * (0.7 + matchRatio * 0.3), 0.95);\n      \n      return {\n        intent,\n        confidence: parseFloat(confidence.toFixed(2)),\n        method: 'keyword_match',\n        reasoning: `Matched keywords: ${keywordMatches.join(', ')}`\n      };\n    }\n  }\n  \n  return null; // No rule match\n}\n\n// Main classification logic\ntry {\n  if (!messageContent || messageContent.trim().length === 0) {\n    classificationResult = {\n      intent: 'other',\n      confidence: 0.0,\n      method: 'empty_message',\n      reasoning: 'Empty or invalid message content',\n      timestamp: new Date().toISOString()\n    };\n  } else {\n    // Try deterministic classification first\n    const ruleResult = classifyWithRules(messageContent);\n    \n    // Always return the rule result, let IF node decide routing\n    if (ruleResult) {\n      classificationResult = {\n        ...ruleResult,\n        timestamp: new Date().toISOString()\n      };\n    } else {\n      // No rule match - set low confidence for IF node\n      classificationResult = {\n        intent: 'other',\n        confidence: 0.0,\n        method: 'no_rule_match',\n        reasoning: 'No deterministic rule matched',\n        timestamp: new Date().toISOString()\n      };\n    }\n  }\n  \n  // Add metadata for monitoring\n  classificationResult.message_length = messageContent.length;\n  classificationResult.conversation_id = conversationId;\n  classificationResult.processing_time_ms = Date.now() - new Date(classificationResult.timestamp).getTime();\n  \n} catch (error) {\n  classificationResult = {\n    intent: 'other',\n    confidence: 0.0,\n    method: 'error',\n    reasoning: `Classification error: ${error.message}`,\n    timestamp: new Date().toISOString(),\n    error: error.message\n  };\n}\n\n// Return the classification result\nreturn {\n  // Original message data\n  ...($json),\n  \n  // Classification results\n  intent_classification: classificationResult,\n  \n  // For metrics\n  intent_confidence_bucket: classificationResult.confidence >= 0.9 ? 'high' : \n                           classificationResult.confidence >= 0.7 ? 'medium' : 'low'\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "id": "02106e7d-1c8c-4459-ba01-876ccf78fa89",
+      "name": "21_Classify_Intent"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e3cf34a9-22ea-417d-9286-080fa46c310c",
+              "leftValue": "={{ $json.intent_classification.confidence }}",
+              "rightValue": 0.7,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1168,
+        0
+      ],
+      "id": "8e42dd64-5f10-40ec-bd04-c02f6cb2d9a4",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-5-nano",
+          "mode": "list",
+          "cachedResultName": "GPT-5-NANO"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "Clasifica la intención del mensaje de WhatsApp. Responde solo JSON: {\\\"intent\\\":\\\"booking_request|activity_inquiry|greeting|payment_info|other\\\",\\\"confidence\\\":0.85,\\\"reasoning\\\":\\\"explicación\\\"}",
+              "role": "system"
+            },
+            {
+              "content": "={{ $json.content }}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {
+          "n": 1,
+          "temperature": 1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        1376,
+        96
+      ],
+      "id": "48a86f85-b828-4e9a-8e38-2733f6da268b",
+      "name": "21b_LLM_Fallback",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Story 1.2: Intent Classification & Slot Extraction\n// Node: 21c_MergeLLMResult\n// Purpose: Merge LLM classification results with original message data\n\n// Input expected: Original message data + LLM response\nconst originalData = $('21_Classify_Intent').all()[0].json;\nconst llmResponse = $json;\n\n// Extract LLM classification from response\nlet llmClassification = {};\n\ntry {\n  // Handle OpenAI Message a Model response format\n  if (llmResponse.message && llmResponse.message.content) {\n    llmClassification = llmResponse.message.content;\n  } \n  // Fallback for other response formats\n  else if (llmResponse.choices && llmResponse.choices[0]) {\n    const content = llmResponse.choices[0].message.content;\n    llmClassification = typeof content === 'string' ? JSON.parse(content) : content;\n  }\n  else {\n    throw new Error('Unexpected LLM response format');\n  }\n\n  // Validate required fields\n  if (!llmClassification.intent || typeof llmClassification.confidence !== 'number') {\n    throw new Error('Invalid LLM classification structure');\n  }\n\n} catch (error) {\n  // Fallback classification on error\n  llmClassification = {\n    intent: 'other',\n    confidence: 0.0,\n    reasoning: `LLM parsing error: ${error.message}`,\n    error: true\n  };\n}\n\n// Create merged classification result\nconst mergedClassification = {\n  intent: llmClassification.intent,\n  confidence: parseFloat(llmClassification.confidence.toFixed(2)),\n  method: llmClassification.error ? 'llm_error' : 'llm_fallback',\n  reasoning: llmClassification.reasoning || 'LLM classification',\n  timestamp: new Date().toISOString(),\n  \n  // Metadata\n  message_length: originalData.intent_classification?.message_length || 0,\n  conversation_id: originalData.intent_classification?.conversation_id || '',\n  processing_time_ms: Date.now() - new Date(originalData.intent_classification?.timestamp || new Date()).getTime(),\n  \n  // LLM specific metadata\n  llm_used: true,\n  original_rule_confidence: originalData.intent_classification?.confidence || 0.0,\n  llm_improvement: llmClassification.confidence - (originalData.intent_classification?.confidence || 0.0)\n};\n\n// Calculate confidence bucket for metrics\nconst confidenceBucket = mergedClassification.confidence >= 0.9 ? 'high' : \n                        mergedClassification.confidence >= 0.7 ? 'medium' : 'low';\n\n// Return merged result\nreturn {\n  // Original message data (without old classification)\n  ...originalData,\n  \n  // Updated classification with LLM results\n  intent_classification: mergedClassification,\n  \n  // Update confidence bucket\n  intent_confidence_bucket: confidenceBucket,\n  \n  // Flags for next steps\n  classification_complete: true,\n  llm_processing_complete: true,\n  \n  // Debug info\n  llm_debug: {\n    original_response: llmResponse,\n    parsed_classification: llmClassification,\n    merge_timestamp: new Date().toISOString()\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1728,
+        96
+      ],
+      "id": "a9b30b82-c683-41af-9c30-2e1b8fbc1a4f",
+      "name": "21c_MergeLLMResult"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Story 1.2: Intent Classification & Slot Extraction\n// Node: 22_ExtractSlots\n// Purpose: Extract structured slots (entities) from message content\n\n// Input expected: message data with intent classification results\nconst messageContent = $json.message?.content || $json.content || '';\nconst conversationId = $json.conversation?.id || $json.conversation_id || '';\nconst intentClassification = $json.intent_classification || {};\n\n// Slot extraction results\nlet extractionResult = {\n  slots: {},\n  extraction_method: 'regex_ner',\n  extraction_confidence: 0.0,\n  timestamp: new Date().toISOString(),\n  message_analyzed: messageContent\n};\n\n// Activity keywords mapping\nconst activityCatalog = {\n  'casa_rural': ['casa rural', 'casas rurales', 'alojamiento rural', 'hospedaje rural'],\n  'camping': ['camping', 'acampar', 'tienda', 'caravana', 'campamento'],\n  'senderismo': ['senderismo', 'caminar', 'hiking', 'trekking', 'rutas', 'senderos'],\n  'turismo_activo': ['turismo activo', 'aventura', 'deporte', 'actividades deportivas'],\n  'naturaleza': ['naturaleza', 'observación', 'flora', 'fauna', 'paisajes'],\n  'gastronomia': ['gastronomía', 'comida típica', 'restaurante', 'cocina local']\n};\n\n// Location keywords (Spanish geography focused)\nconst locationPatterns = {\n  'comunidades': ['andalucía', 'catalunya', 'valencia', 'galicia', 'castilla', 'aragón', 'asturias', 'cantabria', 'euskadi', 'navarra', 'murcia', 'extremadura', 'madrid', 'rioja'],\n  'provincias': ['sevilla', 'barcelona', 'valencia', 'madrid', 'bilbao', 'zaragoza', 'málaga', 'granada', 'córdoba'],\n  'rurales': ['sierra', 'montaña', 'costa', 'valle', 'aldea', 'pueblo', 'rural']\n};\n\n// Date patterns and extraction\nfunction extractDates(content) {\n  const dates = {};\n  const lowerContent = content.toLowerCase();\n  \n  // Relative dates\n  const relativeDates = {\n    'hoy': { offset: 0, type: 'relative' },\n    'mañana': { offset: 1, type: 'relative' },\n    'pasado mañana': { offset: 2, type: 'relative' },\n    'fin de semana': { type: 'weekend' },\n    'próximo fin de semana': { type: 'next_weekend' },\n    'este fin de semana': { type: 'this_weekend' },\n    'próxima semana': { type: 'next_week' },\n    'semana que viene': { type: 'next_week' }\n  };\n  \n  for (const [phrase, dateInfo] of Object.entries(relativeDates)) {\n    if (lowerContent.includes(phrase)) {\n      if (dateInfo.offset !== undefined) {\n        const targetDate = new Date();\n        targetDate.setDate(targetDate.getDate() + dateInfo.offset);\n        dates.check_in_date = targetDate.toISOString().split('T')[0];\n      } else {\n        dates.date_preference = dateInfo.type;\n      }\n      break;\n    }\n  }\n  \n  // Specific date patterns\n  const datePatterns = [\n    // DD/MM/YYYY or DD-MM-YYYY\n    /(\\d{1,2})[\\/\\-](\\d{1,2})[\\/\\-](\\d{4})/g,\n    // DD de MONTH or DD/MM\n    /(\\d{1,2})\\s+de\\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)/gi,\n    // del DD al DD\n    /del\\s+(\\d{1,2})\\s+al\\s+(\\d{1,2})/gi\n  ];\n  \n  for (const pattern of datePatterns) {\n    const matches = [...content.matchAll(pattern)];\n    if (matches.length > 0) {\n      const match = matches[0];\n      if (pattern.source.includes('del.*al')) {\n        dates.check_in_date = `2025-09-${match[1].padStart(2, '0')}`;\n        dates.check_out_date = `2025-09-${match[2].padStart(2, '0')}`;\n      } else if (match[3]) {\n        // Full date DD/MM/YYYY\n        dates.check_in_date = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;\n      }\n      break;\n    }\n  }\n  \n  return dates;\n}\n\n// Extract guest count\nfunction extractGuestCount(content) {\n  const guestPatterns = [\n    /(\\d+)\\s+personas?/gi,\n    /para\\s+(\\d+)/gi,\n    /somos\\s+(\\d+)/gi,\n    /(\\d+)\\s+adultos?/gi,\n    /grupo\\s+de\\s+(\\d+)/gi\n  ];\n  \n  for (const pattern of guestPatterns) {\n    const match = content.match(pattern);\n    if (match) {\n      const count = parseInt(match[1]);\n      if (count > 0 && count <= 20) { // Reasonable range\n        return count;\n      }\n    }\n  }\n  \n  return null;\n}\n\n// Extract activity type\nfunction extractActivity(content) {\n  const lowerContent = content.toLowerCase();\n  \n  for (const [activity, keywords] of Object.entries(activityCatalog)) {\n    for (const keyword of keywords) {\n      if (lowerContent.includes(keyword.toLowerCase())) {\n        return activity;\n      }\n    }\n  }\n  \n  return null;\n}\n\n// Extract location preference\nfunction extractLocation(content) {\n  const lowerContent = content.toLowerCase();\n  \n  // Check all location types\n  for (const [type, locations] of Object.entries(locationPatterns)) {\n    for (const location of locations) {\n      if (lowerContent.includes(location.toLowerCase())) {\n        return {\n          type: type,\n          value: location,\n          mentioned: location\n        };\n      }\n    }\n  }\n  \n  return null;\n}\n\n// Extract duration/nights\nfunction extractDuration(content) {\n  const durationPatterns = [\n    /(\\d+)\\s+noches?/gi,\n    /(\\d+)\\s+días?/gi,\n    /(\\d+)\\s+día\\s+y\\s+(\\d+)\\s+noche/gi\n  ];\n  \n  for (const pattern of durationPatterns) {\n    const match = content.match(pattern);\n    if (match) {\n      if (pattern.source.includes('noches')) {\n        return { nights: parseInt(match[1]) };\n      } else if (pattern.source.includes('días')) {\n        return { days: parseInt(match[1]) };\n      }\n    }\n  }\n  \n  return null;\n}\n\n// Main slot extraction logic\ntry {\n  if (!messageContent || messageContent.trim().length === 0) {\n    extractionResult = {\n      slots: {},\n      extraction_method: 'empty_message',\n      extraction_confidence: 0.0,\n      timestamp: new Date().toISOString(),\n      error: 'Empty message content'\n    };\n  } else {\n    const extractedSlots = {};\n    \n    // Extract different slot types\n    const dates = extractDates(messageContent);\n    const guestCount = extractGuestCount(messageContent);\n    const activity = extractActivity(messageContent);\n    const location = extractLocation(messageContent);\n    const duration = extractDuration(messageContent);\n    \n    // Populate slots if found\n    if (Object.keys(dates).length > 0) {\n      Object.assign(extractedSlots, dates);\n    }\n    \n    if (guestCount) {\n      extractedSlots.guest_count = guestCount;\n    }\n    \n    if (activity) {\n      extractedSlots.activity = activity;\n    }\n    \n    if (location) {\n      extractedSlots.location_preference = location.value;\n      extractedSlots.location_type = location.type;\n    }\n    \n    if (duration) {\n      Object.assign(extractedSlots, duration);\n    }\n    \n    // Calculate extraction confidence based on slots found\n    const slotsFound = Object.keys(extractedSlots).length;\n    const maxPossibleSlots = 6; // activity, dates, guest_count, location, duration\n    const extractionConfidence = Math.min(slotsFound / maxPossibleSlots, 1.0);\n    \n    extractionResult = {\n      slots: extractedSlots,\n      extraction_method: 'regex_ner',\n      extraction_confidence: parseFloat(extractionConfidence.toFixed(2)),\n      slots_found: slotsFound,\n      timestamp: new Date().toISOString(),\n      message_analyzed: messageContent\n    };\n  }\n  \n} catch (error) {\n  extractionResult = {\n    slots: {},\n    extraction_method: 'error',\n    extraction_confidence: 0.0,\n    timestamp: new Date().toISOString(),\n    error: error.message\n  };\n}\n\n// Return enriched data\nreturn {\n  // Original data\n  ...($json),\n  \n  // Slot extraction results\n  slot_extraction: extractionResult,\n  \n  // Combined context for database update\n  context_update: {\n    current_intent: intentClassification.intent || 'other',\n    intent_confidence: intentClassification.confidence || 0.0,\n    slots: extractionResult.slots,\n    classification_history: [{\n      intent: intentClassification.intent || 'other',\n      confidence: intentClassification.confidence || 0.0,\n      method: intentClassification.method || 'unknown',\n      timestamp: intentClassification.timestamp || new Date().toISOString()\n    }],\n    extraction_metadata: {\n      extraction_confidence: extractionResult.extraction_confidence,\n      slots_found: Object.keys(extractionResult.slots).length,\n      extraction_method: extractionResult.extraction_method\n    }\n  },\n  \n  // Flags for workflow routing\n  has_slots: Object.keys(extractionResult.slots).length > 0,\n  extraction_complete: true\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1952,
+        -16
+      ],
+      "id": "8e3cfa71-cbdb-4616-a717-a993b3480996",
+      "name": "22_ExtractSlots"
     }
   ],
   "pinData": {},
   "connections": {
-    "WhatsApp Trigger": {
-      "main": [
-        [
-          {
-            "node": "20_normalize_phone",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Upsert Customers": {
-      "main": [
-        [
-          {
-            "node": "40_FindOrCreateConversation",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "20_normalize_phone": {
       "main": [
         [
           {
-            "node": "Upsert Customers",
+            "node": "30_UpsertCustomer",
             "type": "main",
             "index": 0
           }
@@ -258,7 +403,7 @@
       "main": [
         [
           {
-            "node": "60_Persist_Message",
+            "node": "60_PersistMessage",
             "type": "main",
             "index": 0
           }
@@ -275,6 +420,112 @@
           }
         ]
       ]
+    },
+    "30_UpsertCustomer": {
+      "main": [
+        [
+          {
+            "node": "40_FindOrCreateConversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "60_PersistMessage": {
+      "main": [
+        [
+          {
+            "node": "21_Classify_Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "70_Update_Metrics": {
+      "main": [
+        [
+          {
+            "node": "80_Response_Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10_WhatsApp_Trigger": {
+      "main": [
+        [
+          {
+            "node": "20_normalize_phone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "80_Response_Payload": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "21_Classify_Intent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "22_ExtractSlots",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "21b_LLM_Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "21b_LLM_Fallback": {
+      "main": [
+        [
+          {
+            "node": "21c_MergeLLMResult",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "21c_MergeLLMResult": {
+      "main": [
+        [
+          {
+            "node": "22_ExtractSlots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -285,7 +536,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "16c7c020-0d4c-4672-b7f7-cb79e4bf0716",
+  "versionId": "56e1853f-ac21-4610-8c8b-183106288ab0",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
