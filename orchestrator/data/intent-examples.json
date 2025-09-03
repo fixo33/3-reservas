@@ -1,0 +1,167 @@
+[
+  {
+    "message": "Hola, buenos días",
+    "intent": "greeting",
+    "confidence": 0.95
+  },
+  {
+    "message": "Hi! Cómo están?",
+    "intent": "greeting", 
+    "confidence": 0.92
+  },
+  {
+    "message": "Buenas tardes, espero estén bien",
+    "intent": "greeting",
+    "confidence": 0.88
+  },
+  {
+    "message": "Qué actividades tienen disponibles?",
+    "intent": "activity_inquiry",
+    "confidence": 0.96
+  },
+  {
+    "message": "Me podrían decir qué opciones de turismo manejan?",
+    "intent": "activity_inquiry",
+    "confidence": 0.94
+  },
+  {
+    "message": "Qué se puede hacer por allá?",
+    "intent": "activity_inquiry",
+    "confidence": 0.89
+  },
+  {
+    "message": "Tienen casas rurales disponibles?",
+    "intent": "activity_inquiry",
+    "confidence": 0.87
+  },
+  {
+    "message": "Quiero reservar una casa rural para el fin de semana",
+    "intent": "booking_request",
+    "confidence": 0.98
+  },
+  {
+    "message": "Necesito hacer una reserva para 4 personas",
+    "intent": "booking_request",
+    "confidence": 0.95
+  },
+  {
+    "message": "Hay disponibilidad para el próximo sábado?",
+    "intent": "booking_request",
+    "confidence": 0.93
+  },
+  {
+    "message": "Me gustaría reservar camping para este fin de semana",
+    "intent": "booking_request",
+    "confidence": 0.96
+  },
+  {
+    "message": "Quiero hacer senderismo el domingo, hay espacio?",
+    "intent": "booking_request",
+    "confidence": 0.91
+  },
+  {
+    "message": "Cuánto cuesta la casa rural?",
+    "intent": "payment_info",
+    "confidence": 0.97
+  },
+  {
+    "message": "Qué precios manejan?",
+    "intent": "payment_info",
+    "confidence": 0.95
+  },
+  {
+    "message": "Cómo puedo pagar?",
+    "intent": "payment_info",
+    "confidence": 0.94
+  },
+  {
+    "message": "Aceptan tarjeta de crédito?",
+    "intent": "payment_info",
+    "confidence": 0.92
+  },
+  {
+    "message": "Necesito factura",
+    "intent": "payment_info",
+    "confidence": 0.86
+  },
+  {
+    "message": "Dónde están ubicados?",
+    "intent": "other",
+    "confidence": 0.85
+  },
+  {
+    "message": "Qué tal el clima por allá?",
+    "intent": "other",
+    "confidence": 0.82
+  },
+  {
+    "message": "Tienen WiFi?",
+    "intent": "other",
+    "confidence": 0.88
+  },
+  {
+    "message": "Puedo llevar mascotas?",
+    "intent": "other",
+    "confidence": 0.90
+  },
+  {
+    "message": "Hola! Quiero reservar casa rural para 4 personas el próximo fin de semana",
+    "intent": "booking_request",
+    "confidence": 0.92
+  },
+  {
+    "message": "Buenos días, qué actividades tienen y cuánto cuestan?",
+    "intent": "activity_inquiry",
+    "confidence": 0.89
+  },
+  {
+    "message": "Tienen disponibilidad para camping mañana? Cuál es el precio?",
+    "intent": "booking_request",
+    "confidence": 0.87
+  },
+  {
+    "message": "Hola, me podrían ayudar con información sobre sus servicios?",
+    "intent": "activity_inquiry",
+    "confidence": 0.83
+  },
+  {
+    "message": "Quiero cancelar mi reserva",
+    "intent": "other",
+    "confidence": 0.91
+  },
+  {
+    "message": "Necesito cambiar la fecha de mi reserva",
+    "intent": "other",
+    "confidence": 0.89
+  },
+  {
+    "message": "Gracias por todo, fue excelente",
+    "intent": "other",
+    "confidence": 0.85
+  },
+  {
+    "message": "No entiendo, me pueden explicar mejor?",
+    "intent": "other",
+    "confidence": 0.87
+  },
+  {
+    "message": "Quiero reservar para 6 personas del 15 al 17 de septiembre",
+    "intent": "booking_request",
+    "confidence": 0.96
+  },
+  {
+    "message": "Buenos días, consulta sobre precios de casa rural para familias",
+    "intent": "payment_info",
+    "confidence": 0.88
+  },
+  {
+    "message": "Qué incluye el paquete de senderismo?",
+    "intent": "activity_inquiry",
+    "confidence": 0.94
+  },
+  {
+    "message": "Hola, están abiertos los domingos?",
+    "intent": "other",
+    "confidence": 0.92
+  }
+]

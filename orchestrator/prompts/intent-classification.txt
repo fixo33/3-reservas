@@ -1,0 +1,28 @@
+Clasifica la intención del siguiente mensaje de WhatsApp en el contexto de reservas de turismo rural:
+
+Mensaje: "{message_content}"
+
+Contexto adicional:
+- Conversación ID: {conversation_id}
+- Historial previo disponible: {has_history}
+
+Intents disponibles:
+- greeting: saludos, presentaciones, cortesías iniciales
+- activity_inquiry: preguntas sobre actividades disponibles, qué hacer, opciones turismo
+- booking_request: solicitudes de reserva específicas, consulta disponibilidad, quiero reservar
+- payment_info: preguntas sobre precios, costos, formas de pago, cuánto cuesta
+- other: cualquier otra intención no clasificable en las anteriores
+
+Instrucciones:
+1. Analiza el contenido del mensaje cuidadosamente
+2. Considera el contexto de turismo rural y reservas
+3. Si hay múltiples intents posibles, elige el más específico
+4. Asigna un confidence score entre 0.0 y 1.0
+5. Proporciona una breve explicación de tu decisión
+
+Responde ÚNICAMENTE en formato JSON válido:
+{
+  "intent": "intent_name",
+  "confidence": 0.85,
+  "reasoning": "breve explicación de por qué elegiste este intent"
+}
