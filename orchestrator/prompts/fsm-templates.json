@@ -1,0 +1,277 @@
+{
+  "version": "1.3.0",
+  "generated_at": "2025-09-04T00:00:00Z",
+  "templates": {
+    "collecting_activity": {
+      "basic": {
+        "text": "¡Hola! 👋 ¿Qué tipo de experiencia rural te interesa? Tenemos varias opciones:\n\n🏠 Casa rural\n🥾 Senderismo\n🏕️ Camping\n🍽️ Experiencias gastronómicas\n🚣 Kayak y rafting\n\n¿Cuál te llama más la atención?",
+        "variables": [],
+        "priority": "critical",
+        "use_cases": ["first_contact", "restart_conversation"]
+      },
+      "with_context": {
+        "text": "Veo que preguntas por {detected_activity}. ¿Te interesa información sobre nuestras opciones de {activity_category}? También tenemos casa rural, senderismo, camping y experiencias gastronómicas disponibles.",
+        "variables": ["detected_activity", "activity_category"],
+        "priority": "high",
+        "use_cases": ["activity_mentioned", "follow_up"]
+      },
+      "multiple_options": {
+        "text": "Mencionaste varias actividades interesantes. Para darte la mejor información, ¿podrías decirme cuál es tu primera opción?\n\n{detected_activities}\n\n¿Con cuál empezamos?",
+        "variables": ["detected_activities"],
+        "priority": "high",
+        "use_cases": ["ambiguous_activity", "multiple_activities"]
+      },
+      "clarification": {
+        "text": "No estoy seguro de entender qué actividad buscas. ¿Podrías elegir una de estas opciones?\n\n🏠 Casa rural - Alojamiento completo\n🥾 Senderismo - Rutas guiadas\n🏕️ Camping - Experiencia al aire libre\n🍽️ Gastronomía - Cenas y talleres\n🚣 Deportes acuáticos - Kayak y rafting",
+        "variables": [],
+        "priority": "high",
+        "use_cases": ["unclear_intent", "fallback"]
+      }
+    },
+
+    "collecting_dates": {
+      "casa_rural": {
+        "text": "Perfecto, {activity} suena genial! 🏠\n\n¿Para qué fechas quieres hacer la reserva? Necesito saber:\n📅 Fecha de entrada (check-in)\n📅 Fecha de salida (check-out)\n\nPor ejemplo: 'del 15 al 17 de septiembre'",
+        "variables": ["activity"],
+        "priority": "high",
+        "use_cases": ["accommodation_dates", "multi_day_stay"]
+      },
+      "single_day": {
+        "text": "¡Excelente elección! 🥾\n\n¿Para qué fecha quieres hacer {activity}? Por ejemplo: 'el sábado 16 de septiembre' o 'el próximo fin de semana'",
+        "variables": ["activity"],
+        "priority": "high",
+        "use_cases": ["single_day_activity", "day_trip"]
+      },
+      "with_context": {
+        "text": "Genial, {activity} es una experiencia increíble! 🎯\n\n¿Para qué {date_type} lo quieres reservar? Puedes decirme una fecha específica o algo como 'la próxima semana'.",
+        "variables": ["activity", "date_type"],
+        "priority": "medium",
+        "use_cases": ["generic_date_request"]
+      },
+      "clarification": {
+        "text": "Para completar tu reserva de {activity}, necesito saber las fechas exactas. ¿Podrías decirme:\n\n📅 {required_dates}\n\nPor ejemplo: {example_format}",
+        "variables": ["activity", "required_dates", "example_format"],
+        "priority": "medium",
+        "use_cases": ["date_clarification", "format_help"]
+      }
+    },
+
+    "collecting_party_size": {
+      "basic": {
+        "text": "¡Perfecto! Ya tenemos {activity} para {dates}. 👥\n\n¿Para cuántas personas sería la reserva?",
+        "variables": ["activity", "dates"],
+        "priority": "medium",
+        "use_cases": ["basic_party_size"]
+      },
+      "with_capacity": {
+        "text": "Excelente elección de {activity} para {dates}! 🎯\n\nNuestra {activity} tiene capacidad para hasta {max_capacity} personas. ¿Cuántos serían en total?",
+        "variables": ["activity", "dates", "max_capacity"],
+        "priority": "medium",
+        "use_cases": ["capacity_aware", "group_size_limits"]
+      },
+      "group_pricing": {
+        "text": "¡Genial! {activity} el {dates} 📅\n\n¿Para cuántas personas? (tenemos descuentos para grupos de {group_threshold}+ personas) 👥",
+        "variables": ["activity", "dates", "group_threshold"],
+        "priority": "medium",
+        "use_cases": ["group_discounts", "large_parties"]
+      },
+      "clarification": {
+        "text": "Para calcular el precio exacto de {activity}, ¿podrías decirme el número total de personas? Incluye adultos y niños.",
+        "variables": ["activity"],
+        "priority": "low",
+        "use_cases": ["pricing_calculation", "detailed_count"]
+      }
+    },
+
+    "collecting_contact": {
+      "basic": {
+        "text": "¡Casi terminamos! Para completar tu reserva de {activity} necesito algunos datos de contacto.\n\n¿Podrías darme tu nombre y email? 📝",
+        "variables": ["activity"],
+        "priority": "medium",
+        "use_cases": ["contact_collection", "final_step"]
+      },
+      "booking_summary": {
+        "text": "¡Perfecto! Aquí tienes el resumen:\n\n🎯 {activity}\n📅 {dates}\n👥 {guest_count} personas\n💰 Precio estimado: {estimated_price}\n\n¿Podrías darme tu nombre completo y email para confirmar?",
+        "variables": ["activity", "dates", "guest_count", "estimated_price"],
+        "priority": "high",
+        "use_cases": ["summary_with_contact", "final_confirmation"]
+      },
+      "final_details": {
+        "text": "Solo necesito un par de datos más para confirmar tu reserva:\n\n📝 Nombre completo\n📧 Email de contacto\n\n¿Podrías proporcionármelos?",
+        "variables": [],
+        "priority": "medium",
+        "use_cases": ["minimal_contact_request"]
+      }
+    },
+
+    "providing_info": {
+      "price_inquiry": {
+        "text": "¡Claro! Te doy información de precios:\n\n💰 {activity_prices}\n\n¿Te interesa hacer una reserva o necesitas más información?",
+        "variables": ["activity_prices"],
+        "priority": "high",
+        "use_cases": ["price_questions", "cost_information"]
+      },
+      "availability_check": {
+        "text": "Déjame verificar la disponibilidad para {activity} en {requested_dates}...\n\n✅ {availability_info}\n\n¿Te gustaría proceder con la reserva?",
+        "variables": ["activity", "requested_dates", "availability_info"],
+        "priority": "high",
+        "use_cases": ["availability_questions", "date_checking"]
+      },
+      "general_info": {
+        "text": "¡Por supuesto! Te cuento sobre {activity}:\n\n{activity_description}\n\n📍 Ubicación: {location}\n⏰ Duración: {duration}\n👥 Capacidad: {capacity}\n💰 Precio: {price_range}\n\n¿Te interesa reservar?",
+        "variables": ["activity", "activity_description", "location", "duration", "capacity", "price_range"],
+        "priority": "medium",
+        "use_cases": ["activity_details", "general_questions"]
+      },
+      "fallback": {
+        "text": "¡Claro! Estoy aquí para ayudarte con cualquier información sobre nuestras experiencias rurales. ¿Qué te gustaría saber específicamente?",
+        "variables": [],
+        "priority": "low",
+        "use_cases": ["unclear_info_request", "general_help"]
+      }
+    },
+
+    "ready_for_booking": {
+      "summary": {
+        "text": "¡Excelente! Aquí tienes el resumen de tu reserva:\n\n🎯 **{activity}**\n📅 **{dates}**\n👥 **{guest_count} personas**\n💰 **Total: {total_price}**\n\n¿Confirmas estos datos para proceder con el pago?",
+        "variables": ["activity", "dates", "guest_count", "total_price"],
+        "priority": "high",
+        "use_cases": ["booking_summary", "final_confirmation"]
+      },
+      "payment_ready": {
+        "text": "¡Perfecto! Tu reserva está lista:\n\n{booking_summary}\n\n💳 **Siguiente paso**: Te enviaré las instrucciones de pago.\n\n¿Procedemos?",
+        "variables": ["booking_summary"],
+        "priority": "high",
+        "use_cases": ["payment_initiation", "booking_complete"]
+      },
+      "confirmation": {
+        "text": "🎉 ¡Tu reserva de {activity} está confirmada!\n\n📱 Te llegará un WhatsApp con:\n• Instrucciones de pago\n• Detalles del proveedor\n• Información de contacto\n\n¿Tienes alguna pregunta?",
+        "variables": ["activity"],
+        "priority": "high",
+        "use_cases": ["booking_confirmed", "post_booking"]
+      }
+    },
+
+    "error_handling": {
+      "generic": {
+        "text": "¡Ups! Parece que algo no funcionó bien. 🤔\n\nNo te preocupes, puedes empezar de nuevo diciéndome qué tipo de experiencia rural te interesa.",
+        "variables": [],
+        "priority": "critical",
+        "use_cases": ["general_error", "system_error"]
+      },
+      "understanding": {
+        "text": "Disculpa, no estoy seguro de entender. ¿Podrías decirme qué tipo de actividad buscas?\n\n🏠 Casa rural\n🥾 Senderismo\n🏕️ Camping\n🍽️ Gastronomía\n🚣 Deportes acuáticos",
+        "variables": [],
+        "priority": "high",
+        "use_cases": ["comprehension_error", "unclear_input"]
+      },
+      "timeout": {
+        "text": "Ha pasado un tiempo desde tu último mensaje. ¿Sigues interesado en hacer una reserva? Puedo ayudarte a retomar donde lo dejamos.",
+        "variables": [],
+        "priority": "medium",
+        "use_cases": ["session_timeout", "conversation_resume"]
+      }
+    },
+
+    "contextual_enhancements": {
+      "progress_indicator": {
+        "text": "\n\n📊 Progreso: {completed_steps}/{total_steps} completado",
+        "variables": ["completed_steps", "total_steps"],
+        "priority": "low",
+        "use_cases": ["progress_tracking"]
+      },
+      "helpful_hint": {
+        "text": "\n\n💡 *Consejo: Cuanto más específico seas, mejor te podré ayudar.*",
+        "variables": [],
+        "priority": "low",
+        "use_cases": ["ambiguity_resolution"]
+      },
+      "urgency_marker": {
+        "text": "\n\n⚡ *Respuesta rápida recomendada*",
+        "variables": [],
+        "priority": "high",
+        "use_cases": ["time_sensitive"]
+      }
+    }
+  },
+
+  "template_variables": {
+    "activity": {
+      "description": "Name of the selected activity",
+      "type": "string",
+      "source": "slots.activity"
+    },
+    "activity_category": {
+      "description": "Category of the activity (accommodation, outdoor, etc)",
+      "type": "string",
+      "source": "derived_from_activity"
+    },
+    "dates": {
+      "description": "Formatted date string for display",
+      "type": "string",
+      "source": "formatted_dates"
+    },
+    "guest_count": {
+      "description": "Number of guests",
+      "type": "number",
+      "source": "slots.guest_count"
+    },
+    "estimated_price": {
+      "description": "Calculated price estimate",
+      "type": "string",
+      "source": "calculated_price"
+    },
+    "max_capacity": {
+      "description": "Maximum capacity for the activity",
+      "type": "number",
+      "source": "activity_config.max_capacity"
+    },
+    "activity_description": {
+      "description": "Full description of the activity",
+      "type": "string",
+      "source": "activity_config.description"
+    },
+    "location": {
+      "description": "Location information",
+      "type": "string",
+      "source": "slots.location_preference"
+    },
+    "duration": {
+      "description": "Activity duration",
+      "type": "string",
+      "source": "activity_config.duration"
+    },
+    "price_range": {
+      "description": "Price range for the activity",
+      "type": "string",
+      "source": "activity_config.price_range"
+    }
+  },
+
+  "personalization_rules": {
+    "returning_customer": {
+      "greeting_modifier": "¡Qué bueno verte de nuevo! ",
+      "tone": "familiar"
+    },
+    "first_time_customer": {
+      "greeting_modifier": "¡Bienvenido a nuestras experiencias rurales! ",
+      "tone": "welcoming"
+    },
+    "group_booking": {
+      "emphasis": "group_benefits",
+      "mention_discounts": true
+    },
+    "last_minute_booking": {
+      "urgency_level": "high",
+      "availability_focus": true
+    }
+  },
+
+  "quality_checks": {
+    "max_template_length": 500,
+    "required_emojis": true,
+    "tone_consistency": "friendly_professional",
+    "call_to_action": "always_include",
+    "variable_validation": "strict"
+  }
+}

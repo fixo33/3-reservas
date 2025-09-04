@@ -84,7 +84,7 @@
       "typeVersion": 4.2,
       "position": [
         528,
-        0
+        -16
       ],
       "id": "4c4fb51c-cac4-4532-8f55-551594677e71",
       "name": "50_Persist_Webhook_Event",
@@ -103,7 +103,7 @@
       "typeVersion": 2,
       "position": [
         -144,
-        0
+        -16
       ],
       "id": "834b4878-1c66-470e-a48b-8434b0ae31c7",
       "name": "20_normalize_phone"
@@ -123,7 +123,7 @@
       "typeVersion": 4.2,
       "position": [
         304,
-        0
+        -16
       ],
       "id": "adcca482-9e1a-41b8-86d7-cdb75aa93d5e",
       "name": "40_FindOrCreateConversation",
@@ -142,7 +142,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2608,
+        3088,
         -16
       ],
       "id": "29dee717-01eb-4657-b3f0-180acadad5df",
@@ -163,7 +163,7 @@
       "typeVersion": 4.2,
       "position": [
         80,
-        0
+        -16
       ],
       "id": "d13f48d5-c1ee-44dd-989d-1d1433bc69aa",
       "name": "30_UpsertCustomer",
@@ -198,7 +198,7 @@
       "typeVersion": 4.2,
       "position": [
         752,
-        0
+        -16
       ],
       "id": "a6b98094-cbee-45ef-8442-7aa72db3bae8",
       "name": "60_PersistMessage",
@@ -217,7 +217,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2768,
+        3312,
         -16
       ],
       "id": "7530b071-5e82-44b6-b2ca-96f49736fc14",
@@ -234,7 +234,7 @@
       "typeVersion": 1,
       "position": [
         -368,
-        0
+        -16
       ],
       "id": "9a7500c9-9a1e-4546-808f-6043a411768f",
       "name": "10_WhatsApp_Trigger",
@@ -257,7 +257,7 @@
       "type": "n8n-nodes-base.whatsApp",
       "typeVersion": 1,
       "position": [
-        2976,
+        3536,
         -16
       ],
       "id": "015b6c11-8000-434e-bac8-263a9f183b33",
@@ -278,8 +278,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        960,
-        0
+        976,
+        -16
       ],
       "id": "02106e7d-1c8c-4459-ba01-876ccf78fa89",
       "name": "21_Classify_Intent"
@@ -311,8 +311,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1168,
-        0
+        1200,
+        -16
       ],
       "id": "8e42dd64-5f10-40ec-bd04-c02f6cb2d9a4",
       "name": "If"
@@ -345,8 +345,8 @@
       "type": "@n8n/n8n-nodes-langchain.openAi",
       "typeVersion": 1.8,
       "position": [
-        1376,
-        96
+        1424,
+        64
       ],
       "id": "48a86f85-b828-4e9a-8e38-2733f6da268b",
       "name": "21b_LLM_Fallback",
@@ -365,8 +365,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1728,
-        96
+        1776,
+        64
       ],
       "id": "a9b30b82-c683-41af-9c30-2e1b8fbc1a4f",
       "name": "21c_MergeLLMResult"
@@ -379,7 +379,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1952,
+        2000,
         -16
       ],
       "id": "8e3cfa71-cbdb-4616-a717-a993b3480996",
@@ -393,7 +393,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2160,
+        2224,
         -16
       ],
       "id": "712ad617-aa98-4adf-aea9-1ae2dd612b3a",
@@ -413,7 +413,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2368,
+        2448,
         -16
       ],
       "id": "fc4837c6-60cc-43da-84a2-21a974c5f38a",
@@ -424,6 +424,34 @@
           "name": "Supabase VPS"
         }
       }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Story 1.3: FSM Decision Engine & Next Prompt\n// Node: 24_DecideNextAction\n// Purpose: Analyze conversation context and decide next FSM action based on missing slots\n\n// Input expected: conversation data with context including slots and intent\nconst conversationData = $json;\n\n// Handle context that might be an array (from Supabase response)\nlet context = conversationData.context || {};\nif (Array.isArray(context) && context.length > 0) {\n  // Find the most recent valid context object with slots, skipping \"[object Object]\" strings\n  context = context.reverse().find(ctx => \n    typeof ctx === 'object' && \n    ctx !== null && \n    typeof ctx !== 'string' && \n    ctx.toString() !== '[object Object]' &&\n    (ctx.slots || ctx.current_intent)\n  ) || {};\n}\n\nconst slots = context.slots || {};\nconst currentIntent = context.current_intent || 'unknown';\nconst conversationId = conversationData.conversation_id || conversationData.id || '';\n\n// FSM State Constants\nconst FSM_STATES = {\n  INITIAL: 'initial',\n  COLLECTING_ACTIVITY: 'collecting_activity', \n  COLLECTING_DATES: 'collecting_dates',\n  COLLECTING_PARTY_SIZE: 'collecting_party_size',\n  COLLECTING_CONTACT: 'collecting_contact',\n  READY_FOR_BOOKING: 'ready_for_booking',\n  PROVIDING_INFO: 'providing_info',\n  AWAITING_CONFIRMATION: 'awaiting_confirmation',\n  COMPLETED: 'completed'\n};\n\n// FSM Actions\nconst FSM_ACTIONS = {\n  ASK_ACTIVITY: 'ASK_ACTIVITY',\n  ASK_DATES: 'ASK_DATES', \n  ASK_PARTY_SIZE: 'ASK_PARTY_SIZE',\n  ASK_CONTACT: 'ASK_CONTACT',\n  PROVIDE_INFO: 'PROVIDE_INFO',\n  PROCEED_BOOKING: 'PROCEED_BOOKING',\n  CONFIRM_BOOKING: 'CONFIRM_BOOKING',\n  ERROR: 'ERROR'\n};\n\n// Required slots by activity type (based on business rules)\nconst ACTIVITY_SLOT_REQUIREMENTS = {\n  casa_rural: {\n    required: ['activity', 'check_in_date', 'check_out_date', 'guest_count'],\n    optional: ['location_preference', 'special_requests']\n  },\n  senderismo: {\n    required: ['activity', 'activity_date', 'guest_count'],\n    optional: ['difficulty_level', 'equipment_needed']\n  },\n  camping: {\n    required: ['activity', 'check_in_date', 'check_out_date', 'guest_count'],\n    optional: ['equipment_needed', 'location_preference']\n  },\n  experiencia_gastronomica: {\n    required: ['activity', 'activity_date', 'guest_count'],\n    optional: ['dietary_restrictions', 'special_requests']\n  },\n  kayak: {\n    required: ['activity', 'activity_date', 'guest_count'],\n    optional: ['difficulty_level', 'equipment_needed']\n  },\n  rafting: {\n    required: ['activity', 'activity_date', 'guest_count'],\n    optional: ['difficulty_level', 'age_restrictions']\n  }\n};\n\n// Default requirements for unknown activities\nconst DEFAULT_REQUIREMENTS = {\n  required: ['activity', 'activity_date', 'guest_count'],\n  optional: ['location_preference']\n};\n\n/**\n * Analyze required slots based on detected activity type\n * @param {Object} slots - Current conversation slots\n * @returns {Object} Analysis with required, missing slots and activity type\n */\nfunction analyzeRequiredSlots(slots) {\n  const activity = slots.activity?.toLowerCase();\n  \n  // If no activity detected, activity is the first priority\n  if (!activity) {\n    return {\n      required: ['activity'],\n      missing: ['activity'],\n      optional: [],\n      next_state: FSM_STATES.COLLECTING_ACTIVITY,\n      activity_type: null\n    };\n  }\n  \n  // Get activity requirements (with fallback to default)\n  const activityConfig = ACTIVITY_SLOT_REQUIREMENTS[activity] || DEFAULT_REQUIREMENTS;\n  const requiredSlots = activityConfig.required;\n  const optionalSlots = activityConfig.optional || [];\n  \n  // Find missing required slots\n  const missingSlots = requiredSlots.filter(slot => {\n    const value = slots[slot];\n    return !value || value === '' || value === null || value === undefined;\n  });\n  \n  return {\n    required: requiredSlots,\n    missing: missingSlots,\n    optional: optionalSlots,\n    activity_type: activity,\n    activity_config: activityConfig\n  };\n}\n\n/**\n * Determine next FSM state based on missing slots and current context\n * @param {Array} missingSlots - List of missing required slots\n * @param {string} currentState - Current FSM state\n * @param {string} activityType - Type of activity\n * @returns {string} Next FSM state\n */\nfunction determineNextState(missingSlots, currentState, activityType) {\n  // Priority order: activity → dates → party_size → contact → booking\n  \n  if (missingSlots.includes('activity')) {\n    return FSM_STATES.COLLECTING_ACTIVITY;\n  }\n  \n  // Check for date-related slots (different patterns for different activities)\n  const dateSlots = ['check_in_date', 'check_out_date', 'activity_date'];\n  const hasMissingDates = missingSlots.some(slot => dateSlots.includes(slot));\n  \n  if (hasMissingDates) {\n    return FSM_STATES.COLLECTING_DATES;\n  }\n  \n  if (missingSlots.includes('guest_count')) {\n    return FSM_STATES.COLLECTING_PARTY_SIZE;\n  }\n  \n  // If all required slots are filled, ready for booking\n  if (missingSlots.length === 0) {\n    return FSM_STATES.READY_FOR_BOOKING;\n  }\n  \n  // Default: collect contact info for remaining slots\n  return FSM_STATES.COLLECTING_CONTACT;\n}\n\n/**\n * Determine FSM action based on next state and missing slots\n * @param {string} nextState - Determined next state\n * @param {Array} missingSlots - Missing required slots\n * @param {string} currentIntent - Current conversation intent\n * @returns {string} FSM action to take\n */\nfunction determineFsmAction(nextState, missingSlots, currentIntent) {\n  // Handle informational intents\n  if (isInformationalIntent(currentIntent)) {\n    return FSM_ACTIONS.PROVIDE_INFO;\n  }\n  \n  switch (nextState) {\n    case FSM_STATES.COLLECTING_ACTIVITY:\n      return FSM_ACTIONS.ASK_ACTIVITY;\n      \n    case FSM_STATES.COLLECTING_DATES:\n      return FSM_ACTIONS.ASK_DATES;\n      \n    case FSM_STATES.COLLECTING_PARTY_SIZE:\n      return FSM_ACTIONS.ASK_PARTY_SIZE;\n      \n    case FSM_STATES.COLLECTING_CONTACT:\n      return FSM_ACTIONS.ASK_CONTACT;\n      \n    case FSM_STATES.READY_FOR_BOOKING:\n      return FSM_ACTIONS.PROCEED_BOOKING;\n      \n    case FSM_STATES.AWAITING_CONFIRMATION:\n      return FSM_ACTIONS.CONFIRM_BOOKING;\n      \n    case FSM_STATES.PROVIDING_INFO:\n      return FSM_ACTIONS.PROVIDE_INFO;\n      \n    default:\n      return FSM_ACTIONS.ASK_ACTIVITY; // Safe fallback\n  }\n}\n\n/**\n * Check if current intent is informational (requires different flow)\n * @param {string} intent - Current conversation intent\n * @returns {boolean} True if informational intent\n */\nfunction isInformationalIntent(intent) {\n  const infoIntents = [\n    'price_inquiry', \n    'availability_check', \n    'general_info',\n    'activity_info',\n    'location_info',\n    'help'\n  ];\n  return infoIntents.includes(intent);\n}\n\n/**\n * Build state transition history entry\n * @param {string} fromState - Previous state\n * @param {string} toState - New state  \n * @param {string} reason - Transition reason\n * @returns {Object} State history entry\n */\nfunction buildStateHistoryEntry(fromState, toState, reason) {\n  return {\n    from_state: fromState,\n    to_state: toState,\n    transitioned_at: new Date().toISOString(),\n    reason: reason,\n    conversation_id: conversationId\n  };\n}\n\n/**\n * Detect potential slot ambiguities that need clarification\n * @param {Object} slots - Current slots\n * @returns {Array} List of detected ambiguities\n */\nfunction detectSlotAmbiguities(slots) {\n  const ambiguities = [];\n  \n  // Check for relative dates that need clarification\n  if (slots.activity_date && typeof slots.activity_date === 'string') {\n    const dateStr = slots.activity_date.toLowerCase();\n    if (dateStr.includes('mañana') || dateStr.includes('próximo') || dateStr.includes('siguiente')) {\n      ambiguities.push({\n        slot: 'activity_date',\n        type: 'relative_date',\n        value: slots.activity_date,\n        needs_clarification: true\n      });\n    }\n  }\n  \n  // Check for multiple activities mentioned\n  if (slots.activity && typeof slots.activity === 'string') {\n    const activityStr = slots.activity.toLowerCase();\n    const mentionedActivities = Object.keys(ACTIVITY_SLOT_REQUIREMENTS).filter(act => \n      activityStr.includes(act.replace('_', ' '))\n    );\n    \n    if (mentionedActivities.length > 1) {\n      ambiguities.push({\n        slot: 'activity',\n        type: 'multiple_activities',\n        detected_activities: mentionedActivities,\n        needs_clarification: true\n      });\n    }\n  }\n  \n  return ambiguities;\n}\n\n// Main FSM Decision Logic\nconst startTime = Date.now();\nlet fsmDecision;\n\ntry {\n  // Get current FSM state (default to initial if not set)\n  const currentFsmState = context.fsm_state || FSM_STATES.INITIAL;\n  \n  // Analyze current slots to determine requirements\n  const slotAnalysis = analyzeRequiredSlots(slots);\n  \n  // Detect any slot ambiguities\n  const ambiguities = detectSlotAmbiguities(slots);\n  \n  // Special handling for informational intents\n  if (isInformationalIntent(currentIntent)) {\n    fsmDecision = {\n      next_state: FSM_STATES.PROVIDING_INFO,\n      current_state: currentFsmState,\n      action: FSM_ACTIONS.PROVIDE_INFO,\n      required_slots: slotAnalysis.required,\n      missing_slots: slotAnalysis.missing,\n      optional_slots: slotAnalysis.optional,\n      activity_type: slotAnalysis.activity_type,\n      ambiguities: ambiguities,\n      decision_time_ms: Date.now() - startTime,\n      reasoning: `Informational intent detected: ${currentIntent}`,\n      priority: 'high', // Info requests get immediate attention\n      state_history: buildStateHistoryEntry(currentFsmState, FSM_STATES.PROVIDING_INFO, 'info_request')\n    };\n  } else {\n    // Determine next state based on missing slots\n    const nextState = determineNextState(slotAnalysis.missing, currentFsmState, slotAnalysis.activity_type);\n    \n    // Determine appropriate action\n    const action = determineFsmAction(nextState, slotAnalysis.missing, currentIntent);\n    \n    // Build comprehensive FSM decision\n    fsmDecision = {\n      next_state: nextState,\n      current_state: currentFsmState,\n      action: action,\n      required_slots: slotAnalysis.required,\n      missing_slots: slotAnalysis.missing,\n      optional_slots: slotAnalysis.optional,\n      activity_type: slotAnalysis.activity_type,\n      activity_config: slotAnalysis.activity_config,\n      ambiguities: ambiguities,\n      decision_time_ms: Date.now() - startTime,\n      reasoning: generateReasoningText(slotAnalysis, nextState, action),\n      priority: determinePriority(slotAnalysis.missing, ambiguities),\n      state_history: buildStateHistoryEntry(currentFsmState, nextState, `missing_slots: ${slotAnalysis.missing.join(', ')}`)\n    };\n  }\n  \n  // Performance warning if decision took too long\n  if (fsmDecision.decision_time_ms > 100) {\n    fsmDecision.performance_warning = `Decision took ${fsmDecision.decision_time_ms}ms (target <200ms)`;\n  }\n  \n} catch (error) {\n  // Error handling - always provide a safe fallback\n  fsmDecision = {\n    next_state: FSM_STATES.INITIAL,\n    current_state: context.fsm_state || FSM_STATES.INITIAL,\n    action: FSM_ACTIONS.ERROR,\n    error: error.message,\n    error_stack: error.stack,\n    decision_time_ms: Date.now() - startTime,\n    reasoning: `Error in FSM decision: ${error.message}`,\n    fallback_applied: true\n  };\n}\n\n/**\n * Generate human-readable reasoning for the decision\n * @param {Object} slotAnalysis - Slot analysis results\n * @param {string} nextState - Determined next state\n * @param {string} action - Determined action\n * @returns {string} Reasoning text\n */\nfunction generateReasoningText(slotAnalysis, nextState, action) {\n  if (slotAnalysis.missing.length === 0) {\n    return `All required slots filled for ${slotAnalysis.activity_type} → Ready for booking`;\n  }\n  \n  const missingCount = slotAnalysis.missing.length;\n  const nextSlot = slotAnalysis.missing[0]; // Next slot to collect based on priority\n  \n  return `Missing ${missingCount} slots for ${slotAnalysis.activity_type}: [${slotAnalysis.missing.join(', ')}] → Ask for ${nextSlot}`;\n}\n\n/**\n * Determine priority level for this decision\n * @param {Array} missingSlots - Missing slots\n * @param {Array} ambiguities - Detected ambiguities\n * @returns {string} Priority level\n */\nfunction determinePriority(missingSlots, ambiguities) {\n  if (ambiguities.length > 0) return 'high';\n  if (missingSlots.includes('activity')) return 'critical';\n  if (missingSlots.length > 3) return 'medium';\n  return 'normal';\n}\n\n// Return enhanced conversation data with FSM decision\nreturn {\n  ...conversationData,\n  fsm_decision: fsmDecision,\n  // Keep original data for downstream nodes\n  conversation_id: conversationId,\n  message: conversationData.message,\n  context: context,\n  // Add processing metadata\n  processing_metadata: {\n    node: '24_DecideNextAction',\n    story: '1.3',\n    processed_at: new Date().toISOString(),\n    performance_target_ms: 200,\n    actual_time_ms: fsmDecision.decision_time_ms\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2656,
+        -16
+      ],
+      "id": "cde55047-2c48-4634-b783-ef7bbcbc1c48",
+      "name": "24_DecideNextAction"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Story 1.3: FSM Decision Engine & Next Prompt\n// Node: 25_GenerateNextPrompt\n// Purpose: Generate dynamic prompts based on FSM decision and conversation context\n\n// Input expected: conversation data with fsm_decision from 24_DecideNextAction\nconst conversationData = $json;\nconst fsmDecision = conversationData.fsm_decision || {};\n\n// Handle context that might be an array (from Supabase response)\nlet context = conversationData.context || {};\nif (Array.isArray(context) && context.length > 0) {\n  // Find the most recent valid context object with slots, skipping \"[object Object]\" strings\n  context = context.reverse().find(ctx => \n    typeof ctx === 'object' && \n    ctx !== null && \n    typeof ctx !== 'string' && \n    ctx.toString() !== '[object Object]' &&\n    (ctx.slots || ctx.current_intent)\n  ) || {};\n}\n\nconst slots = context.slots || {};\nconst conversationId = conversationData.conversation_id || '';\n\n// Template categories based on FSM states and actions\nconst PROMPT_TEMPLATES = {\n  // Activity collection prompts\n  ASK_ACTIVITY: {\n    basic: \"¡Hola! 👋 ¿Qué tipo de experiencia rural te interesa? Tenemos varias opciones:\\n\\n🏠 Casa rural\\n🥾 Senderismo\\n🏕️ Camping\\n🍽️ Experiencias gastronómicas\\n🚣 Kayak y rafting\\n\\n¿Cuál te llama más la atención?\",\n    \n    with_context: \"Veo que preguntas por {detected_activity}. ¿Te interesa información sobre nuestras opciones de {activity_category}? También tenemos casa rural, senderismo, camping y experiencias gastronómicas disponibles.\",\n    \n    multiple_options: \"Mencionaste varias actividades interesantes. Para darte la mejor información, ¿podrías decirme cuál es tu primera opción?\\n\\n{detected_activities}\\n\\n¿Con cuál empezamos?\",\n    \n    clarification: \"No estoy seguro de entender qué actividad buscas. ¿Podrías elegir una de estas opciones?\\n\\n🏠 Casa rural - Alojamiento completo\\n🥾 Senderismo - Rutas guiadas\\n🏕️ Camping - Experiencia al aire libre\\n🍽️ Gastronomía - Cenas y talleres\\n🚣 Deportes acuáticos - Kayak y rafting\"\n  },\n\n  // Date collection prompts  \n  ASK_DATES: {\n    casa_rural: \"Perfecto, {activity} suena genial! 🏠\\n\\n¿Para qué fechas quieres hacer la reserva? Necesito saber:\\n📅 Fecha de entrada (check-in)\\n📅 Fecha de salida (check-out)\\n\\nPor ejemplo: 'del 15 al 17 de septiembre'\",\n    \n    single_day: \"¡Excelente elección! 🥾\\n\\n¿Para qué fecha quieres hacer {activity}? Por ejemplo: 'el sábado 16 de septiembre' o 'el próximo fin de semana'\",\n    \n    with_context: \"Genial, {activity} es una experiencia increíble! 🎯\\n\\n¿Para qué {date_type} lo quieres reservar? Puedes decirme una fecha específica o algo como 'la próxima semana'.\",\n    \n    clarification: \"Para completar tu reserva de {activity}, necesito saber las fechas exactas. ¿Podrías decirme:\\n\\n📅 {required_dates}\\n\\nPor ejemplo: {example_format}\"\n  },\n\n  // Party size collection prompts\n  ASK_PARTY_SIZE: {\n    basic: \"¡Perfecto! Ya tenemos {activity} para {dates}. 👥\\n\\n¿Para cuántas personas sería la reserva?\",\n    \n    with_capacity: \"Excelente elección de {activity} para {dates}! 🎯\\n\\nNuestra {activity} tiene capacidad para hasta {max_capacity} personas. ¿Cuántos serían en total?\",\n    \n    group_pricing: \"¡Genial! {activity} el {dates} 📅\\n\\n¿Para cuántas personas? (tenemos descuentos para grupos de {group_threshold}+ personas) 👥\",\n    \n    clarification: \"Para calcular el precio exacto de {activity}, ¿podrías decirme el número total de personas? Incluye adultos y niños.\"\n  },\n\n  // Contact information prompts\n  ASK_CONTACT: {\n    basic: \"¡Casi terminamos! Para completar tu reserva de {activity} necesito algunos datos de contacto.\\n\\n¿Podrías darme tu nombre y email? 📝\",\n    \n    booking_summary: \"¡Perfecto! Aquí tienes el resumen:\\n\\n🎯 {activity}\\n📅 {dates}\\n👥 {guest_count} personas\\n💰 Precio estimado: {estimated_price}\\n\\n¿Podrías darme tu nombre completo y email para confirmar?\",\n    \n    final_details: \"Solo necesito un par de datos más para confirmar tu reserva:\\n\\n📝 Nombre completo\\n📧 Email de contacto\\n\\n¿Podrías proporcionármelos?\"\n  },\n\n  // Information provision prompts\n  PROVIDE_INFO: {\n    price_inquiry: \"¡Claro! Te doy información de precios:\\n\\n💰 {activity_prices}\\n\\n¿Te interesa hacer una reserva o necesitas más información?\",\n    \n    availability_check: \"Déjame verificar la disponibilidad para {activity} en {requested_dates}...\\n\\n✅ {availability_info}\\n\\n¿Te gustaría proceder con la reserva?\",\n    \n    general_info: \"¡Por supuesto! Te cuento sobre {activity}:\\n\\n{activity_description}\\n\\n📍 Ubicación: {location}\\n⏰ Duración: {duration}\\n👥 Capacidad: {capacity}\\n💰 Precio: {price_range}\\n\\n¿Te interesa reservar?\",\n    \n    fallback: \"¡Claro! Estoy aquí para ayudarte con cualquier información sobre nuestras experiencias rurales. ¿Qué te gustaría saber específicamente?\"\n  },\n\n  // Booking progression prompts\n  PROCEED_BOOKING: {\n    summary: \"¡Excelente! Aquí tienes el resumen de tu reserva:\\n\\n🎯 **{activity}**\\n📅 **{dates}**\\n👥 **{guest_count} personas**\\n💰 **Total: {total_price}**\\n\\n¿Confirmas estos datos para proceder con el pago?\",\n    \n    payment_ready: \"¡Perfecto! Tu reserva está lista:\\n\\n{booking_summary}\\n\\n💳 **Siguiente paso**: Te enviaré las instrucciones de pago.\\n\\n¿Procedemos?\",\n    \n    confirmation: \"🎉 ¡Tu reserva de {activity} está confirmada!\\n\\n📱 Te llegará un WhatsApp con:\\n• Instrucciones de pago\\n• Detalles del proveedor\\n• Información de contacto\\n\\n¿Tienes alguna pregunta?\"\n  },\n\n  // Error and fallback prompts\n  ERROR: {\n    generic: \"¡Ups! Parece que algo no funcionó bien. 🤔\\n\\nNo te preocupes, puedes empezar de nuevo diciéndome qué tipo de experiencia rural te interesa.\",\n    \n    understanding: \"Disculpa, no estoy seguro de entender. ¿Podrías decirme qué tipo de actividad buscas?\\n\\n🏠 Casa rural\\n🥾 Senderismo\\n🏕️ Camping\\n🍽️ Gastronomía\\n🚣 Deportes acuáticos\",\n    \n    timeout: \"Ha pasado un tiempo desde tu último mensaje. ¿Sigues interesado en hacer una reserva? Puedo ayudarte a retomar donde lo dejamos.\"\n  }\n};\n\n// Activity-specific information for dynamic content\nconst ACTIVITY_INFO = {\n  casa_rural: {\n    category: \"alojamiento rural\",\n    date_type: \"fechas de estancia\",\n    required_dates: \"Fecha de entrada y salida\",\n    example_format: \"'del 20 al 22 de septiembre'\",\n    price_range: \"desde 80€/noche\",\n    duration: \"estancias flexibles\",\n    capacity: \"2-8 personas\",\n    description: \"Casas rurales auténticas en entornos naturales únicos, equipadas con todas las comodidades.\"\n  },\n  senderismo: {\n    category: \"turismo activo\",\n    date_type: \"fecha de la ruta\",\n    required_dates: \"Fecha de la actividad\",\n    example_format: \"'el sábado 23 de septiembre'\",\n    price_range: \"desde 25€/persona\",\n    duration: \"4-8 horas\",\n    capacity: \"2-12 personas\",\n    description: \"Rutas de senderismo guiadas por paisajes espectaculares con guías locales expertos.\"\n  },\n  camping: {\n    category: \"experiencia al aire libre\",\n    date_type: \"fechas de camping\",\n    required_dates: \"Fecha de entrada y salida\",\n    example_format: \"'del 16 al 18 de septiembre'\",\n    price_range: \"desde 15€/persona/noche\",\n    duration: \"estancias flexibles\",\n    capacity: \"2-6 personas\",\n    description: \"Camping en espacios naturales privilegiados con servicios básicos y actividades incluidas.\"\n  },\n  experiencia_gastronomica: {\n    category: \"gastronomía local\",\n    date_type: \"fecha de la experiencia\",\n    required_dates: \"Fecha del evento\",\n    example_format: \"'el viernes 22 de septiembre'\",\n    price_range: \"desde 45€/persona\",\n    duration: \"3-5 horas\",\n    capacity: \"4-16 personas\",\n    description: \"Talleres culinarios y cenas temáticas con productos locales y chefs especializados.\"\n  },\n  kayak: {\n    category: \"deportes acuáticos\",\n    date_type: \"fecha de la actividad\",\n    required_dates: \"Fecha de la actividad\",\n    example_format: \"'el domingo 24 de septiembre'\",\n    price_range: \"desde 35€/persona\",\n    duration: \"3-4 horas\",\n    capacity: \"2-10 personas\",\n    description: \"Experiencias en kayak por ríos y embalses con material incluido y guía especializado.\"\n  },\n  rafting: {\n    category: \"deportes acuáticos\",\n    date_type: \"fecha de la actividad\", \n    required_dates: \"Fecha de la actividad\",\n    example_format: \"'el sábado 30 de septiembre'\",\n    price_range: \"desde 40€/persona\",\n    duration: \"3-5 horas\",\n    capacity: \"4-12 personas\",\n    description: \"Descensos en rafting por aguas bravas con equipamiento completo y instructores certificados.\"\n  }\n};\n\n/**\n * Format dates for user-friendly display\n * @param {Object} slots - Current conversation slots\n * @returns {string} Formatted date string\n */\nfunction formatDates(slots) {\n  if (slots.check_in_date && slots.check_out_date) {\n    return `${formatDate(slots.check_in_date)} al ${formatDate(slots.check_out_date)}`;\n  }\n  \n  if (slots.activity_date) {\n    return formatDate(slots.activity_date);\n  }\n  \n  return 'fechas a confirmar';\n}\n\n/**\n * Format individual date\n * @param {string} dateStr - Date string\n * @returns {string} Formatted date\n */\nfunction formatDate(dateStr) {\n  try {\n    const date = new Date(dateStr);\n    return date.toLocaleDateString('es-ES', { \n      weekday: 'long', \n      year: 'numeric', \n      month: 'long', \n      day: 'numeric' \n    });\n  } catch {\n    return dateStr; // Return original if parsing fails\n  }\n}\n\n/**\n * Calculate estimated price based on activity and guest count\n * @param {string} activityType - Type of activity\n * @param {number} guestCount - Number of guests\n * @param {number} nights - Number of nights (for accommodations)\n * @returns {string} Formatted price estimate\n */\nfunction calculateEstimatedPrice(activityType, guestCount = 1, nights = 1) {\n  const basePrices = {\n    casa_rural: 80 * nights, // per night\n    senderismo: 25, // per person\n    camping: 15 * nights, // per person per night\n    experiencia_gastronomica: 45, // per person\n    kayak: 35, // per person\n    rafting: 40 // per person\n  };\n  \n  const basePrice = basePrices[activityType] || 30;\n  const total = activityType === 'casa_rural' ? basePrice : basePrice * guestCount;\n  \n  return `${total}€ ${activityType === 'casa_rural' ? 'total' : ''}`;\n}\n\n/**\n * Select appropriate template based on FSM decision and context\n * @param {string} action - FSM action\n * @param {Object} slots - Current slots\n * @param {Object} fsmDecision - FSM decision object\n * @returns {Object} Template selection with variant\n */\nfunction selectTemplate(action, slots, fsmDecision) {\n  const templates = PROMPT_TEMPLATES[action];\n  \n  if (!templates) {\n    return {\n      template: PROMPT_TEMPLATES.ERROR.generic,\n      variant: 'generic',\n      fallback_applied: true\n    };\n  }\n  \n  // Select variant based on context\n  switch (action) {\n    case 'ASK_ACTIVITY':\n      if (fsmDecision.ambiguities?.length > 0) {\n        const ambiguity = fsmDecision.ambiguities.find(a => a.type === 'multiple_activities');\n        if (ambiguity) {\n          return { template: templates.multiple_options, variant: 'multiple_options' };\n        }\n      }\n      if (slots.activity && !ACTIVITY_INFO[slots.activity]) {\n        return { template: templates.clarification, variant: 'clarification' };\n      }\n      if (context.previous_messages?.length > 1) {\n        return { template: templates.with_context, variant: 'with_context' };\n      }\n      return { template: templates.basic, variant: 'basic' };\n      \n    case 'ASK_DATES':\n      const activityType = slots.activity?.toLowerCase();\n      if (activityType === 'casa_rural' || activityType === 'camping') {\n        return { template: templates.casa_rural, variant: 'casa_rural' };\n      }\n      if (slots.activity) {\n        return { template: templates.with_context, variant: 'with_context' };\n      }\n      return { template: templates.single_day, variant: 'single_day' };\n      \n    case 'ASK_PARTY_SIZE':\n      if (slots.activity && ACTIVITY_INFO[slots.activity]) {\n        return { template: templates.with_capacity, variant: 'with_capacity' };\n      }\n      return { template: templates.basic, variant: 'basic' };\n      \n    case 'PROVIDE_INFO':\n      if (context.current_intent === 'price_inquiry') {\n        return { template: templates.price_inquiry, variant: 'price_inquiry' };\n      }\n      if (context.current_intent === 'availability_check') {\n        return { template: templates.availability_check, variant: 'availability_check' };\n      }\n      if (slots.activity) {\n        return { template: templates.general_info, variant: 'general_info' };\n      }\n      return { template: templates.fallback, variant: 'fallback' };\n      \n    case 'PROCEED_BOOKING':\n      if (fsmDecision.missing_slots?.length === 0) {\n        return { template: templates.payment_ready, variant: 'payment_ready' };\n      }\n      return { template: templates.summary, variant: 'summary' };\n      \n    default:\n      return { template: templates.basic || templates, variant: 'basic' };\n  }\n}\n\n/**\n * Replace template variables with actual data\n * @param {string} template - Template string with variables\n * @param {Object} slots - Current conversation slots\n * @param {Object} fsmDecision - FSM decision data\n * @returns {string} Processed template with variables replaced\n */\nfunction processTemplate(template, slots, fsmDecision) {\n  let processed = template;\n  \n  // Activity information\n  const activityType = slots.activity?.toLowerCase();\n  const activityInfo = ACTIVITY_INFO[activityType] || {};\n  \n  // Replace common variables\n  const replacements = {\n    '{activity}': slots.activity || 'la actividad seleccionada',\n    '{activity_category}': activityInfo.category || 'experiencias rurales',\n    '{dates}': formatDates(slots),\n    '{date_type}': activityInfo.date_type || 'fechas',\n    '{required_dates}': activityInfo.required_dates || 'Fechas de la actividad',\n    '{example_format}': activityInfo.example_format || \"'el día que prefieras'\",\n    '{guest_count}': slots.guest_count || 'el número indicado',\n    '{max_capacity}': activityInfo.capacity || '8',\n    '{group_threshold}': '6',\n    '{estimated_price}': calculateEstimatedPrice(activityType, slots.guest_count),\n    '{total_price}': calculateEstimatedPrice(activityType, slots.guest_count),\n    '{price_range}': activityInfo.price_range || 'consultar',\n    '{duration}': activityInfo.duration || 'duración variable',\n    '{capacity}': activityInfo.capacity || '2-8 personas',\n    '{activity_description}': activityInfo.description || 'Experiencia rural única',\n    '{location}': slots.location_preference || 'ubicaciones disponibles',\n    '{detected_activity}': slots.activity || 'la actividad mencionada'\n  };\n  \n  // Handle special cases\n  if (fsmDecision.ambiguities?.length > 0) {\n    const multipleActivities = fsmDecision.ambiguities.find(a => a.type === 'multiple_activities');\n    if (multipleActivities) {\n      replacements['{detected_activities}'] = multipleActivities.detected_activities\n        .map(act => `• ${act.replace('_', ' ')}`)\n        .join('\\n');\n    }\n  }\n  \n  // Apply replacements\n  Object.entries(replacements).forEach(([placeholder, value]) => {\n    processed = processed.replace(new RegExp(placeholder.replace(/[{}]/g, '\\\\$&'), 'g'), value);\n  });\n  \n  return processed;\n}\n\n/**\n * Add contextual enhancements to the prompt\n * @param {string} prompt - Base prompt\n * @param {Object} fsmDecision - FSM decision data\n * @param {Object} slots - Current slots\n * @returns {string} Enhanced prompt\n */\nfunction addContextualEnhancements(prompt, fsmDecision, slots) {\n  let enhanced = prompt;\n  \n  // Add urgency for time-sensitive cases\n  if (fsmDecision.priority === 'high' || fsmDecision.priority === 'critical') {\n    // Already handled in template selection\n  }\n  \n  // Add helpful hints for complex cases\n  if (fsmDecision.ambiguities?.length > 0) {\n    enhanced += \"\\n\\n💡 *Consejo: Cuanto más específico seas, mejor te podré ayudar.*\";\n  }\n  \n  // Add progress indicator for multi-step flows\n  const totalSteps = fsmDecision.required_slots?.length || 1;\n  const completedSteps = totalSteps - (fsmDecision.missing_slots?.length || 0);\n  \n  if (totalSteps > 1 && completedSteps > 0) {\n    enhanced += `\\n\\n📊 Progreso: ${completedSteps}/${totalSteps} completado`;\n  }\n  \n  return enhanced;\n}\n\n// Main prompt generation logic\nconst startTime = Date.now();\nlet promptResult;\n\ntry {\n  // Validate FSM decision exists\n  if (!fsmDecision.action) {\n    throw new Error('No FSM action provided from previous node');\n  }\n  \n  // Select appropriate template\n  const templateSelection = selectTemplate(fsmDecision.action, slots, fsmDecision);\n  \n  // Process template with current data\n  const processedPrompt = processTemplate(templateSelection.template, slots, fsmDecision);\n  \n  // Add contextual enhancements\n  const enhancedPrompt = addContextualEnhancements(processedPrompt, fsmDecision, slots);\n  \n  // Build result\n  promptResult = {\n    generated_prompt: enhancedPrompt,\n    template_used: templateSelection.variant,\n    action: fsmDecision.action,\n    next_state: fsmDecision.next_state,\n    generation_time_ms: Date.now() - startTime,\n    context_applied: {\n      activity_type: slots.activity,\n      has_dates: !!(slots.activity_date || slots.check_in_date),\n      has_party_size: !!slots.guest_count,\n      ambiguities_count: fsmDecision.ambiguities?.length || 0\n    },\n    personalization: {\n      user_name: slots.contact_name || null,\n      previous_interactions: context.message_count || 0,\n      preferred_activity: slots.activity || null\n    },\n    fallback_applied: templateSelection.fallback_applied || false\n  };\n  \n} catch (error) {\n  // Error handling with safe fallback\n  promptResult = {\n    generated_prompt: \"¡Hola! Estoy aquí para ayudarte con tu reserva rural. ¿Qué tipo de experiencia te interesa? 🏞️\",\n    template_used: 'error_fallback',\n    action: 'ERROR',\n    error: error.message,\n    generation_time_ms: Date.now() - startTime,\n    fallback_applied: true\n  };\n}\n\n// Return enhanced conversation data with generated prompt\nreturn {\n  ...conversationData,\n  prompt_result: promptResult,\n  // Ready for WhatsApp API call\n  whatsapp_message: {\n    text: promptResult.generated_prompt,\n    phone_number: conversationData.customer?.phone_number || conversationData.phone_number,\n    conversation_id: conversationId\n  },\n  // Processing metadata\n  processing_metadata: {\n    ...conversationData.processing_metadata,\n    prompt_generation: {\n      node: '25_GenerateNextPrompt', \n      story: '1.3',\n      processed_at: new Date().toISOString(),\n      generation_time_ms: promptResult.generation_time_ms,\n      template_variant: promptResult.template_used\n    }\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2864,
+        -16
+      ],
+      "id": "582ec773-b194-4379-a321-907c35c9bdc7",
+      "name": "25_GenerateNextPrompt"
     }
   ],
   "pinData": {},
@@ -593,6 +621,28 @@
       "main": [
         [
           {
+            "node": "24_DecideNextAction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "24_DecideNextAction": {
+      "main": [
+        [
+          {
+            "node": "25_GenerateNextPrompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "25_GenerateNextPrompt": {
+      "main": [
+        [
+          {
             "node": "70_Update_Metrics",
             "type": "main",
             "index": 0
@@ -609,7 +659,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "acf0f952-e8db-4973-a4bd-51254ef9157d",
+  "versionId": "328ab358-d1f7-4bdd-a441-db32533ca604",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"

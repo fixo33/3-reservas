@@ -1,0 +1,306 @@
+{
+  "states": {
+    "initial": {
+      "name": "initial",
+      "description": "Initial state when conversation starts",
+      "transitions": [
+        "collecting_activity",
+        "providing_info"
+      ]
+    },
+    "collecting_activity": {
+      "name": "collecting_activity", 
+      "description": "Collecting what type of activity user wants",
+      "required_slots": ["activity"],
+      "transitions": [
+        "collecting_dates",
+        "providing_info",
+        "collecting_activity"
+      ]
+    },
+    "collecting_dates": {
+      "name": "collecting_dates",
+      "description": "Collecting dates for the activity",
+      "required_slots": ["activity_date", "check_in_date", "check_out_date"],
+      "transitions": [
+        "collecting_party_size",
+        "providing_info",
+        "collecting_activity"
+      ]
+    },
+    "collecting_party_size": {
+      "name": "collecting_party_size",
+      "description": "Collecting number of people for the reservation",
+      "required_slots": ["guest_count"],
+      "transitions": [
+        "collecting_contact",
+        "ready_for_booking",
+        "providing_info"
+      ]
+    },
+    "collecting_contact": {
+      "name": "collecting_contact",
+      "description": "Collecting contact information",
+      "required_slots": ["contact_name", "contact_email"],
+      "transitions": [
+        "ready_for_booking",
+        "providing_info"
+      ]
+    },
+    "ready_for_booking": {
+      "name": "ready_for_booking",
+      "description": "All information collected, ready to create booking",
+      "transitions": [
+        "awaiting_confirmation",
+        "providing_info"
+      ]
+    },
+    "providing_info": {
+      "name": "providing_info",
+      "description": "Providing informational responses (prices, availability, etc)",
+      "transitions": [
+        "collecting_activity",
+        "collecting_dates",
+        "collecting_party_size",
+        "ready_for_booking"
+      ]
+    },
+    "awaiting_confirmation": {
+      "name": "awaiting_confirmation",
+      "description": "Waiting for user to confirm booking details",
+      "transitions": [
+        "completed",
+        "collecting_activity",
+        "providing_info"
+      ]
+    },
+    "completed": {
+      "name": "completed",
+      "description": "Booking process completed successfully",
+      "transitions": []
+    }
+  },
+  
+  "actions": {
+    "ASK_ACTIVITY": {
+      "name": "ASK_ACTIVITY",
+      "description": "Ask user what type of activity they want",
+      "target_state": "collecting_activity",
+      "priority": "critical"
+    },
+    "ASK_DATES": {
+      "name": "ASK_DATES", 
+      "description": "Ask user for activity dates",
+      "target_state": "collecting_dates",
+      "priority": "high"
+    },
+    "ASK_PARTY_SIZE": {
+      "name": "ASK_PARTY_SIZE",
+      "description": "Ask user for number of people",
+      "target_state": "collecting_party_size",
+      "priority": "medium"
+    },
+    "ASK_CONTACT": {
+      "name": "ASK_CONTACT",
+      "description": "Ask user for contact information",
+      "target_state": "collecting_contact",
+      "priority": "medium"
+    },
+    "PROVIDE_INFO": {
+      "name": "PROVIDE_INFO",
+      "description": "Provide informational response",
+      "target_state": "providing_info",
+      "priority": "high"
+    },
+    "PROCEED_BOOKING": {
+      "name": "PROCEED_BOOKING",
+      "description": "Proceed with booking creation",
+      "target_state": "ready_for_booking",
+      "priority": "high"
+    },
+    "CONFIRM_BOOKING": {
+      "name": "CONFIRM_BOOKING",
+      "description": "Confirm booking details with user",
+      "target_state": "awaiting_confirmation",
+      "priority": "high"
+    },
+    "ERROR": {
+      "name": "ERROR",
+      "description": "Handle error conditions",
+      "target_state": "initial",
+      "priority": "critical"
+    }
+  },
+
+  "slot_priorities": {
+    "activity": {
+      "priority": 1,
+      "required": true,
+      "description": "Type of rural experience (casa_rural, senderismo, etc)"
+    },
+    "activity_date": {
+      "priority": 2,
+      "required": true,
+      "applicable_activities": ["senderismo", "experiencia_gastronomica", "kayak", "rafting"],
+      "description": "Date for single-day activities"
+    },
+    "check_in_date": {
+      "priority": 2,
+      "required": true,
+      "applicable_activities": ["casa_rural", "camping"],
+      "description": "Check-in date for multi-day stays"
+    },
+    "check_out_date": {
+      "priority": 2,
+      "required": true,
+      "applicable_activities": ["casa_rural", "camping"],
+      "description": "Check-out date for multi-day stays"
+    },
+    "guest_count": {
+      "priority": 3,
+      "required": true,
+      "description": "Number of people for the reservation"
+    },
+    "contact_name": {
+      "priority": 4,
+      "required": true,
+      "description": "Full name for booking"
+    },
+    "contact_email": {
+      "priority": 5,
+      "required": true,
+      "description": "Email for booking confirmation"
+    },
+    "location_preference": {
+      "priority": 6,
+      "required": false,
+      "description": "Preferred location if multiple options available"
+    },
+    "special_requests": {
+      "priority": 7,
+      "required": false,
+      "description": "Any special requests or requirements"
+    },
+    "difficulty_level": {
+      "priority": 6,
+      "required": false,
+      "applicable_activities": ["senderismo", "kayak", "rafting"],
+      "description": "Preferred difficulty level"
+    },
+    "dietary_restrictions": {
+      "priority": 6,
+      "required": false,
+      "applicable_activities": ["experiencia_gastronomica"],
+      "description": "Dietary restrictions or preferences"
+    },
+    "equipment_needed": {
+      "priority": 6,
+      "required": false,
+      "applicable_activities": ["camping", "senderismo", "kayak"],
+      "description": "Equipment rental needs"
+    }
+  },
+
+  "activity_configs": {
+    "casa_rural": {
+      "name": "Casa Rural",
+      "category": "accommodation",
+      "required_slots": ["activity", "check_in_date", "check_out_date", "guest_count"],
+      "optional_slots": ["location_preference", "special_requests"],
+      "date_type": "multi_day",
+      "base_price_cents": 8000,
+      "price_unit": "per_night",
+      "max_capacity": 8,
+      "min_duration_days": 1,
+      "booking_advance_days": 1
+    },
+    "senderismo": {
+      "name": "Senderismo",
+      "category": "outdoor_activity",
+      "required_slots": ["activity", "activity_date", "guest_count"],
+      "optional_slots": ["difficulty_level", "equipment_needed"],
+      "date_type": "single_day",
+      "base_price_cents": 2500,
+      "price_unit": "per_person",
+      "max_capacity": 12,
+      "duration_hours": 6,
+      "booking_advance_days": 1
+    },
+    "camping": {
+      "name": "Camping",
+      "category": "outdoor_accommodation",
+      "required_slots": ["activity", "check_in_date", "check_out_date", "guest_count"],
+      "optional_slots": ["equipment_needed", "location_preference"],
+      "date_type": "multi_day",
+      "base_price_cents": 1500,
+      "price_unit": "per_person_per_night",
+      "max_capacity": 6,
+      "min_duration_days": 1,
+      "booking_advance_days": 1
+    },
+    "experiencia_gastronomica": {
+      "name": "Experiencia Gastronómica",
+      "category": "cultural_activity",
+      "required_slots": ["activity", "activity_date", "guest_count"],
+      "optional_slots": ["dietary_restrictions", "special_requests"],
+      "date_type": "single_day",
+      "base_price_cents": 4500,
+      "price_unit": "per_person",
+      "max_capacity": 16,
+      "duration_hours": 4,
+      "booking_advance_days": 2
+    },
+    "kayak": {
+      "name": "Kayak",
+      "category": "water_sport",
+      "required_slots": ["activity", "activity_date", "guest_count"],
+      "optional_slots": ["difficulty_level", "equipment_needed"],
+      "date_type": "single_day",
+      "base_price_cents": 3500,
+      "price_unit": "per_person",
+      "max_capacity": 10,
+      "duration_hours": 3,
+      "booking_advance_days": 1
+    },
+    "rafting": {
+      "name": "Rafting",
+      "category": "water_sport",
+      "required_slots": ["activity", "activity_date", "guest_count"],
+      "optional_slots": ["difficulty_level", "age_restrictions"],
+      "date_type": "single_day",
+      "base_price_cents": 4000,
+      "price_unit": "per_person",
+      "max_capacity": 12,
+      "duration_hours": 4,
+      "booking_advance_days": 1
+    }
+  },
+
+  "informational_intents": [
+    "price_inquiry",
+    "availability_check", 
+    "general_info",
+    "activity_info",
+    "location_info",
+    "help",
+    "schedule_info",
+    "equipment_info",
+    "cancellation_policy",
+    "weather_conditions"
+  ],
+
+  "validation_rules": {
+    "max_transitions_per_conversation": 20,
+    "max_decision_time_ms": 200,
+    "required_confidence_threshold": 0.6,
+    "max_ambiguities_allowed": 3,
+    "circuit_breaker_failures": 5
+  },
+
+  "performance_targets": {
+    "fsm_decision_ms": 200,
+    "prompt_generation_ms": 100,
+    "total_processing_ms": 300,
+    "memory_usage_mb": 50
+  }
+}
