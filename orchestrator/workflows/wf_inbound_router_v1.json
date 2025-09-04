@@ -143,20 +143,6 @@
     },
     {
       "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "/**\n * Función de respuesta para webhook\n * Nodo: 80_response_payload\n * Workflow: wf_inbound_router_v1\n * \n * Propósito:\n * - Prepara respuesta HTTP estándar para WhatsApp\n * - Incluye correlation ID para trazabilidad\n * - Formato JSON consistente\n */\n\n// Preparar respuesta final para WhatsApp\nconst response = {\n  status: 'success',\n  correlation_id: $('70_Update_Metrics').item.json.metrics.correlation_id,\n  processing_time_ms: $('70_Update_Metrics').item.json.metrics.processing_time_ms,\n  entities: {\n    customer_id: $('70_Update_Metrics').item.json.summary.entities_created.customer,\n    conversation_id: $('70_Update_Metrics').item.json.summary.entities_created.conversation,\n    message_id: $('70_Update_Metrics').item.json.summary.entities_created.message\n  },\n  timestamp: new Date().toISOString()\n};\n\nconsole.log('FINAL_RESPONSE:', JSON.stringify(response));\n\nreturn response;\n"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        3600,
-        -16
-      ],
-      "id": "7530b071-5e82-44b6-b2ca-96f49736fc14",
-      "name": "80_Response_Payload"
-    },
-    {
-      "parameters": {
         "updates": [
           "messages"
         ],
@@ -323,8 +309,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2448,
-        -16
+        2384,
+        256
       ],
       "id": "fc4837c6-60cc-43da-84a2-21a974c5f38a",
       "name": "23_UpdateConversationContext",
@@ -368,7 +354,7 @@
         "operation": "send",
         "phoneNumberId": "705856592617576",
         "recipientPhoneNumber": "={{ $('20_normalize_phone').item.json.phoneE164 }}",
-        "textBody": "={{ $json.whatsapp_message.text }}",
+        "textBody": "={{ $json.output }}",
         "additionalFields": {}
       },
       "type": "n8n-nodes-base.whatsApp",
@@ -390,7 +376,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=MENSAJE DEL USUARIO: \"{{ $json[0].content }}\"\n\nCONTEXTO DE CONVERSACIÓN:\n- ID: {{ $json[0].conversation_id }}\n- Intent: {{ $json[0].intent_classification.intent }}\n- Confianza: {{ $json[0].intent_classification.confidence }}\n- Slots actuales: {{ JSON.stringify($json[0].slot_extraction.slots, null, 2) }}\n- Método clasificación: {{ $json[0].intent_classification.method }}\n\nDATOS PARA FSM:\n- context: {{ JSON.stringify($json[0].context_update, null, 2) }}\n- slots: {{ JSON.stringify($json[0].slot_extraction.slots, null, 2) }}\n- current_intent: \"{{ $json[0].intent_classification.intent }}\"\n- conversation_id: \"{{ $json[0].conversation_id }}\"\n\nInstrucciones: Usa la herramienta fsm_decision con estos datos y responde de forma natural y cálida al usuario.",
+        "text": "=MENSAJE DEL USUARIO: \"{{ $json.content }}\"\n\nCONTEXTO DE CONVERSACIÓN:\n- ID: {{ $json.conversation_id }}\n- Intent: {{ $json.intent_classification.intent }}\n- Confianza: {{ $json.intent_classification.confidence }}\n- Slots actuales: {{ JSON.stringify($json.slot_extraction.slots, null, 2) }}\n\nInstrucciones: Usa la herramienta fsm_decision para analizar qué información falta y responde de forma natural y cálida.",
         "options": {
           "systemMessage": "Eres un experto en turismo rural para \"Vamos Rural\". Personalidad cálida y profesional.\n\nOfrecemos: casas rurales, experiencias gastronómicas, senderismo, camping.\nNecesitas recopilar: actividad, fechas, número de personas.\n\nINSTRUCCIONES CRÍTICAS:\n1. SIEMPRE usa la herramienta fsm_decision antes de responder\n2. Pasa el contexto completo al tool: context, slots, current_intent, conversation_id\n3. Basa tu respuesta en el campo \"reasoning\" y \"missing_slots\" del resultado FSM\n4. Responde de forma natural y conversacional (no como template)\n5. Máximo 2-3 frases, una pregunta específica al final\n\nEJEMPLO DE USO DEL TOOL:\n\n\nEJEMPLO DE RESPUESTA:\n❌ \"Por favor proporcione la información de fechas\"\n✅ \"¡Perfecto! ¿Para qué fechas te gustaría disfrutar de esta experiencia?\"\n\nRecuerda: SIEMPRE consulta FSM primero, luego responde natural.",
           "maxIterations": 10,
@@ -448,7 +434,7 @@
     {
       "parameters": {
         "description": "Analiza el contexto conversacional y determina la siguiente acción según las reglas de negocio de reservas de turismo rural. Siempre usa esta herramienta antes de responder al usuario para obtener la decisión FSM correcta.",
-        "jsCode": "// FSM Decision Tool for AI Agent\n// Tool Name: fsm_decision\n// Purpose: Provides FSM business logic as a tool for AI Agent\n\n// Tool expects input from AI Agent with this structure:\n// {\n//   context: \"Current conversation context\",\n//   slots: \"Extracted slots object\", \n//   current_intent: \"Classified intent\",\n//   conversation_id: \"Conversation identifier\"\n// }\n\n// Extract input from AI Agent tool call\nconst toolInput = $input.all()[0].json;\n\n// Parse input parameters (AI Agent passes structured data)\nlet context = toolInput.context || {};\nlet slots = toolInput.slots || {};\nlet currentIntent = toolInput.current_intent || toolInput.intent || 'unknown';\nlet conversationId = toolInput.conversation_id || '';\n\nconsole.log('FSM Tool Input:', { context, slots, currentIntent, conversationId });\n\n// FSM State Constants  \nconst FSM_STATES = {\n  INITIAL: 'initial',\n  COLLECTING_ACTIVITY: 'collecting_activity', \n  COLLECTING_DATES: 'collecting_dates',\n  COLLECTING_PARTY_SIZE: 'collecting_party_size',\n  COLLECTING_CONTACT: 'collecting_contact',\n  READY_FOR_BOOKING: 'ready_for_booking',\n  PROVIDING_INFO: 'providing_info',\n  AWAITING_CONFIRMATION: 'awaiting_confirmation',\n  COMPLETED: 'completed'\n};\n\n// FSM Actions\nconst FSM_ACTIONS = {\n  ASK_ACTIVITY: 'ASK_ACTIVITY',\n  ASK_DATES: 'ASK_DATES', \n  ASK_PARTY_SIZE: 'ASK_PARTY_SIZE',\n  ASK_CONTACT: 'ASK_CONTACT',\n  PROVIDE_INFO: 'PROVIDE_INFO',\n  PROCEED_BOOKING: 'PROCEED_BOOKING',\n  CONFIRM_BOOKING: 'CONFIRM_BOOKING',\n  ERROR: 'ERROR'\n};\n\n// Required slots by activity type\nconst ACTIVITY_SLOT_REQUIREMENTS = {\n  'casa_rural': ['activity', 'check_in_date', 'check_out_date', 'guest_count'],\n  'senderismo': ['activity', 'date', 'guest_count'],\n  'gastronomia': ['activity', 'date', 'guest_count'],\n  'camping': ['activity', 'check_in_date', 'check_out_date', 'guest_count'],\n  'default': ['activity', 'dates', 'guest_count']\n};\n\n// Helper function to determine current FSM state based on filled slots\nfunction determineCurrentState(slots, currentIntent) {\n  const hasActivity = slots.activity && slots.activity !== 'unknown';\n  const hasDates = slots.check_in_date || slots.date || slots.dates;\n  const hasGuestCount = slots.guest_count && slots.guest_count > 0;\n  const hasContact = slots.contact_name || slots.phone_number;\n\n  // Intent-based state determination\n  if (currentIntent === 'activity_inquiry') {\n    return FSM_STATES.PROVIDING_INFO;\n  }\n  \n  if (currentIntent === 'payment_info') {\n    return FSM_STATES.PROVIDING_INFO;\n  }\n\n  // Slot-based progression\n  if (!hasActivity) {\n    return FSM_STATES.COLLECTING_ACTIVITY;\n  }\n  \n  if (!hasDates) {\n    return FSM_STATES.COLLECTING_DATES;\n  }\n  \n  if (!hasGuestCount) {\n    return FSM_STATES.COLLECTING_PARTY_SIZE;\n  }\n  \n  if (!hasContact) {\n    return FSM_STATES.COLLECTING_CONTACT;\n  }\n  \n  return FSM_STATES.READY_FOR_BOOKING;\n}\n\n// Helper function to get required slots for activity\nfunction getRequiredSlots(activity) {\n  const activityType = activity ? activity.toLowerCase() : 'default';\n  return ACTIVITY_SLOT_REQUIREMENTS[activityType] || ACTIVITY_SLOT_REQUIREMENTS.default;\n}\n\n// Helper function to find missing slots\nfunction findMissingSlots(slots, activity) {\n  const required = getRequiredSlots(activity);\n  const missing = [];\n  \n  for (const slotName of required) {\n    const slotValue = slots[slotName];\n    \n    // Check if slot is missing or invalid\n    if (!slotValue || \n        slotValue === 'unknown' || \n        slotValue === '' ||\n        (slotName === 'guest_count' && (slotValue <= 0 || isNaN(slotValue)))) {\n      missing.push(slotName);\n    }\n  }\n  \n  return missing;\n}\n\n// Main FSM Decision Logic\nfunction makeDecision(slots, currentIntent, conversationId) {\n  const startTime = Date.now();\n  \n  try {\n    // Determine current state\n    const currentState = determineCurrentState(slots, currentIntent);\n    const activity = slots.activity;\n    const missingSlots = findMissingSlots(slots, activity);\n    \n    let nextAction;\n    let reasoning;\n    let nextState = currentState;\n    \n    // Decision logic based on current state and missing slots\n    switch (currentState) {\n      case FSM_STATES.COLLECTING_ACTIVITY:\n        nextAction = FSM_ACTIONS.ASK_ACTIVITY;\n        reasoning = \"Usuario necesita especificar qué actividad desea\";\n        break;\n        \n      case FSM_STATES.COLLECTING_DATES:\n        nextAction = FSM_ACTIONS.ASK_DATES;\n        reasoning = \"Usuario necesita especificar fechas para la actividad\";\n        break;\n        \n      case FSM_STATES.COLLECTING_PARTY_SIZE:\n        nextAction = FSM_ACTIONS.ASK_PARTY_SIZE;\n        reasoning = \"Usuario necesita especificar número de personas\";\n        break;\n        \n      case FSM_STATES.COLLECTING_CONTACT:\n        nextAction = FSM_ACTIONS.ASK_CONTACT;\n        reasoning = \"Usuario necesita proporcionar información de contacto\";\n        break;\n        \n      case FSM_STATES.PROVIDING_INFO:\n        nextAction = FSM_ACTIONS.PROVIDE_INFO;\n        reasoning = \"Usuario solicita información sobre actividades o precios\";\n        break;\n        \n      case FSM_STATES.READY_FOR_BOOKING:\n        nextAction = FSM_ACTIONS.PROCEED_BOOKING;\n        reasoning = \"Todos los slots requeridos están completos, proceder con reserva\";\n        nextState = FSM_STATES.AWAITING_CONFIRMATION;\n        break;\n        \n      default:\n        nextAction = FSM_ACTIONS.ASK_ACTIVITY;\n        reasoning = \"Estado no reconocido, comenzar desde el inicio\";\n        nextState = FSM_STATES.COLLECTING_ACTIVITY;\n    }\n    \n    // Calculate processing time\n    const processingTime = Date.now() - startTime;\n    \n    // Return structured decision for AI Agent\n    return {\n      success: true,\n      next_action: nextAction,\n      next_state: nextState,\n      current_state: currentState,\n      missing_slots: missingSlots,\n      required_slots: getRequiredSlots(activity),\n      reasoning: reasoning,\n      confidence: 0.95, // High confidence in rule-based decisions\n      metadata: {\n        conversation_id: conversationId,\n        processing_time_ms: processingTime,\n        slots_analyzed: Object.keys(slots).length,\n        decision_timestamp: new Date().toISOString()\n      }\n    };\n    \n  } catch (error) {\n    return {\n      success: false,\n      next_action: FSM_ACTIONS.ERROR,\n      next_state: FSM_STATES.INITIAL,\n      current_state: 'error',\n      missing_slots: [],\n      required_slots: [],\n      reasoning: `Error en decisión FSM: ${error.message}`,\n      confidence: 0.0,\n      error: error.message,\n      metadata: {\n        conversation_id: conversationId,\n        processing_time_ms: Date.now() - startTime,\n        error_timestamp: new Date().toISOString()\n      }\n    };\n  }\n}\n\n// Execute FSM decision\nconst decision = makeDecision(slots, currentIntent, conversationId);\n\nconsole.log('FSM Decision Result:', decision);\n\n// Return the decision for AI Agent\nreturn {\n  fsm_decision: decision,\n  tool_name: 'fsm_decision',\n  tool_execution_time: new Date().toISOString()\n};\n"
+        "jsCode": "// FSM Decision Tool for AI Agent\n// Tool Name: fsm_decision\n// Purpose: Provides FSM business logic as a tool for AI Agent\n\n// Tool expects input from AI Agent with this structure:\n// {\n//   context: \"Current conversation context\",\n//   slots: \"Extracted slots object\", \n//   current_intent: \"Classified intent\",\n//   conversation_id: \"Conversation identifier\"\n// }\n\n// Extract input from AI Agent tool call\nconst toolInput = $input.all()[0].json;\n\n// Parse input parameters (AI Agent passes structured data)\nlet context = toolInput.context || {};\nlet slots = toolInput.slots || {};\nlet currentIntent = toolInput.current_intent || toolInput.intent || 'unknown';\nlet conversationId = toolInput.conversation_id || '';\n\nconsole.log('FSM Tool Input:', { context, slots, currentIntent, conversationId });\n\n// FSM State Constants  \nconst FSM_STATES = {\n  INITIAL: 'initial',\n  COLLECTING_ACTIVITY: 'collecting_activity', \n  COLLECTING_DATES: 'collecting_dates',\n  COLLECTING_PARTY_SIZE: 'collecting_party_size',\n  COLLECTING_CONTACT: 'collecting_contact',\n  READY_FOR_BOOKING: 'ready_for_booking',\n  PROVIDING_INFO: 'providing_info',\n  AWAITING_CONFIRMATION: 'awaiting_confirmation',\n  COMPLETED: 'completed'\n};\n\n// FSM Actions\nconst FSM_ACTIONS = {\n  ASK_ACTIVITY: 'ASK_ACTIVITY',\n  ASK_DATES: 'ASK_DATES', \n  ASK_PARTY_SIZE: 'ASK_PARTY_SIZE',\n  ASK_CONTACT: 'ASK_CONTACT',\n  PROVIDE_INFO: 'PROVIDE_INFO',\n  PROCEED_BOOKING: 'PROCEED_BOOKING',\n  CONFIRM_BOOKING: 'CONFIRM_BOOKING',\n  ERROR: 'ERROR'\n};\n\n// Required slots by activity type\nconst ACTIVITY_SLOT_REQUIREMENTS = {\n  'casa_rural': ['activity', 'check_in_date', 'check_out_date', 'guest_count'],\n  'senderismo': ['activity', 'date', 'guest_count'],\n  'gastronomia': ['activity', 'date', 'guest_count'],\n  'camping': ['activity', 'check_in_date', 'check_out_date', 'guest_count'],\n  'default': ['activity', 'dates', 'guest_count']\n};\n\n// Helper function to determine current FSM state based on filled slots\nfunction determineCurrentState(slots, currentIntent) {\n  const hasActivity = slots.activity && slots.activity !== 'unknown';\n  const hasDates = slots.check_in_date || slots.date || slots.dates;\n  const hasGuestCount = slots.guest_count && slots.guest_count > 0;\n  const hasContact = slots.contact_name || slots.phone_number;\n\n  // Intent-based state determination\n  if (currentIntent === 'activity_inquiry') {\n    return FSM_STATES.PROVIDING_INFO;\n  }\n  \n  if (currentIntent === 'payment_info') {\n    return FSM_STATES.PROVIDING_INFO;\n  }\n\n  // Slot-based progression\n  if (!hasActivity) {\n    return FSM_STATES.COLLECTING_ACTIVITY;\n  }\n  \n  if (!hasDates) {\n    return FSM_STATES.COLLECTING_DATES;\n  }\n  \n  if (!hasGuestCount) {\n    return FSM_STATES.COLLECTING_PARTY_SIZE;\n  }\n  \n  if (!hasContact) {\n    return FSM_STATES.COLLECTING_CONTACT;\n  }\n  \n  return FSM_STATES.READY_FOR_BOOKING;\n}\n\n// Helper function to get required slots for activity\nfunction getRequiredSlots(activity) {\n  const activityType = activity ? activity.toLowerCase() : 'default';\n  return ACTIVITY_SLOT_REQUIREMENTS[activityType] || ACTIVITY_SLOT_REQUIREMENTS.default;\n}\n\n// Helper function to find missing slots\nfunction findMissingSlots(slots, activity) {\n  const required = getRequiredSlots(activity);\n  const missing = [];\n  \n  for (const slotName of required) {\n    const slotValue = slots[slotName];\n    \n    // Check if slot is missing or invalid\n    if (!slotValue || \n        slotValue === 'unknown' || \n        slotValue === '' ||\n        (slotName === 'guest_count' && (slotValue <= 0 || isNaN(slotValue)))) {\n      missing.push(slotName);\n    }\n  }\n  \n  return missing;\n}\n\n// Main FSM Decision Logic\nfunction makeDecision(slots, currentIntent, conversationId) {\n  const startTime = Date.now();\n  \n  try {\n    // Determine current state\n    const currentState = determineCurrentState(slots, currentIntent);\n    const activity = slots.activity;\n    const missingSlots = findMissingSlots(slots, activity);\n    \n    let nextAction;\n    let reasoning;\n    let nextState = currentState;\n    \n    // Decision logic based on current state and missing slots\n    switch (currentState) {\n      case FSM_STATES.COLLECTING_ACTIVITY:\n        nextAction = FSM_ACTIONS.ASK_ACTIVITY;\n        reasoning = \"Usuario necesita especificar qué actividad desea\";\n        break;\n        \n      case FSM_STATES.COLLECTING_DATES:\n        nextAction = FSM_ACTIONS.ASK_DATES;\n        reasoning = \"Usuario necesita especificar fechas para la actividad\";\n        break;\n        \n      case FSM_STATES.COLLECTING_PARTY_SIZE:\n        nextAction = FSM_ACTIONS.ASK_PARTY_SIZE;\n        reasoning = \"Usuario necesita especificar número de personas\";\n        break;\n        \n      case FSM_STATES.COLLECTING_CONTACT:\n        nextAction = FSM_ACTIONS.ASK_CONTACT;\n        reasoning = \"Usuario necesita proporcionar información de contacto\";\n        break;\n        \n      case FSM_STATES.PROVIDING_INFO:\n        nextAction = FSM_ACTIONS.PROVIDE_INFO;\n        reasoning = \"Usuario solicita información sobre actividades o precios\";\n        break;\n        \n      case FSM_STATES.READY_FOR_BOOKING:\n        nextAction = FSM_ACTIONS.PROCEED_BOOKING;\n        reasoning = \"Todos los slots requeridos están completos, proceder con reserva\";\n        nextState = FSM_STATES.AWAITING_CONFIRMATION;\n        break;\n        \n      default:\n        nextAction = FSM_ACTIONS.ASK_ACTIVITY;\n        reasoning = \"Estado no reconocido, comenzar desde el inicio\";\n        nextState = FSM_STATES.COLLECTING_ACTIVITY;\n    }\n    \n    // Calculate processing time\n    const processingTime = Date.now() - startTime;\n    \n    // Return structured decision for AI Agent\n    return {\n      success: true,\n      next_action: nextAction,\n      next_state: nextState,\n      current_state: currentState,\n      missing_slots: missingSlots,\n      required_slots: getRequiredSlots(activity),\n      reasoning: reasoning,\n      confidence: 0.95, // High confidence in rule-based decisions\n      metadata: {\n        conversation_id: conversationId,\n        processing_time_ms: processingTime,\n        slots_analyzed: Object.keys(slots).length,\n        decision_timestamp: new Date().toISOString()\n      }\n    };\n    \n  } catch (error) {\n    return {\n      success: false,\n      next_action: FSM_ACTIONS.ERROR,\n      next_state: FSM_STATES.INITIAL,\n      current_state: 'error',\n      missing_slots: [],\n      required_slots: [],\n      reasoning: `Error en decisión FSM: ${error.message}`,\n      confidence: 0.0,\n      error: error.message,\n      metadata: {\n        conversation_id: conversationId,\n        processing_time_ms: Date.now() - startTime,\n        error_timestamp: new Date().toISOString()\n      }\n    };\n  }\n}\n\n// Execute FSM decision\nconst decision = makeDecision(slots, currentIntent, conversationId);\n\nconsole.log('FSM Decision Result:', decision);\n\n// Return the decision for AI Agent as STRING (required by n8n Code Tool)\nreturn JSON.stringify({\n  fsm_decision: decision,\n  tool_name: 'fsm_decision',\n  tool_execution_time: new Date().toISOString()\n});\n"
       },
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.3,
@@ -457,7 +443,7 @@
         208
       ],
       "id": "5ceee7bf-5a3b-4e66-8343-4e9417447710",
-      "name": "Code Tool"
+      "name": "FSM Tool"
     }
   ],
   "pinData": {},
@@ -533,11 +519,6 @@
         ]
       ]
     },
-    "80_Response_Payload": {
-      "main": [
-        []
-      ]
-    },
     "21_Classify_Intent": {
       "main": [
         [
@@ -604,6 +585,11 @@
       "main": [
         [
           {
+            "node": "24_AI_Agent_Reservas",
+            "type": "main",
+            "index": 0
+          },
+          {
             "node": "23_UpdateConversationContext",
             "type": "main",
             "index": 0
@@ -613,13 +599,7 @@
     },
     "23_UpdateConversationContext": {
       "main": [
-        [
-          {
-            "node": "24_AI_Agent_Reservas",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        []
       ]
     },
     "24_DecideNextAction": {
@@ -682,7 +662,7 @@
         ]
       ]
     },
-    "Code Tool": {
+    "FSM Tool": {
       "ai_tool": [
         [
           {
@@ -702,7 +682,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "8bebe0ab-a404-4e8e-805d-cbc117437f8c",
+  "versionId": "70c4373a-fbbd-451a-8166-159946403743",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
