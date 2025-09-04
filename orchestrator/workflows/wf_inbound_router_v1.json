@@ -588,6 +588,17 @@
           }
         ]
       ]
+    },
+    "23_UpdateConversationContext": {
+      "main": [
+        [
+          {
+            "node": "70_Update_Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -598,7 +609,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "856694a0-1aea-4ab0-8c49-7b9a0e751d4d",
+  "versionId": "acf0f952-e8db-4973-a4bd-51254ef9157d",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
