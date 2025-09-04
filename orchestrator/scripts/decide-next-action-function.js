@@ -8,12 +8,11 @@ const conversationData = $json;
 // Handle context that might be an array (from Supabase response)
 let context = conversationData.context || {};
 if (Array.isArray(context) && context.length > 0) {
-  // Find the most recent valid context object with slots, skipping "[object Object]" strings
+  // Find the most recent valid context object with slots, skipping corrupted string entries
   context = context.reverse().find(ctx => 
     typeof ctx === 'object' && 
     ctx !== null && 
-    typeof ctx !== 'string' && 
-    ctx.toString() !== '[object Object]' &&
+    typeof ctx !== 'string' && // Skip string entries like "[object Object]"
     (ctx.slots || ctx.current_intent)
   ) || {};
 }
