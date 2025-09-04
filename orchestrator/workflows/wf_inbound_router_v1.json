@@ -3,65 +3,6 @@
   "nodes": [
     {
       "parameters": {
-        "operation": "__CUSTOM_API_CALL__"
-      },
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
-      "position": [
-        -32,
-        -608
-      ],
-      "id": "2f03bd42-8448-4ec1-ad13-3df41d8eb5d3",
-      "name": "Upsert Customer",
-      "credentials": {
-        "supabaseApi": {
-          "id": "XFQBfZHnjGLvXT1V",
-          "name": "Supabase VPS"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "operation": "update",
-        "tableId": "customers"
-      },
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
-      "position": [
-        160,
-        -528
-      ],
-      "id": "e2a4660b-c934-4f1a-bb68-5008d5ba5162",
-      "name": "Update Customer",
-      "credentials": {
-        "supabaseApi": {
-          "id": "XFQBfZHnjGLvXT1V",
-          "name": "Supabase VPS"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "operation": "get",
-        "tableId": "conversations"
-      },
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
-      "position": [
-        208,
-        -352
-      ],
-      "id": "24754f90-179d-4ca5-85a5-828aa65e7006",
-      "name": "Get Conversation",
-      "credentials": {
-        "supabaseApi": {
-          "id": "XFQBfZHnjGLvXT1V",
-          "name": "Supabase VPS"
-        }
-      }
-    },
-    {
-      "parameters": {
         "method": "POST",
         "url": "https://supabase.devaw.xyz/rest/v1/webhook_events",
         "authentication": "predefinedCredentialType",
@@ -137,12 +78,12 @@
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "/**\n * Función de métricas para n8n\n * Nodo: 70_update_metrics\n * Workflow: wf_inbound_router_v1\n * \n * Propósito:\n * - Calcula tiempo de procesamiento\n * - Genera métricas estructuradas\n * - Log para monitoreo\n */\n\n// Calcular métricas del workflow\nconst startTime = new Date($('20_normalize_phone').item.json.timestamp);\nconst endTime = new Date();\nconst processingTimeMs = endTime - startTime;\n\nconst metrics = {\n  workflow_name: 'wf_inbound_router_v1',\n  correlation_id: $('20_normalize_phone').item.json.correlationId,\n  customer_id: $('30_UpsertCustomer').item.json.id,\n  conversation_id: $('40_FindOrCreateConversation').item.json.id,\n  message_id: $('60_PersistMessage').item.json.id,\n  processing_time_ms: processingTimeMs,\n  status: 'success',\n  timestamp: endTime.toISOString(),\n  phone_hash_partial: $('20_normalize_phone').item.json.phoneHashSha256.substring(0, 8) // Solo primeros 8 chars para debug\n};\n\n// Log estructurado para monitoring\nconsole.log('WORKFLOW_METRICS:', JSON.stringify(metrics));\n\n// Retornar métricas para el siguiente nodo\nreturn {\n  metrics: metrics,\n  summary: {\n    processed_successfully: true,\n    processing_time_ms: processingTimeMs,\n    entities_created: {\n      customer: $('30_UpsertCustomer').item.json.id,\n      conversation: $('40_FindOrCreateConversation').item.json.id,\n      message: $('60_PersistMessage').item.json.id\n    }\n  }\n};"
+        "jsCode": "/**\n * Función de métricas para n8n\n * Nodo: 70_update_metrics\n * Workflow: wf_inbound_router_v1\n * \n * Propósito:\n * - Calcula tiempo de procesamiento\n * - Genera métricas estructuradas\n * - Log para monitoreo\n */\n\n// Calcular métricas del workflow\nconst startTime = new Date($('20_normalize_phone').item.json.timestamp);\nconst endTime = new Date();\nconst processingTimeMs = endTime - startTime;\n\nconst metrics = {\n  workflow_name: 'wf_inbound_router_v1',\n  correlation_id: $('20_normalize_phone').item.json.correlationId,\n  customer_id: $('30_UpsertCustomer').item.json.id,\n  conversation_id: $('40_FindOrCreateConversation').item.json.id,\n  message_id: $('60_PersistMessage').item.json.id,\n  processing_time_ms: processingTimeMs,\n  status: 'success',\n  timestamp: endTime.toISOString(),\n  phone_hash_partial: $('20_normalize_phone').item.json.phoneHashSha256.substring(0, 8), // Solo primeros 8 chars para debug\n  fsm_decision_time_ms: $('24_DecideNextAction').item.json.fsm_decision?.decision_time_ms,\n  prompt_generation_time_ms: $('25_GenerateNextPrompt').item.json.prompt_result?.generation_time_ms,\n  whatsapp_send_success: $('26_SendWhatsAppMessage').item.json.success || false,\n  next_fsm_state: $('24_DecideNextAction').item.json.fsm_decision?.next_state\n};\n\n// Log estructurado para monitoring\nconsole.log('WORKFLOW_METRICS:', JSON.stringify(metrics));\n\n// Retornar métricas para el siguiente nodo\nreturn {\n  metrics: metrics,\n  summary: {\n    processed_successfully: true,\n    processing_time_ms: processingTimeMs,\n    entities_created: {\n      customer: $('30_UpsertCustomer').item.json.id,\n      conversation: $('40_FindOrCreateConversation').item.json.id,\n      message: $('60_PersistMessage').item.json.id\n    }\n  }\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3088,
+        3264,
         -16
       ],
       "id": "29dee717-01eb-4657-b3f0-180acadad5df",
@@ -217,7 +158,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3312,
+        3600,
         -16
       ],
       "id": "7530b071-5e82-44b6-b2ca-96f49736fc14",
@@ -243,30 +184,6 @@
         "whatsAppTriggerApi": {
           "id": "OJvLHYJpzKMGPu61",
           "name": "WhatsApp OAuth account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "operation": "send",
-        "phoneNumberId": "705856592617576",
-        "recipientPhoneNumber": "={{ $('20_normalize_phone').item.json.phoneE164 }}",
-        "textBody": "=¡Hola! 👋 Hemos recibido tu mensaje. \n\n📋 Tu solicitud ha sido registrada:\n- ID: {{ $('80_Response_Payload').item.json.correlation_id.substring(4, 15) }}\n- Hora: {{ new Date().toLocaleString('es-ES') }}\n\nTe contactaremos pronto para ayudarte con tu reserva. 🏡✨",
-        "additionalFields": {}
-      },
-      "type": "n8n-nodes-base.whatsApp",
-      "typeVersion": 1,
-      "position": [
-        3536,
-        -16
-      ],
-      "id": "015b6c11-8000-434e-bac8-263a9f183b33",
-      "name": "Send message",
-      "webhookId": "0b451ca8-54d7-4009-9f08-0e3cd39906dc",
-      "credentials": {
-        "whatsAppApi": {
-          "id": "4muSdXUr7zmOZ2DR",
-          "name": "WhatsApp account"
         }
       }
     },
@@ -452,6 +369,30 @@
       ],
       "id": "582ec773-b194-4379-a321-907c35c9bdc7",
       "name": "25_GenerateNextPrompt"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "705856592617576",
+        "recipientPhoneNumber": "={{ $('20_normalize_phone').item.json.phoneE164 }}",
+        "textBody": "={{ $json.whatsapp_message.text }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        3072,
+        -16
+      ],
+      "id": "015b6c11-8000-434e-bac8-263a9f183b33",
+      "name": "26_SendWhatsAppMessage",
+      "webhookId": "0b451ca8-54d7-4009-9f08-0e3cd39906dc",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "4muSdXUr7zmOZ2DR",
+          "name": "WhatsApp account"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -513,13 +454,7 @@
     },
     "70_Update_Metrics": {
       "main": [
-        [
-          {
-            "node": "80_Response_Payload",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        []
       ]
     },
     "10_WhatsApp_Trigger": {
@@ -535,13 +470,7 @@
     },
     "80_Response_Payload": {
       "main": [
-        [
-          {
-            "node": "Send message",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        []
       ]
     },
     "21_Classify_Intent": {
@@ -643,6 +572,17 @@
       "main": [
         [
           {
+            "node": "26_SendWhatsAppMessage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "26_SendWhatsAppMessage": {
+      "main": [
+        [
+          {
             "node": "70_Update_Metrics",
             "type": "main",
             "index": 0
@@ -659,7 +599,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "328ab358-d1f7-4bdd-a441-db32533ca604",
+  "versionId": "0f5d9f53-3b98-4d23-9cc7-05f1c8d8c5d7",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"

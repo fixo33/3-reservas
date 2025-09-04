@@ -186,10 +186,11 @@ END;
 $$;
 
 -- Create index for FSM state queries if not exists
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_conversations_fsm_state 
+-- Note: Run these CREATE INDEX commands separately if using CONCURRENTLY
+CREATE INDEX IF NOT EXISTS idx_conversations_fsm_state 
 ON conversations USING GIN ((context->'fsm_state'));
 
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_conversations_fsm_updated_at 
+CREATE INDEX IF NOT EXISTS idx_conversations_fsm_updated_at 
 ON conversations USING BTREE ((context->>'fsm_updated_at'));
 
 -- Grant necessary permissions
