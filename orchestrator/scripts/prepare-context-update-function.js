@@ -26,7 +26,7 @@ if (!contextUpdate || Object.keys(contextUpdate).length === 0) {
 // Prepare the payload for Supabase function call
 const payload = {
   conversation_id: conversationId,
-  new_context: contextUpdate
+  new_context: contextUpdate  // Keep as object, don't stringify
 };
 
 // Return the prepared data for HTTP Request node

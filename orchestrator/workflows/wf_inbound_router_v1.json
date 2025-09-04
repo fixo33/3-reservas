@@ -142,8 +142,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2384,
-        -112
+        2608,
+        -16
       ],
       "id": "29dee717-01eb-4657-b3f0-180acadad5df",
       "name": "70_Update_Metrics"
@@ -217,8 +217,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2544,
-        -112
+        2768,
+        -16
       ],
       "id": "7530b071-5e82-44b6-b2ca-96f49736fc14",
       "name": "80_Response_Payload"
@@ -257,8 +257,8 @@
       "type": "n8n-nodes-base.whatsApp",
       "typeVersion": 1,
       "position": [
-        2752,
-        -112
+        2976,
+        -16
       ],
       "id": "015b6c11-8000-434e-bac8-263a9f183b33",
       "name": "Send message",
@@ -384,6 +384,46 @@
       ],
       "id": "8e3cfa71-cbdb-4616-a717-a993b3480996",
       "name": "22_ExtractSlots"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Story 1.2: Intent Classification & Slot Extraction\n// Node: 23_UpdateConversationContext\n// Purpose: Update conversation context in Supabase database\n\n// Input expected: message data with context_update prepared\nconst conversationId = $json.conversation?.id || $json.conversation_id || '';\nconst contextUpdate = $json.context_update || {};\n\n// Validate required data\nif (!conversationId) {\n  return {\n    error: 'Missing conversation_id',\n    success: false,\n    timestamp: new Date().toISOString()\n  };\n}\n\nif (!contextUpdate || Object.keys(contextUpdate).length === 0) {\n  return {\n    error: 'Missing context_update data',\n    success: false,\n    timestamp: new Date().toISOString()\n  };\n}\n\n// Prepare the payload for Supabase function call\nconst payload = {\n  conversation_id: conversationId,\n  new_context: contextUpdate\n};\n\n// Return the prepared data for HTTP Request node\nreturn {\n  // Original data passthrough\n  ...($json),\n  \n  // Prepared payload for Supabase\n  supabase_payload: payload,\n  \n  // Headers for the request\n  headers: {\n    'Content-Type': 'application/json',\n  },\n  \n  // Debug info\n  context_update_debug: {\n    conversation_id: conversationId,\n    context_keys: Object.keys(contextUpdate),\n    slots_count: Object.keys(contextUpdate.slots || {}).length,\n    intent: contextUpdate.current_intent,\n    confidence: contextUpdate.intent_confidence,\n    preparation_timestamp: new Date().toISOString()\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        -16
+      ],
+      "id": "712ad617-aa98-4adf-aea9-1ae2dd612b3a",
+      "name": "23a_PrepareContextUpdate"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://supabase.devaw.xyz/rest/v1/rpc/update_conversation_context",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id_param\": \"{{$json.supabase_payload.conversation_id}}\",\n  \"new_context_param\": {{ JSON.stringify($json.supabase_payload.new_context) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2368,
+        -16
+      ],
+      "id": "fc4837c6-60cc-43da-84a2-21a974c5f38a",
+      "name": "23_UpdateConversationContext",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -526,6 +566,28 @@
           }
         ]
       ]
+    },
+    "22_ExtractSlots": {
+      "main": [
+        [
+          {
+            "node": "23a_PrepareContextUpdate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "23a_PrepareContextUpdate": {
+      "main": [
+        [
+          {
+            "node": "23_UpdateConversationContext",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -536,7 +598,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "56e1853f-ac21-4610-8c8b-183106288ab0",
+  "versionId": "856694a0-1aea-4ab0-8c49-7b9a0e751d4d",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
