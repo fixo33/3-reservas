@@ -1,0 +1,32 @@
+{
+  "conversation_id": "test-conv-001",
+  "phone_number": "+34600123456",
+  "messageContent": "Hola, quiero hacer una reserva",
+  "intent_classification": {
+    "intent": "greeting",
+    "confidence": 0.95,
+    "method": "pattern_match"
+  },
+  "slots": {
+    "activity": "unknown",
+    "dates": "unknown", 
+    "guest_count": 0,
+    "contact_name": "unknown"
+  },
+  "context": {
+    "current_intent": "greeting",
+    "slots": {
+      "activity": "unknown",
+      "dates": "unknown",
+      "guest_count": 0,
+      "contact_name": "unknown"
+    },
+    "conversation_state": "initial",
+    "previous_messages": []
+  },
+  "customer": {
+    "id": "cust-001",
+    "phone_hash": "abc123"
+  },
+  "timestamp": "2025-09-04T22:00:00.000Z"
+}
