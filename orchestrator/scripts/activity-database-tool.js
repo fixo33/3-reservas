@@ -2,53 +2,18 @@
 // Story 1.5: AI Agent Integración con Base de Datos de Actividades
 // Tipo: @n8n/n8n-nodes-langchain.toolCode
 
-// =================================================
-// CONFIGURACIÓN DE LA TOOL
-// =================================================
+// NOTA: El esquema se define en la configuración de n8n, no aquí
 // Tool Name: activity_database
 // Description: Consulta catálogo de actividades, precios y disponibilidad desde Supabase
-// Parameters Schema:
-// {
-//   "type": "object",
-//   "properties": {
-//     "action": {
-//       "type": "string",
-//       "enum": ["get_catalog", "get_activity", "search_activities", "check_availability"],
-//       "description": "Tipo de consulta a realizar"
-//     },
-//     "activity_id": {
-//       "type": "string",
-//       "description": "ID específico de actividad (opcional)"
-//     },
-//     "filters": {
-//       "type": "object",
-//       "description": "Filtros de búsqueda (opcional)",
-//       "properties": {
-//         "max_price_eur": {"type": "number"},
-//         "min_capacity": {"type": "number"},
-//         "location": {"type": "string"},
-//         "activity_type": {"type": "string"}
-//       }
-//     },
-//     "date_range": {
-//       "type": "object",
-//       "description": "Rango de fechas para verificar disponibilidad (opcional)",
-//       "properties": {
-//         "start_date": {"type": "string"},
-//         "end_date": {"type": "string"}
-//       }
-//     }
-//   },
-//   "required": ["action"]
-// }
 
 // =================================================
 // MAIN TOOL CODE
 // =================================================
 
-// Extract input parameters from AI Agent
-const input = $input.all()[0]?.json || {};
-const { action, activity_id, filters = {}, date_range = {} } = input;
+// Extract input parameters from AI Agent - n8n Code Tool format
+// According to n8n docs, Code Tool uses 'query' variable, not $input
+const inputData = query || {};
+const { action, activity_id, filters = {}, date_range = {} } = inputData;
 
 // Supabase configuration
 const SUPABASE_URL = 'https://supabase.devaw.xyz';
@@ -238,7 +203,7 @@ async function getActivityDetails(activityId) {
   const activity = activities[0];
   const provider = activity.providers || {};
 
-  return {
+  return JSON.stringify({
     success: true,
     data: {
       id: activity.id,
@@ -263,7 +228,7 @@ async function getActivityDetails(activityId) {
       }
     },
     source: 'database'
-  };
+  });
 }
 
 /**
@@ -307,13 +272,13 @@ async function searchActivities(filters) {
     matches_criteria: true
   }));
 
-  return {
+  return JSON.stringify({
     success: true,
     data: formattedResults,
     source: 'database',
     filters_applied: filters,
     total_results: formattedResults.length
-  };
+  });
 }
 
 /**
@@ -327,10 +292,10 @@ async function checkAvailability(activityId, dateRange) {
   // In the future, this would check activity_availability table
   
   if (!activityId) {
-    return {
+    return JSON.stringify({
       success: false,
       error: 'activity_id is required for check_availability action'
-    };
+    });
   }
 
   // Get activity details first
@@ -340,21 +305,23 @@ async function checkAvailability(activityId, dateRange) {
     return activityResult;
   }
 
+  const activityData = JSON.parse(activityResult).data;
+
   // Simplified availability check (always available for now)
-  return {
+  return JSON.stringify({
     success: true,
     data: {
       activity_id: activityId,
-      activity_title: activityResult.data.title,
+      activity_title: activityData.title,
       available: true,
-      capacity: activityResult.data.capacity,
+      capacity: activityData.capacity,
       date_range: dateRange,
       availability_status: 'available',
-      message: `${activityResult.data.title} está disponible para las fechas solicitadas`,
+      message: `${activityData.title} está disponible para las fechas solicitadas`,
       notes: 'Sistema de disponibilidad simplificado - verificación manual requerida'
     },
     source: 'basic_check'
-  };
+  });
 }
 
 // =================================================
@@ -362,7 +329,7 @@ async function checkAvailability(activityId, dateRange) {
 // =================================================
 
 function getMockData() {
-  return {
+  return JSON.stringify({
     success: true,
     data: [
       {
@@ -417,7 +384,7 @@ function getMockData() {
     source: 'mock_fallback',
     cache_hit: false,
     total_activities: 4
-  };
+  });
 }
 
 // =================================================
@@ -425,65 +392,59 @@ function getMockData() {
 // =================================================
 
 try {
-  let result;
-
+  let resultStr;
+  let resultObj;
   switch (action) {
     case 'get_catalog':
-      result = await getActivitiesCatalog();
+      resultStr = await getActivitiesCatalog();
       break;
-      
     case 'get_activity':
-      result = await getActivityDetails(activity_id);
+      resultStr = await getActivityDetails(activity_id);
       break;
-      
     case 'search_activities':
-      result = await searchActivities(filters);
+      resultStr = await searchActivities(filters);
       break;
-      
     case 'check_availability':
-      result = await checkAvailability(activity_id, date_range);
+      resultStr = await checkAvailability(activity_id, date_range);
       break;
-      
     default:
-      result = {
+      resultStr = JSON.stringify({
         success: false,
         error: `Unknown action: ${action}. Valid actions: get_catalog, get_activity, search_activities, check_availability`
-      };
+      });
   }
 
   // Add execution metadata
-  result.execution = {
+  resultObj = JSON.parse(resultStr);
+  resultObj.execution = {
     action: action,
     query_executed: queryExecuted,
     execution_time_ms: Date.now() - startTime,
     timestamp: new Date().toISOString(),
-    input_parameters: input
+    input_parameters: inputData
   };
 
   // Log for monitoring
   console.log('Activity Database Tool Execution:', {
     action: action,
-    success: result.success,
-    execution_time_ms: result.execution.execution_time_ms,
-    cache_hit: result.cache_hit || false,
-    data_count: Array.isArray(result.data) ? result.data.length : (result.data ? 1 : 0)
+    success: resultObj.success,
+    execution_time_ms: resultObj.execution.execution_time_ms,
+    cache_hit: resultObj.cache_hit || false,
+    data_count: Array.isArray(resultObj.data) ? resultObj.data.length : (resultObj.data ? 1 : 0)
   });
 
-  return result;
-
+  return JSON.stringify(resultObj);
 } catch (error) {
   console.error('Activity Database Tool Error:', error);
-  
   // Fallback to mock data for critical errors
   if (action === 'get_catalog') {
     const mockResult = getMockData();
     mockResult.fallback_reason = 'Database error - using mock data';
     mockResult.original_error = error.message;
-    return mockResult;
+    return JSON.stringify(mockResult);
   }
-  
   // Return error for other actions
-  return {
+  return JSON.stringify({
     success: false,
     error: error.message,
     action: action,
@@ -494,5 +455,5 @@ try {
       error_type: error.constructor.name
     },
     fallback_available: action === 'get_catalog'
-  };
+  });
 }
