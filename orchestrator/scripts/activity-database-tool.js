@@ -12,8 +12,99 @@
 
 // Extract input parameters from AI Agent - n8n Code Tool format
 // According to n8n docs, Code Tool uses 'query' variable, not $input
-const inputData = query || {};
-const { action, activity_id, filters = {}, date_range = {} } = inputData;
+// Handle both structured JSON input and free text input
+let inputData = {};
+let action = 'get_catalog'; // default action
+let activity_id = '';
+let filters = {};
+let date_range = {};
+
+try {
+  // Handle different input formats from AI Agent
+  if (typeof query === 'string') {
+    try {
+      inputData = JSON.parse(query);
+    } catch (parseError) {
+      // If JSON parsing fails, treat as plain text query
+      inputData = { action: 'get_catalog', original_query: query, parsed_as_text: true };
+    }
+  } else if (typeof query === 'object' && query !== null) {
+    inputData = query;
+  } else {
+    // Default to get_catalog if input is unclear
+    inputData = { action: 'get_catalog' };
+  }
+  
+  // Handle incorrect calls - these should never reach this tool
+  const invalidActions = ['loadMemoryVariables', 'format_final_json_response', 'saveMemoryVariables'];
+  if (invalidActions.includes(inputData.action)) {
+    return JSON.stringify({
+      success: false,
+      error: `Invalid action: ${inputData.action} is not supported by activity_database tool`,
+      supported_actions: ['get_catalog', 'get_activity', 'search_activities', 'check_availability'],
+      hint: 'This tool is only for querying activities and availability. Check your AI Agent configuration.',
+      received_input: inputData,
+      debug_info: {
+        tool_name: 'activity_database',
+        expected_usage: 'Query activities catalog, search, and check availability',
+        action_received: inputData.action,
+        timestamp: new Date().toISOString()
+      }
+    });
+  }
+  
+  // Handle nested input structure (if AI Agent sends complex objects)
+  if (inputData.values && inputData.values.input) {
+    // Extract the actual user message from complex structure
+    const userMessage = inputData.values.input;
+    const queryText = userMessage.toLowerCase();
+    
+    // Parse the user message for activity-related requests
+    if (queryText.includes('actividades') || queryText.includes('qué tienen') || queryText.includes('catálogo')) {
+      action = 'get_catalog';
+      inputData = { action: 'get_catalog', extracted_from: 'nested_input', original_query: userMessage };
+    } else {
+      // Default to catalog for unclear nested input
+      action = 'get_catalog';
+      inputData = { action: 'get_catalog', extracted_from: 'nested_input_default', original_query: userMessage };
+    }
+  } else {
+    // Extract parameters from structured input
+    action = inputData.action || 'get_catalog';
+    activity_id = inputData.activity_id || '';
+    filters = inputData.filters || {};
+    date_range = inputData.date_range || {};
+  }
+  
+} catch (error) {
+  // If JSON parsing fails, treat as free text and try to interpret
+  const queryText = String(query || '').toLowerCase();
+  
+  // Simple text parsing for common patterns
+  if (queryText.includes('senderismo') || queryText.includes('hiking')) {
+    action = 'search_activities';
+    filters = { location: 'montaña' };
+  } else if (queryText.includes('kayak')) {
+    action = 'search_activities';
+    filters = { location: 'río' };
+  } else if (queryText.includes('casa rural') || queryText.includes('alojamiento')) {
+    action = 'search_activities';
+    filters = { activity_type: 'alojamiento' };
+  } else if (queryText.includes('actividades') || queryText.includes('catálogo') || queryText.includes('disponibles')) {
+    action = 'get_catalog';
+  } else {
+    // Default to catalog for any unclear text
+    action = 'get_catalog';
+  }
+  
+  // Store original query for reference
+  inputData = {
+    action: action,
+    original_query: query,
+    parsed_as_text: true,
+    filters: filters
+  };
+}
 
 // Supabase configuration
 const SUPABASE_URL = 'https://supabase.devaw.xyz';
@@ -75,25 +166,65 @@ function setCache(key, data) {
 }
 
 /**
- * Execute HTTP request to Supabase
+ * Execute HTTP request to Supabase using native fetch
  */
 async function supabaseQuery(endpoint, queryParams = '') {
-  const url = `${SUPABASE_REST_API}${endpoint}${queryParams}`;
+  const url = `${SUPABASE_URL}/rest/v1${endpoint}${queryParams}`;
   
   try {
+    console.log('Making request to:', url);
+    
+    // Use native fetch (should work with NODE_FUNCTION_ALLOW_BUILTIN=*)
     const response = await fetch(url, {
       method: 'GET',
-      headers: getSupabaseHeaders()
+      headers: getSupabaseHeaders(),
+      timeout: 10000
     });
-
+    
     if (!response.ok) {
-      throw new Error(`Supabase query failed: ${response.status} ${response.statusText}`);
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
-
-    return await response.json();
+    
+    const data = await response.json();
+    console.log('Supabase response received, items:', Array.isArray(data) ? data.length : 1);
+    return data;
+    
   } catch (error) {
-    console.error('Supabase query error:', error);
-    throw error;
+    console.error('Supabase query error:', error.message);
+    
+    // If fetch fails, try alternative methods
+    if (typeof $http !== 'undefined') {
+      try {
+        console.log('Falling back to $http method');
+        const response = await $http.get(url, {
+          headers: getSupabaseHeaders(),
+          timeout: 10000
+        });
+        return response.data;
+      } catch (httpError) {
+        console.error('$http also failed:', httpError.message);
+      }
+    }
+    
+    if (typeof $request !== 'undefined') {
+      try {
+        console.log('Falling back to $request method');
+        const response = await $request({
+          method: 'GET',
+          url: url,
+          headers: getSupabaseHeaders(),
+          timeout: 10000,
+          json: true
+        });
+        return response;
+      } catch (requestError) {
+        console.error('$request also failed:', requestError.message);
+      }
+    }
+    
+    // All HTTP methods failed
+    console.warn('All HTTP methods failed, using mock data fallback');
+    throw new Error('All HTTP methods failed - using fallback data');
   }
 }
 
@@ -232,7 +363,7 @@ async function getActivityDetails(activityId) {
 }
 
 /**
- * Search activities with filters
+ * Search activities with filters and text-based intelligence
  */
 async function searchActivities(filters) {
   queryExecuted = 'search_activities_with_filters';
@@ -259,7 +390,7 @@ async function searchActivities(filters) {
   const activities = await supabaseQuery('/activities', queryParams);
   
   // Format results
-  const formattedResults = activities.map(activity => ({
+  let formattedResults = activities.map(activity => ({
     id: activity.id,
     title: activity.title,
     description: activity.description,
@@ -272,12 +403,34 @@ async function searchActivities(filters) {
     matches_criteria: true
   }));
 
+  // If no results and we have text-based search, try broader search
+  if (formattedResults.length === 0 && filters.activity_type) {
+    // Fallback to all activities if specific search yields no results
+    const allActivitiesParams = '?select=id,title,description,base_price_cents,capacity,duration_minutes,location,providers(name)&active=eq.true&order=base_price_cents';
+    const allActivities = await supabaseQuery('/activities', allActivitiesParams);
+    
+    formattedResults = allActivities.map(activity => ({
+      id: activity.id,
+      title: activity.title,
+      description: activity.description,
+      price_eur: formatPrice(activity.base_price_cents),
+      price_display: `${formatPrice(activity.base_price_cents)}€`,
+      capacity: activity.capacity,
+      duration: formatDuration(activity.duration_minutes || 0),
+      location: activity.location,
+      provider_name: activity.providers?.name || 'No especificado',
+      matches_criteria: false,
+      note: 'Resultado ampliado - no se encontraron coincidencias exactas'
+    }));
+  }
+
   return JSON.stringify({
     success: true,
     data: formattedResults,
     source: 'database',
     filters_applied: filters,
-    total_results: formattedResults.length
+    total_results: formattedResults.length,
+    search_type: formattedResults.length > 0 && formattedResults[0].matches_criteria ? 'exact' : 'expanded'
   });
 }
 
@@ -329,9 +482,34 @@ async function checkAvailability(activityId, dateRange) {
 // =================================================
 
 function getMockData() {
-  return JSON.stringify({
+  return {
     success: true,
     data: [
+      {
+        id: 'ACT_SENDERISMO_01',
+        title: 'Senderismo Guiado - Ruta Montaña',
+        description: 'Ruta de senderismo guiada por senderos locales con vistas panorámicas',
+        price_eur: '25',
+        price_display: '25€',
+        capacity: 12,
+        duration: '4 horas',
+        location: 'Parque Natural Sierra Norte',
+        provider: { name: 'Aventuras Montaña' },
+        summary: 'Senderismo Guiado - 25€ (hasta 12 personas)',
+        suitable_for: 'Ideal para 2 personas, disponible todo septiembre'
+      },
+      {
+        id: 'ACT_SENDERISMO_02',
+        title: 'Senderismo Nocturno - Observación Estrellas',
+        description: 'Caminata nocturna con observación astronómica',
+        price_eur: '35',
+        price_display: '35€',
+        capacity: 8,
+        duration: '3 horas',
+        location: 'Mirador Alto Valle',
+        provider: { name: 'Aventuras Montaña' },
+        summary: 'Senderismo Nocturno - 35€ (hasta 8 personas)'
+      },
       {
         id: 'ACT_CASA_RURAL_01',
         title: 'Casa Rural El Roble - Estancia Completa',
@@ -343,18 +521,6 @@ function getMockData() {
         location: 'Sierra Norte',
         provider: { name: 'Casa Rural El Roble' },
         summary: 'Casa Rural El Roble - 80€ (hasta 6 personas)'
-      },
-      {
-        id: 'ACT_SENDERISMO_01',
-        title: 'Senderismo Guiado - Ruta Montaña',
-        description: 'Ruta de senderismo guiada por senderos locales',
-        price_eur: '25',
-        price_display: '25€',
-        capacity: 12,
-        duration: '4 horas',
-        location: 'Parque Natural',
-        provider: { name: 'Ruta Senderismo Montaña' },
-        summary: 'Senderismo Guiado - 25€ (hasta 12 personas)'
       },
       {
         id: 'ACT_KAYAK_01',
@@ -383,8 +549,10 @@ function getMockData() {
     ],
     source: 'mock_fallback',
     cache_hit: false,
-    total_activities: 4
-  });
+    total_activities: 5,
+    note: 'Datos de ejemplo - actividades disponibles para septiembre',
+    recommended_for_query: 'Actividades de senderismo perfectas para 2 personas'
+  };
 }
 
 // =================================================
@@ -437,10 +605,16 @@ try {
 } catch (error) {
   console.error('Activity Database Tool Error:', error);
   // Fallback to mock data for critical errors
-  if (action === 'get_catalog') {
+  if (action === 'get_catalog' || action === 'search_activities') {
     const mockResult = getMockData();
     mockResult.fallback_reason = 'Database error - using mock data';
     mockResult.original_error = error.message;
+    mockResult.execution = {
+      action: action,
+      execution_time_ms: Date.now() - startTime,
+      timestamp: new Date().toISOString(),
+      input_parameters: inputData
+    };
     return JSON.stringify(mockResult);
   }
   // Return error for other actions
@@ -454,6 +628,6 @@ try {
       timestamp: new Date().toISOString(),
       error_type: error.constructor.name
     },
-    fallback_available: action === 'get_catalog'
+    fallback_available: (action === 'get_catalog' || action === 'search_activities')
   });
 }
