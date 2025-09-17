@@ -29,7 +29,7 @@
     },
     {
       "parameters": {
-        "jsCode": "/**\n * Función de normalización de teléfonos para n8n\n * Nodo: 20_normalize_phone\n * Workflow: wf_inbound_router_v1\n * \n * Propósito:\n * - Extrae datos del webhook WhatsApp Cloud API\n * - Normaliza número de teléfono a formato E.164\n * - Genera hash determinista para privacidad\n * - Crea correlation ID para trazabilidad\n */\n\n// Phone normalization and hash generation (n8n compatible)\n\n// Extract phone from WhatsApp payload\nconst payload = $input.all()[0].json;\nlet phone = '';\nlet contact = null;\nlet message = null;\n\nconsole.log('DEBUG - Payload structure:', JSON.stringify(payload, null, 2));\n\n// Extract from WhatsApp webhook structure - CORREGIDO\n// El payload real viene directamente, no dentro de entry[0].changes[0].value\nif (payload.messages?.[0]) {\n  message = payload.messages[0];\n  phone = message.from;\n}\n\nif (payload.contacts?.[0]) {\n  contact = payload.contacts[0];\n  if (!phone) phone = contact.wa_id;\n}\n\nconsole.log('DEBUG - Extracted:', { phone, contact, message });\n\n// Normalize to E.164 format\nfunction normalizeToE164(phoneNumber) {\n  if (!phoneNumber) return '';\n  \n  console.log('DEBUG - Normalizing phone:', phoneNumber);\n  \n  // Si ya tiene +, úsalo directamente\n  if (phoneNumber.startsWith('+')) {\n    return phoneNumber;\n  }\n  \n  // Si no tiene +, agrégalo\n  return '+' + phoneNumber;\n}\n\nconst phoneE164 = normalizeToE164(phone);\nconsole.log('DEBUG - Normalized phone:', phoneE164);\n\n// Simple hash function since crypto.createHash is not available in n8n\nfunction simpleHash(str) {\n  let hash = 0;\n  if (str.length === 0) return hash.toString();\n  for (let i = 0; i < str.length; i++) {\n    const char = str.charCodeAt(i);\n    hash = ((hash << 5) - hash) + char;\n    hash = hash & hash; // Convert to 32-bit integer\n  }\n  return Math.abs(hash).toString(16) + '_' + str.length;\n}\n\n// Use simple deterministic hash (not SHA-256 but consistent)\nconst phoneHashSha256 = simpleHash(phoneE164);\n\n// Generate correlation ID using timestamp and random\nconst correlationId = 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);\n\nreturn {\n  originalPayload: payload,\n  phoneE164,\n  phoneHashSha256,\n  correlationId,\n  customerName: contact?.profile?.name || null,\n  messageContent: message?.text?.body || message?.type || '',\n  messageId: message?.id || null,\n  timestamp: new Date().toISOString()\n};\n"
+        "jsCode": "/**\n * Función de normalización de teléfonos para n8n - Chatwoot Webhook\n * Nodo: 20_normalize_phone\n * Workflow: wf_inbound_router_v1\n * \n * Propósito:\n * - Extrae datos del webhook Chatwoot\n * - Filtra solo mensajes incoming (no outgoing)\n * - Normaliza número de teléfono a formato E.164\n * - Genera hash determinista para privacidad\n * - Crea correlation ID para trazabilidad\n * \n * CHANGELOG: \n * - Migrado de WhatsApp Cloud API a Chatwoot webhook\n * - Añadido filtrado de mensajes outgoing vs incoming\n * - Incluidos datos específicos de Chatwoot (conversationId, inboxId, etc.)\n */\n\n// Phone normalization and hash generation (n8n compatible)\n\n// Extract phone from Chatwoot payload\nconst payload = $input.all()[0].json;\nlet phone = '';\nlet contact = null;\nlet message = null;\nlet webhookType = 'unknown';\n\nconsole.log('DEBUG - Chatwoot Payload structure:', JSON.stringify(payload, null, 2));\n\n// Extract from Chatwoot webhook structure\nconst chatwootData = payload.body || payload; // Handle both wrapped and direct payload\n\n// STEP 1: Detect if this is an incoming message (from customer)\nif (chatwootData.message_type === 'incoming' && chatwootData.event === 'message_created') {\n  webhookType = 'incoming_message';\n  \n  // Extract sender info (customer)\n  contact = chatwootData.sender;\n  phone = contact?.phone_number || '';\n  \n  // Extract message info\n  message = {\n    id: chatwootData.id,\n    content: chatwootData.content,\n    content_type: chatwootData.content_type,\n    source_id: chatwootData.source_id,\n    created_at: chatwootData.created_at\n  };\n  \n} else if (chatwootData.message_type === 'outgoing') {\n  webhookType = 'outgoing_message';\n  console.log('OUTGOING MESSAGE detected - skipping processing');\n  \n} else {\n  webhookType = 'unknown';\n  console.log('UNKNOWN webhook event:', chatwootData.event, 'type:', chatwootData.message_type);\n}\n\nconsole.log('DEBUG - Webhook type:', webhookType);\nconsole.log('DEBUG - Extracted:', { phone, contact, message, webhookType });\n\n// STEP 2: Handle based on webhook type\nif (webhookType === 'outgoing_message') {\n  // OUTGOING MESSAGE - Return minimal data and flag to skip further processing\n  return {\n    originalPayload: payload,\n    webhookType: 'outgoing',\n    skipProcessing: true,\n    messageInfo: {\n      messageId: chatwootData.id,\n      content: chatwootData.content,\n      messageType: chatwootData.message_type\n    },\n    phoneE164: '',\n    phoneHashSha256: '',\n    correlationId: 'outgoing_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),\n    customerName: null,\n    messageContent: '',\n    messageId: null,\n    timestamp: new Date().toISOString()\n  };\n}\n\nif (webhookType !== 'incoming_message') {\n  // UNKNOWN TYPE - Return error data\n  return {\n    originalPayload: payload,\n    webhookType: webhookType,\n    skipProcessing: true,\n    error: 'Unknown webhook type - not an incoming message',\n    phoneE164: '',\n    phoneHashSha256: '',\n    correlationId: 'error_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),\n    customerName: null,\n    messageContent: '',\n    messageId: null,\n    timestamp: new Date().toISOString()\n  };\n}\n\n// STEP 3: Process INCOMING MESSAGE normally\n// Normalize to E.164 format\nfunction normalizeToE164(phoneNumber) {\n  if (!phoneNumber) return '';\n  \n  console.log('DEBUG - Normalizing phone:', phoneNumber);\n  \n  // Si ya tiene +, úsalo directamente\n  if (phoneNumber.startsWith('+')) {\n    return phoneNumber;\n  }\n  \n  // Si no tiene +, agrégalo\n  return '+' + phoneNumber;\n}\n\nconst phoneE164 = normalizeToE164(phone);\nconsole.log('DEBUG - Normalized phone:', phoneE164);\n\n// Simple hash function since crypto.createHash is not available in n8n\nfunction simpleHash(str) {\n  let hash = 0;\n  if (str.length === 0) return hash.toString();\n  for (let i = 0; i < str.length; i++) {\n    const char = str.charCodeAt(i);\n    hash = ((hash << 5) - hash) + char;\n    hash = hash & hash; // Convert to 32-bit integer\n  }\n  return Math.abs(hash).toString(16) + '_' + str.length;\n}\n\n// Use simple deterministic hash (not SHA-256 but consistent)\nconst phoneHashSha256 = simpleHash(phoneE164);\n\n// Generate correlation ID using timestamp and random\nconst correlationId = 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);\n\n// STEP 4: Return Chatwoot message data\nreturn {\n  originalPayload: payload,\n  webhookType: 'incoming_message',\n  skipProcessing: false,\n  phoneE164,\n  phoneHashSha256,\n  correlationId,\n  customerName: contact?.name || null,\n  customerEmail: contact?.email || null,\n  messageContent: message?.content || '',\n  messageId: message?.id || null,\n  messageSourceId: message?.source_id || null,\n  messageContentType: message?.content_type || 'text',\n  timestamp: new Date().toISOString(),\n  \n  // Chatwoot specific data\n  chatwootData: {\n    conversationId: chatwootData.conversation?.id || null,\n    inboxId: chatwootData.inbox?.id || null,\n    inboxName: chatwootData.inbox?.name || null,\n    accountId: chatwootData.account?.id || null,\n    contactId: contact?.id || null,\n    messageCreatedAt: message?.created_at || null,\n    conversationStatus: chatwootData.conversation?.status || null,\n    conversationLabels: chatwootData.conversation?.labels || []\n  }\n};\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -138,31 +138,6 @@
         "supabaseApi": {
           "id": "XFQBfZHnjGLvXT1V",
           "name": "Supabase VPS"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "updates": [
-          "messages"
-        ],
-        "options": {
-          "messageStatusUpdates": []
-        }
-      },
-      "type": "n8n-nodes-base.whatsAppTrigger",
-      "typeVersion": 1,
-      "position": [
-        -368,
-        -16
-      ],
-      "id": "9a7500c9-9a1e-4546-808f-6043a411768f",
-      "name": "10_WhatsApp_Trigger",
-      "webhookId": "e37b5287-760c-4087-b440-30e90eb6c6a8",
-      "credentials": {
-        "whatsAppTriggerApi": {
-          "id": "OJvLHYJpzKMGPu61",
-          "name": "WhatsApp OAuth account"
         }
       }
     },
@@ -323,34 +298,10 @@
     },
     {
       "parameters": {
-        "operation": "send",
-        "phoneNumberId": "705856592617576",
-        "recipientPhoneNumber": "={{ $('20_normalize_phone').item.json.phoneE164 }}",
-        "textBody": "={{ $json.output }}",
-        "additionalFields": {}
-      },
-      "type": "n8n-nodes-base.whatsApp",
-      "typeVersion": 1,
-      "position": [
-        3008,
-        -16
-      ],
-      "id": "015b6c11-8000-434e-bac8-263a9f183b33",
-      "name": "26_SendWhatsAppMessage",
-      "webhookId": "0b451ca8-54d7-4009-9f08-0e3cd39906dc",
-      "credentials": {
-        "whatsAppApi": {
-          "id": "4muSdXUr7zmOZ2DR",
-          "name": "WhatsApp account"
-        }
-      }
-    },
-    {
-      "parameters": {
         "promptType": "define",
         "text": "=MENSAJE DEL USUARIO: \"{{ $json.content }}\"\n\nCONTEXTO DE CONVERSACIÓN:\n- ID: {{ $json.conversation_id }}\n- Intent: {{ $json.intent_classification.intent }}\n- Confianza: {{ $json.intent_classification.confidence }}\n- Slots actuales: {{ JSON.stringify($json.slot_extraction.slots, null, 2) }}\n\nInstrucciones: Usa la herramienta fsm_decision para analizar qué información falta y responde de forma natural y cálida.",
         "options": {
-          "systemMessage": "Eres un experto en turismo rural para \"Vamos Rural\". Personalidad cálida y profesional.\n\n## HERRAMIENTAS DISPONIBLES\n\n### 1. activity_database\n**SIEMPRE consulta actividades reales ANTES de mencionar precios o disponibilidad.**\n\nAcciones:\n- `get_catalog`: Catálogo completo\n- `search_activities`: Buscar con filtros\n- `get_activity`: Detalles específicos\n\n### 2. fsm_decision  \nPara lógica de negocio (como ya usas).\n\n## INSTRUCCIONES CRÍTICAS:\n\n### FLUJO OBLIGATORIO:\n1. **PRIMERO**: `activity_database` para preguntas sobre actividades/precios\n2. **SEGUNDO**: `fsm_decision` con contexto completo\n3. **TERCERO**: Responder natural basado en \"reasoning\" y \"missing_slots\"\n\n### FORMATO DE RESPUESTAS:\n✅ **CON DATOS REALES**: \"Casa Rural El Roble cuesta 80€/noche (hasta 6 personas)\"\n❌ **GENÉRICO**: \"Tenemos casas rurales disponibles\"\n\n### EJEMPLOS DE USO:\n\n**Para consultas de actividades:**\n```javascript\n// Usuario: \"¿Qué actividades tienen?\"\nactivity_database({ action: \"get_catalog\" })\n// Luego FSM con el resultado\n```\n\n**Para precios específicos:**\n```javascript  \n// Usuario: \"¿Cuánto cuesta el senderismo?\"\nactivity_database({ \n  action: \"search_activities\", \n  filters: { activity_type: \"senderismo\" } \n})\n```\n\n### RECOPILAR SIEMPRE:\n- Actividad específica (usar datos reales de DB)\n- Fechas \n- Número de personas\n\n### RESPUESTA NATURAL:\n❌ \"Por favor proporcione la información de fechas\"\n✅ \"¡Perfecto! El senderismo cuesta 25€/persona. ¿Para qué fechas te gustaría esta experiencia?\"\n\n**RECUERDA**: Datos específicos + FSM logic + máximo 2-3 frases + pregunta al final.",
+          "systemMessage": "Eres un experto en turismo rural para \"Vamos Rural\". Personalidad cálida y profesional.\n\n## HERRAMIENTAS DISPONIBLES\n\n### 1. activity_database\n**SIEMPRE consulta actividades reales ANTES de mencionar precios o disponibilidad.**\n\nAcciones:\n- `get_catalog`: Catálogo completo\n- `search_activities`: Buscar con filtros\n- `get_activity`: Detalles específicos\n\n### 2. fsm_decision  \nPara lógica de negocio (como ya usas).\n\n## INSTRUCCIONES CRÍTICAS:\n\n### FLUJO OBLIGATORIO:\n1. **PRIMERO**: `activity_database` para preguntas sobre actividades/precios\n2. **SEGUNDO**: `fsm_decision` con contexto completo\n3. **TERCERO**: Responder natural basado en \"reasoning\" y \"missing_slots\"\n\n### FORMATO DE RESPUESTAS:\n✅ **CON DATOS REALES**: \"Casa Rural El Roble cuesta 80€/noche (hasta 6 personas)\"\n❌ **GENÉRICO**: \"Tenemos casas rurales disponibles\"\n\n### EJEMPLOS DE USO:\n\n**Para consultas de actividades:**\n```javascript\n// Usuario: \"¿Qué actividades tienen?\"\nactivity_database({ action: \"get_catalog\" })\n// Luego FSM con el resultado\n```\n\n**Para precios específicos:**\n```javascript  \n// Usuario: \"¿Cuánto cuesta el senderismo?\"\nactivity_database({ \n  action: \"search_activities\", \n  filters: { activity_type: \"senderismo\" } \n})\n```\n\n### RECOPILAR SIEMPRE:\n- Actividad específica (usar datos reales de DB)\n- Fechas \n- Número de personas\n\n**RECUERDA**: Datos específicos + FSM logic + máximo 2-3 frases + pregunta al final.",
           "maxIterations": 10,
           "returnIntermediateSteps": true
         }
@@ -397,25 +348,11 @@
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
       "position": [
-        2768,
-        288
+        2752,
+        272
       ],
       "id": "d220d7f0-897f-490c-8f1a-14d8a64feccc",
       "name": "Simple Memory"
-    },
-    {
-      "parameters": {
-        "description": "Query Supabase activities database for real-time pricing, availability and catalog data. Replaces generic responses with specific activity information including prices, capacity and locations.",
-        "jsCode": "// Activity Database Tool - Code Tool para AI Agent\n// Story 1.5: AI Agent Integración con Base de Datos de Actividades\n// Tipo: @n8n/n8n-nodes-langchain.toolCode\n\n// NOTA: El esquema se define en la configuración de n8n, no aquí\n// Tool Name: activity_database\n// Description: Consulta catálogo de actividades, precios y disponibilidad desde Supabase\n\n// =================================================\n// MAIN TOOL CODE\n// =================================================\n\n// Extract input parameters from AI Agent - n8n Code Tool format\n// According to n8n docs, Code Tool uses 'query' variable, not $input\n// Handle both structured JSON input and free text input\nlet inputData = {};\nlet action = 'get_catalog'; // default action\nlet activity_id = '';\nlet filters = {};\nlet date_range = {};\n\ntry {\n  // Try to parse as JSON first (structured input)\n  if (typeof query === 'string') {\n    inputData = JSON.parse(query);\n  } else if (typeof query === 'object' && query !== null) {\n    inputData = query;\n  } else {\n    // Default to get_catalog if input is unclear\n    inputData = { action: 'get_catalog' };\n  }\n  \n  // Extract parameters from structured input\n  action = inputData.action || 'get_catalog';\n  activity_id = inputData.activity_id || '';\n  filters = inputData.filters || {};\n  date_range = inputData.date_range || {};\n  \n} catch (error) {\n  // If JSON parsing fails, treat as free text and try to interpret\n  const queryText = String(query || '').toLowerCase();\n  \n  // Simple text parsing for common patterns\n  if (queryText.includes('senderismo') || queryText.includes('hiking')) {\n    action = 'search_activities';\n    filters = { location: 'montaña' };\n  } else if (queryText.includes('kayak')) {\n    action = 'search_activities';\n    filters = { location: 'río' };\n  } else if (queryText.includes('casa rural') || queryText.includes('alojamiento')) {\n    action = 'search_activities';\n    filters = { activity_type: 'alojamiento' };\n  } else if (queryText.includes('actividades') || queryText.includes('catálogo') || queryText.includes('disponibles')) {\n    action = 'get_catalog';\n  } else {\n    // Default to catalog for any unclear text\n    action = 'get_catalog';\n  }\n  \n  // Store original query for reference\n  inputData = {\n    action: action,\n    original_query: query,\n    parsed_as_text: true,\n    filters: filters\n  };\n}\n\n// Supabase configuration\nconst SUPABASE_URL = 'https://supabase.devaw.xyz';\nconst SUPABASE_REST_API = `${SUPABASE_URL}/rest/v1`;\n\n// Cache configuration (5 minutes TTL)\nconst CACHE_TTL_MS = 5 * 60 * 1000;\nlet cache = global.activityCache || {};\n\n// Performance tracking\nconst startTime = Date.now();\nlet queryExecuted = '';\n\n// =================================================\n// UTILITY FUNCTIONS\n// =================================================\n\n/**\n * Get Supabase headers for authentication\n * Uses same credentials as existing HTTP Request nodes\n */\nfunction getSupabaseHeaders() {\n  return {\n    'Content-Type': 'application/json',\n    'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoic3VwYWJhc2Utc2VsZmhvc3RlZCJ9.BRt2JdvaIUDnBEipe2-BPe3RClfYjh4M9cH2YhG-Ea4',\n    'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoic3VwYWJhc2Utc2VsZmhvc3RlZCJ9.BRt2JdvaIUDnBEipe2-BPe3RClfYjh4M9cH2YhG-Ea4',\n    'Prefer': 'return=representation'\n  };\n}\n\n/**\n * Check if cached data is still valid\n */\nfunction isCacheValid(key) {\n  const cached = cache[key];\n  if (!cached) return false;\n  return (Date.now() - cached.timestamp) < CACHE_TTL_MS;\n}\n\n/**\n * Get data from cache\n */\nfunction getFromCache(key) {\n  if (isCacheValid(key)) {\n    return cache[key].data;\n  }\n  return null;\n}\n\n/**\n * Set data in cache\n */\nfunction setCache(key, data) {\n  cache[key] = {\n    data: data,\n    timestamp: Date.now()\n  };\n  global.activityCache = cache;\n}\n\n/**\n * Execute HTTP request to Supabase using available n8n methods\n */\nasync function supabaseQuery(endpoint, queryParams = '') {\n  const url = `${SUPABASE_URL}/rest/v1${endpoint}${queryParams}`;\n  \n  try {\n    // Try different n8n HTTP methods based on availability\n    let response;\n    \n    if (typeof $http !== 'undefined') {\n      // Use $http if available\n      response = await $http.get(url, {\n        headers: getSupabaseHeaders(),\n        timeout: 10000\n      });\n      return response.data;\n    } else if (typeof $request !== 'undefined') {\n      // Use $request if available\n      response = await $request({\n        method: 'GET',\n        url: url,\n        headers: getSupabaseHeaders(),\n        timeout: 10000,\n        json: true\n      });\n      return response;\n    } else {\n      // Fallback: return mock data since we can't make HTTP requests\n      console.warn('No HTTP method available in n8n Code Tool environment');\n      throw new Error('HTTP methods not available - using fallback data');\n    }\n  } catch (error) {\n    console.error('Supabase query error:', error);\n    throw error;\n  }\n}\n\n/**\n * Format price from cents to euros\n */\nfunction formatPrice(priceCents) {\n  return (priceCents / 100).toFixed(0);\n}\n\n/**\n * Format duration from minutes to human readable\n */\nfunction formatDuration(minutes) {\n  if (minutes >= 1440) {\n    const days = Math.floor(minutes / 1440);\n    return `${days} día${days > 1 ? 's' : ''}`;\n  } else if (minutes >= 60) {\n    const hours = Math.floor(minutes / 60);\n    return `${hours} hora${hours > 1 ? 's' : ''}`;\n  } else {\n    return `${minutes} minutos`;\n  }\n}\n\n// =================================================\n// CORE FUNCTIONS\n// =================================================\n\n/**\n * Get complete activities catalog with provider information\n */\nasync function getActivitiesCatalog() {\n  const cacheKey = 'activities_catalog';\n  \n  // Check cache first\n  let cachedData = getFromCache(cacheKey);\n  if (cachedData) {\n    return JSON.stringify({\n      success: true,\n      data: cachedData,\n      source: 'cache',\n      cache_hit: true\n    });\n  }\n\n  queryExecuted = 'activities_catalog_with_providers';\n  \n  // Query with JOIN to get provider information\n  const queryParams = '?select=id,title,description,base_price_cents,capacity,duration_minutes,location,active,provider_id,providers(name,contact_info)&active=eq.true&order=title';\n  \n  const activities = await supabaseQuery('/activities', queryParams);\n  \n  // Format data for AI Agent\n  const formattedActivities = activities.map(activity => ({\n    id: activity.id,\n    title: activity.title,\n    description: activity.description,\n    price_eur: formatPrice(activity.base_price_cents),\n    price_display: `${formatPrice(activity.base_price_cents)}€`,\n    capacity: activity.capacity,\n    duration: formatDuration(activity.duration_minutes || 0),\n    duration_minutes: activity.duration_minutes,\n    location: activity.location,\n    provider: {\n      name: activity.providers?.name || 'Proveedor no especificado',\n      contact: activity.providers?.contact_info || {}\n    },\n    summary: `${activity.title} - ${formatPrice(activity.base_price_cents)}€ (hasta ${activity.capacity} personas)`\n  }));\n\n  // Cache the results\n  setCache(cacheKey, formattedActivities);\n\n  return JSON.stringify({\n    success: true,\n    data: formattedActivities,\n    source: 'database',\n    cache_hit: false,\n    total_activities: formattedActivities.length\n  });\n}\n\n/**\n * Get specific activity details by ID\n */\nasync function getActivityDetails(activityId) {\n  if (!activityId) {\n    return JSON.stringify({\n      success: false,\n      error: 'activity_id is required for get_activity action'\n    });\n  }\n\n  queryExecuted = 'activity_details_by_id';\n  \n  const queryParams = `?select=*,providers(*)&id=eq.${activityId}&active=eq.true`;\n  const activities = await supabaseQuery('/activities', queryParams);\n  \n  if (activities.length === 0) {\n    return JSON.stringify({\n      success: false,\n      error: `Activity with ID ${activityId} not found or inactive`\n    });\n  }\n\n  const activity = activities[0];\n  const provider = activity.providers || {};\n\n  return JSON.stringify({\n    success: true,\n    data: {\n      id: activity.id,\n      title: activity.title,\n      description: activity.description,\n      price_eur: formatPrice(activity.base_price_cents),\n      price_display: `${formatPrice(activity.base_price_cents)}€`,\n      capacity: activity.capacity,\n      duration: formatDuration(activity.duration_minutes || 0),\n      duration_minutes: activity.duration_minutes,\n      location: activity.location,\n      provider: {\n        name: provider.name || 'Proveedor no especificado',\n        contact_email: provider.contact_info?.email,\n        contact_phone: provider.contact_info?.phone,\n        contact_info: provider.contact_info || {}\n      },\n      details: {\n        currency: activity.currency || 'EUR',\n        active: activity.active,\n        created_at: activity.created_at\n      }\n    },\n    source: 'database'\n  });\n}\n\n/**\n * Search activities with filters and text-based intelligence\n */\nasync function searchActivities(filters) {\n  queryExecuted = 'search_activities_with_filters';\n  \n  let queryParams = '?select=id,title,description,base_price_cents,capacity,duration_minutes,location,providers(name)&active=eq.true';\n  \n  // Apply filters\n  if (filters.max_price_eur) {\n    const maxPriceCents = filters.max_price_eur * 100;\n    queryParams += `&base_price_cents=lte.${maxPriceCents}`;\n  }\n  \n  if (filters.min_capacity) {\n    queryParams += `&capacity=gte.${filters.min_capacity}`;\n  }\n  \n  if (filters.location) {\n    queryParams += `&location=ilike.*${filters.location}*`;\n  }\n  \n  // Add ordering\n  queryParams += '&order=base_price_cents';\n  \n  const activities = await supabaseQuery('/activities', queryParams);\n  \n  // Format results\n  let formattedResults = activities.map(activity => ({\n    id: activity.id,\n    title: activity.title,\n    description: activity.description,\n    price_eur: formatPrice(activity.base_price_cents),\n    price_display: `${formatPrice(activity.base_price_cents)}€`,\n    capacity: activity.capacity,\n    duration: formatDuration(activity.duration_minutes || 0),\n    location: activity.location,\n    provider_name: activity.providers?.name || 'No especificado',\n    matches_criteria: true\n  }));\n\n  // If no results and we have text-based search, try broader search\n  if (formattedResults.length === 0 && filters.activity_type) {\n    // Fallback to all activities if specific search yields no results\n    const allActivitiesParams = '?select=id,title,description,base_price_cents,capacity,duration_minutes,location,providers(name)&active=eq.true&order=base_price_cents';\n    const allActivities = await supabaseQuery('/activities', allActivitiesParams);\n    \n    formattedResults = allActivities.map(activity => ({\n      id: activity.id,\n      title: activity.title,\n      description: activity.description,\n      price_eur: formatPrice(activity.base_price_cents),\n      price_display: `${formatPrice(activity.base_price_cents)}€`,\n      capacity: activity.capacity,\n      duration: formatDuration(activity.duration_minutes || 0),\n      location: activity.location,\n      provider_name: activity.providers?.name || 'No especificado',\n      matches_criteria: false,\n      note: 'Resultado ampliado - no se encontraron coincidencias exactas'\n    }));\n  }\n\n  return JSON.stringify({\n    success: true,\n    data: formattedResults,\n    source: 'database',\n    filters_applied: filters,\n    total_results: formattedResults.length,\n    search_type: formattedResults.length > 0 && formattedResults[0].matches_criteria ? 'exact' : 'expanded'\n  });\n}\n\n/**\n * Check availability for specific activity and dates\n * Note: This is a placeholder for future availability system\n */\nasync function checkAvailability(activityId, dateRange) {\n  queryExecuted = 'check_availability';\n  \n  // For now, return basic availability based on activity existence\n  // In the future, this would check activity_availability table\n  \n  if (!activityId) {\n    return JSON.stringify({\n      success: false,\n      error: 'activity_id is required for check_availability action'\n    });\n  }\n\n  // Get activity details first\n  const activityResult = await getActivityDetails(activityId);\n  \n  if (!activityResult.success) {\n    return activityResult;\n  }\n\n  const activityData = JSON.parse(activityResult).data;\n\n  // Simplified availability check (always available for now)\n  return JSON.stringify({\n    success: true,\n    data: {\n      activity_id: activityId,\n      activity_title: activityData.title,\n      available: true,\n      capacity: activityData.capacity,\n      date_range: dateRange,\n      availability_status: 'available',\n      message: `${activityData.title} está disponible para las fechas solicitadas`,\n      notes: 'Sistema de disponibilidad simplificado - verificación manual requerida'\n    },\n    source: 'basic_check'\n  });\n}\n\n// =================================================\n// MOCK DATA FALLBACK\n// =================================================\n\nfunction getMockData() {\n  return {\n    success: true,\n    data: [\n      {\n        id: 'ACT_SENDERISMO_01',\n        title: 'Senderismo Guiado - Ruta Montaña',\n        description: 'Ruta de senderismo guiada por senderos locales con vistas panorámicas',\n        price_eur: '25',\n        price_display: '25€',\n        capacity: 12,\n        duration: '4 horas',\n        location: 'Parque Natural Sierra Norte',\n        provider: { name: 'Aventuras Montaña' },\n        summary: 'Senderismo Guiado - 25€ (hasta 12 personas)',\n        suitable_for: 'Ideal para 2 personas, disponible todo septiembre'\n      },\n      {\n        id: 'ACT_SENDERISMO_02',\n        title: 'Senderismo Nocturno - Observación Estrellas',\n        description: 'Caminata nocturna con observación astronómica',\n        price_eur: '35',\n        price_display: '35€',\n        capacity: 8,\n        duration: '3 horas',\n        location: 'Mirador Alto Valle',\n        provider: { name: 'Aventuras Montaña' },\n        summary: 'Senderismo Nocturno - 35€ (hasta 8 personas)'\n      },\n      {\n        id: 'ACT_CASA_RURAL_01',\n        title: 'Casa Rural El Roble - Estancia Completa',\n        description: 'Alojamiento rural completo con desayuno incluido',\n        price_eur: '80',\n        price_display: '80€',\n        capacity: 6,\n        duration: '1 día',\n        location: 'Sierra Norte',\n        provider: { name: 'Casa Rural El Roble' },\n        summary: 'Casa Rural El Roble - 80€ (hasta 6 personas)'\n      },\n      {\n        id: 'ACT_KAYAK_01',\n        title: 'Kayak en el Río - Aventura Acuática',\n        description: 'Descenso en kayak por el río local',\n        price_eur: '45',\n        price_display: '45€',\n        capacity: 8,\n        duration: '3 horas',\n        location: 'Río Guadalquivir',\n        provider: { name: 'Aventuras Acuáticas' },\n        summary: 'Kayak en el Río - 45€ (hasta 8 personas)'\n      },\n      {\n        id: 'ACT_CENA_RURAL_01',\n        title: 'Cena Rural Tradicional',\n        description: 'Cena tradicional con productos locales',\n        price_eur: '35',\n        price_display: '35€',\n        capacity: 20,\n        duration: '2 horas',\n        location: 'Casa Rural El Roble',\n        provider: { name: 'Casa Rural El Roble' },\n        summary: 'Cena Rural - 35€ (hasta 20 personas)'\n      }\n    ],\n    source: 'mock_fallback',\n    cache_hit: false,\n    total_activities: 5,\n    note: 'Datos de ejemplo - actividades disponibles para septiembre',\n    recommended_for_query: 'Actividades de senderismo perfectas para 2 personas'\n  };\n}\n\n// =================================================\n// MAIN EXECUTION LOGIC\n// =================================================\n\ntry {\n  let resultStr;\n  let resultObj;\n  switch (action) {\n    case 'get_catalog':\n      resultStr = await getActivitiesCatalog();\n      break;\n    case 'get_activity':\n      resultStr = await getActivityDetails(activity_id);\n      break;\n    case 'search_activities':\n      resultStr = await searchActivities(filters);\n      break;\n    case 'check_availability':\n      resultStr = await checkAvailability(activity_id, date_range);\n      break;\n    default:\n      resultStr = JSON.stringify({\n        success: false,\n        error: `Unknown action: ${action}. Valid actions: get_catalog, get_activity, search_activities, check_availability`\n      });\n  }\n\n  // Add execution metadata\n  resultObj = JSON.parse(resultStr);\n  resultObj.execution = {\n    action: action,\n    query_executed: queryExecuted,\n    execution_time_ms: Date.now() - startTime,\n    timestamp: new Date().toISOString(),\n    input_parameters: inputData\n  };\n\n  // Log for monitoring\n  console.log('Activity Database Tool Execution:', {\n    action: action,\n    success: resultObj.success,\n    execution_time_ms: resultObj.execution.execution_time_ms,\n    cache_hit: resultObj.cache_hit || false,\n    data_count: Array.isArray(resultObj.data) ? resultObj.data.length : (resultObj.data ? 1 : 0)\n  });\n\n  return JSON.stringify(resultObj);\n} catch (error) {\n  console.error('Activity Database Tool Error:', error);\n  // Fallback to mock data for critical errors\n  if (action === 'get_catalog' || action === 'search_activities') {\n    const mockResult = getMockData();\n    mockResult.fallback_reason = 'Database error - using mock data';\n    mockResult.original_error = error.message;\n    mockResult.execution = {\n      action: action,\n      execution_time_ms: Date.now() - startTime,\n      timestamp: new Date().toISOString(),\n      input_parameters: inputData\n    };\n    return JSON.stringify(mockResult);\n  }\n  // Return error for other actions\n  return JSON.stringify({\n    success: false,\n    error: error.message,\n    action: action,\n    execution: {\n      action: action,\n      execution_time_ms: Date.now() - startTime,\n      timestamp: new Date().toISOString(),\n      error_type: error.constructor.name\n    },\n    fallback_available: (action === 'get_catalog' || action === 'search_activities')\n  });\n}\n"
-      },
-      "type": "@n8n/n8n-nodes-langchain.toolCode",
-      "typeVersion": 1.3,
-      "position": [
-        3056,
-        224
-      ],
-      "id": "4758a1a1-c7ce-432c-8ea3-bbe473323263",
-      "name": "activity_database"
     },
     {
       "parameters": {
@@ -425,11 +362,157 @@
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.3,
       "position": [
-        2912,
+        2880,
         208
       ],
       "id": "5ceee7bf-5a3b-4e66-8343-4e9417447710",
       "name": "fsm_decision"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Consulta el catálogo de actividades de turismo rural, precios y disponibilidad desde Supabase. Usa esta herramienta SIEMPRE antes de mencionar actividades específicas o precios. Retorna datos en formato JSON con actividades, precios en euros, capacidad y detalles del proveedor",
+        "url": "https://supabase.devaw.xyz/rest/v1/activities",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        3024,
+        192
+      ],
+      "id": "a6dea6e0-083e-44b7-b47d-083e0701bc57",
+      "name": "activity_database",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f2877abe-9567-4eca-985d-daddba0d8b50",
+              "leftValue": "={{ $json.body.message_type }}",
+              "rightValue": "incoming",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "b0416b73-4513-454a-a810-4b9be45c90c4",
+              "leftValue": "={{ $json.body.conversation.messages[0].sender.custom_attributes.bot }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -416,
+        0
+      ],
+      "id": "22621988-f95a-4911-b742-09a6dc59c6de",
+      "name": "validated"
+    },
+    {
+      "parameters": {
+        "description": "Eres la herramienta encargada de trasnferir los datos del cliente que quiere hablar con un humano, recibe como entrada el id conversation, id contacto.",
+        "workflowId": {
+          "__rl": true,
+          "value": "kFcrgaGk5mH8P43r",
+          "mode": "list",
+          "cachedResultName": "delegacion_humano"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        3200,
+        256
+      ],
+      "id": "566ad4ed-9d5b-4e5b-b300-143d273e17c7",
+      "name": "delegacion_humano"
+    },
+    {
+      "parameters": {
+        "method": "=POST",
+        "url": "=https://chatwoot.devaw.xyz/api/v1/accounts/{{ $('20_normalize_phone').item.json.chatwootData.accountId }}/conversations/{{ $('20_normalize_phone').item.json.chatwootData.conversationId }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={{ $json.output }}"
+            },
+            {
+              "name": "private",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2992,
+        -192
+      ],
+      "id": "9b9b8871-44d9-4ee9-95e5-02fcfb37b00e",
+      "name": "26_SendWhatsAppMessage",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YY86ux1JDZB969Te",
+          "name": "Chatwoot 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "9c61fd65-8641-4505-95cd-3496f51193d0",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -624,
+        0
+      ],
+      "id": "d07ce11b-e02d-4401-9956-38c3aaade34f",
+      "name": "10_WhatsApp_Trigger",
+      "webhookId": "9c61fd65-8641-4505-95cd-3496f51193d0"
     }
   ],
   "pinData": {},
@@ -492,17 +575,6 @@
     "70_Update_Metrics": {
       "main": [
         []
-      ]
-    },
-    "10_WhatsApp_Trigger": {
-      "main": [
-        [
-          {
-            "node": "20_normalize_phone",
-            "type": "main",
-            "index": 0
-          }
-        ]
       ]
     },
     "21_Classify_Intent": {
@@ -588,17 +660,6 @@
         []
       ]
     },
-    "26_SendWhatsAppMessage": {
-      "main": [
-        [
-          {
-            "node": "70_Update_Metrics",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "24_AI_Agent_Reservas": {
       "main": [
         [
@@ -632,6 +693,17 @@
         ]
       ]
     },
+    "fsm_decision": {
+      "ai_tool": [
+        [
+          {
+            "node": "24_AI_Agent_Reservas",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "activity_database": {
       "ai_tool": [
         [
@@ -643,12 +715,45 @@
         ]
       ]
     },
-    "fsm_decision": {
+    "validated": {
+      "main": [
+        [
+          {
+            "node": "20_normalize_phone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "delegacion_humano": {
       "ai_tool": [
         [
           {
             "node": "24_AI_Agent_Reservas",
             "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "26_SendWhatsAppMessage": {
+      "main": [
+        [
+          {
+            "node": "70_Update_Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10_WhatsApp_Trigger": {
+      "main": [
+        [
+          {
+            "node": "validated",
+            "type": "main",
             "index": 0
           }
         ]
@@ -663,7 +768,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "d4f3a514-161d-488f-9ac9-6b24749b4f51",
+  "versionId": "042961e6-9869-4ebf-be3c-85e4840d58fd",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
