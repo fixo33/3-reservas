@@ -22,7 +22,8 @@ Equipo de Vamos Rural: El total de la reserva son 264,50€. Puedes realizar el 
 Cliente: Vale genial! Lo único, sí que nos habíais dicho el precio final 209,30 euros anteriormente. Que habíais estado hablando con mi pareja.
 Equipo de Vamos Rural: Vale, déjame revisarlo bien y te confirmo sin problema☺️
 Equipo de Vamos Rural: Lo tengo, sí, le comentamos que sería 209,30 + desplazamiento, y ya al tener en cuenta dónde es y hacer los cálculos de gasolina y traslado cambia el importe.
-Cliente: Ah vale, es que en el pantallazo de la conversación os preguntamos directamente si en ese presupuesto estaba incluido el desplazamiento y nos respondéis que sí.
+Cliente: Ah vale, es que en el pantallazo de la conversación os preguntamos directamente si en ese presupuesto estaba incluido el desplazamiento y nos La correcta delegación a un humano cuando el usuario lo solicita.
+respondéis que sí.
 Equipo de Vamos Rural: Tienes toda la razón, ha sido un error de mi compañera😔 lo sentimos mucho por el malentendido de verdad.
 Cliente: Buenos días, perfecto, ¿cómo podemos realizar la reserva? Gracias!
 Equipo de Vamos Rural: Buenos días🥰 Antes que nada muchísimas gracias por tu comprensión con la equivocación, de verdad lamentamos mucho el malentendido🥺
