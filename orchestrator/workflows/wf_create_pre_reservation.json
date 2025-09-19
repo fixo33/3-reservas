@@ -1,29 +1,303 @@
 {
   "name": "wf_create_pre_reservation",
   "nodes": [
-    {"parameters":{"workflowInputs":{"values":[{"name":"query"}]}},"type":"n8n-nodes-base.executeWorkflowTrigger","typeVersion":1.1,"position":[0,0],"id":"915eee25-3682-47f1-99ea-82d425148290","name":"When Executed by Another Workflow"},
-    {"parameters":{"text":"={{ $json.query }}","attributes":{"attributes":[{"name":"activity_id","description":"activity_id"},{"name":"scheduled_date","description":"scheduled_date"},{"name":"seats","description":"seats"},{"name":"total_amount_cents","description":"total_amount_cents"},{"name":"currency","description":"currency"},{"name":"notes","description":"notes"},{"name":"customer_phone_number","description":"customer_phone_number"}]},"options":{}},"type":"@n8n/n8n-nodes-langchain.informationExtractor","typeVersion":1.2,"position":[208,0],"id":"03d1a3b1-54b9-4484-88df-0cc2e9e40003","name":"Information Extractor"},
-    {"parameters":{"model":{"__rl":true,"value":"gpt-5-nano","mode":"list","cachedResultName":"gpt-5-nano"},"options":{}},"type":"@n8n/n8n-nodes-langchain.lmChatOpenAi","typeVersion":1.2,"position":[176,192],"id":"5c9c7f7a-b8e2-429b-abee-2e46023b882b","name":"OpenAI Chat Model","credentials":{"openAiApi":{"id":"uCSYzCnjXUCBrPs7","name":"OpenAi account"}}},
-    {"parameters":{"method":"POST","url":"=https://supabase.devaw.xyz/rest/v1/activities?id=eq.{{ $('Information Extractor').item.json.output.activity_id }}","authentication":"predefinedCredentialType","nodeCredentialType":"supabaseApi","sendBody":true,"specifyBody":"json","jsonBody":"={\n  \"p_customer_phone_number\": \"{{ $('Information Extractor').item.json.customer_phone_number }}\",\n  \"p_activity_id\": \"{{ $('Information Extractor').item.json.output.activity_id }}\",\n  \"p_scheduled_date\": \"{{ $('Information Extractor').item.json.output.scheduled_date }}\",\n  \"p_seats\": {{ $('Information Extractor').item.json.output.seats }},\n  \"p_total_amount_cents\": {{ $('Information Extractor').item.json.output.total_amount_cents }},\n  \"p_currency\": \"{{ $('Information Extractor').item.json.output.currency }}\",\n  \"p_notes\": \"{{ $('Information Extractor').item.json.output.notes }}\"\n}","options":{}},"type":"n8n-nodes-base.httpRequest","typeVersion":4.2,"position":[544,0],"id":"da1a9b63-7b98-4af1-baf9-1161d40a669a","name":"32_CheckAvailability","credentials":{"supabaseApi":{"id":"XFQBfZHnjGLvXT1V","name":"Supabase VPS"}}},
-    {"parameters":{"conditions":{"options":{"caseSensitive":true,"leftValue":"","typeValidation":"strict","version":2},"conditions":[{"id":"e1bd1edc-41c7-4165-aede-34435673a5a3","leftValue":"={{ $('32_CheckAvailability').item.json[0].available_seats >= $('Information Extractor').item.json.output.seats }}","rightValue":"","operator":{"type":"boolean","operation":"true","singleValue":true}}],"combinator":"and"},"options":{}},"type":"n8n-nodes-base.if","typeVersion":2.2,"position":[752,0],"id":"75718677-56df-4317-b014-06721007e97a","name":"If_Availability"},
-    {"parameters":{"method":"POST","url":"https://supabase.devaw.xyz/rest/v1/rpc/create_reservation","authentication":"predefinedCredentialType","nodeCredentialType":"supabaseApi","sendBody":true,"specifyBody":"json","jsonBody":"={\n  \"p_customer_phone_number\": \"{{ $('Information Extractor').item.json.customer_phone_number }}\",\n  \"p_activity_id\": \"{{ $('Information Extractor').item.json.output.activity_id }}\",\n  \"p_scheduled_date\": \"{{ $('Information Extractor').item.json.output.scheduled_date }}\",\n  \"p_seats\": {{ $('Information Extractor').item.json.output.seats }},\n  \"p_total_amount_cents\": {{ $('Information Extractor').item.json.output.total_amount_cents }},\n  \"p_currency\": \"{{ $('Information Extractor').item.json.output.currency }}\",\n  \"p_notes\": \"{{ $('Information Extractor').item.json.output.notes }}\"\n}","options":{}},"type":"n8n-nodes-base.httpRequest","typeVersion":4.2,"position":[1072,-16],"id":"e828dc5d-cf4b-4763-870a-ae823c76a306","name":"35_CreatePreReservation","credentials":{"supabaseApi":{"id":"XFQBfZHnjGLvXT1V","name":"Supabase VPS"}}},
-    {"parameters":{"mode":"runOnceForEachItem","jsCode":"return {\n  success: true,\n  reservation_id: $json[0].create_reservation,\n  message: \"Pre-reserva creada exitosamente.\"\n};"},"type":"n8n-nodes-base.code","typeVersion":2,"position":[1328,-16],"id":"0058975e-9423-4133-8d9a-7b66132fc602","name":"Format_Success_Response"},
-    {"parameters":{"jsCode":"return {\n  success: false,\n  reservation_id: null,\n  message: \"Lo sentimos, no hay plazas disponibles para la fecha y actividad solicitada.\"\n};"},"type":"n8n-nodes-base.code","typeVersion":2,"position":[960,224],"id":"f8850d68-c7e1-4acf-94c7-33210f7a2920","name":"Format_NoAvailability_Response"}
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "915eee25-3682-47f1-99ea-82d425148290",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.query }}",
+        "attributes": {
+          "attributes": [
+            {
+              "name": "activity_id",
+              "description": "activity_id"
+            },
+            {
+              "name": "scheduled_date",
+              "description": "scheduled_date"
+            },
+            {
+              "name": "seats",
+              "description": "seats"
+            },
+            {
+              "name": "total_amount_cents",
+              "description": "total_amount_cents"
+            },
+            {
+              "name": "currency",
+              "description": "currency"
+            },
+            {
+              "name": "notes",
+              "description": "notes"
+            },
+            {
+              "name": "customer_phone_number",
+              "description": "customer_phone_number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "03d1a3b1-54b9-4484-88df-0cc2e9e40003",
+      "name": "Information Extractor"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-nano",
+          "mode": "list",
+          "cachedResultName": "gpt-5-nano"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        176,
+        192
+      ],
+      "id": "5c9c7f7a-b8e2-429b-abee-2e46023b882b",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://supabase.devaw.xyz/rest/v1/rpc/create_reservation",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"p_customer_phone_number\": \"{{ $('Information Extractor').item.json.customer_phone_number }}\",\n  \"p_activity_id\": \"{{ $('Information Extractor').item.json.output.activity_id }}\",\n  \"p_scheduled_date\": \"{{ $('Information Extractor').item.json.output.scheduled_date }}\",\n  \"p_seats\": {{ $('Information Extractor').item.json.output.seats }},\n  \"p_total_amount_cents\": {{ $('Information Extractor').item.json.output.total_amount_cents }},\n  \"p_currency\": \"{{ $('Information Extractor').item.json.output.currency }}\",\n  \"p_notes\": \"{{ $('Information Extractor').item.json.output.notes }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1072,
+        -16
+      ],
+      "id": "e828dc5d-cf4b-4763-870a-ae823c76a306",
+      "name": "35_CreatePreReservation",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://supabase.devaw.xyz/rest/v1/activities?id=eq.{{ $('Information Extractor').item.json.output.activity_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"p_customer_phone_number\": \"{{ $('Information Extractor').item.json.customer_phone_number }}\",\n  \"p_activity_id\": \"{{ $('Information Extractor').item.json.output.activity_id }}\",\n  \"p_scheduled_date\": \"{{ $('Information Extractor').item.json.output.scheduled_date }}\",\n  \"p_seats\": {{ $('Information Extractor').item.json.output.seats }},\n  \"p_total_amount_cents\": {{ $('Information Extractor').item.json.output.total_amount_cents }},\n  \"p_currency\": \"{{ $('Information Extractor').item.json.output.currency }}\",\n  \"p_notes\": \"{{ $('Information Extractor').item.json.output.notes }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        0
+      ],
+      "id": "da1a9b63-7b98-4af1-baf9-1161d40a669a",
+      "name": "32_CheckAvailability",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e1bd1edc-41c7-4165-aede-34435673a5a3",
+              "leftValue": "={{ $('32_CheckAvailability').item.json[0].available_seats >= $('Information Extractor').item.json.output.seats }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        752,
+        0
+      ],
+      "id": "75718677-56df-4317-b014-06721007e97a",
+      "name": "If_Availability"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return {\n  success: true,\n  reservation_id: $json[0].create_reservation,\n  message: \"Pre-reserva creada exitosamente.\"\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        -16
+      ],
+      "id": "0058975e-9423-4133-8d9a-7b66132fc602",
+      "name": "Format_Success_Response"
+    },
+    {
+      "parameters": {
+        "jsCode": "return {\n  success: false,\n  reservation_id: null,\n  message: \"Lo sentimos, no hay plazas disponibles para la fecha y actividad solicitada.\"\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        224
+      ],
+      "id": "f8850d68-c7e1-4acf-94c7-33210f7a2920",
+      "name": "Format_NoAvailability_Response"
+    }
   ],
-  "connections": {
-    "When Executed by Another Workflow": {"main": [[{"node": "Information Extractor", "type": "main", "index": 0}]]},
-    "Information Extractor": {"main": [[{"node": "32_CheckAvailability", "type": "main", "index": 0}]]},
-    "OpenAI Chat Model": {"ai_languageModel": [[{"node": "Information Extractor", "type": "ai_languageModel", "index": 0}]]},
-    "32_CheckAvailability": {"main": [[{"node": "If_Availability", "type": "main", "index": 0}]]},
-    "If_Availability": {"main": [[{"node": "35_CreatePreReservation", "type": "main", "index": 0}], [{"node": "Format_NoAvailability_Response", "type": "main", "index": 0}]]},
-    "35_CreatePreReservation": {"main": [[{"node": "Format_Success_Response", "type": "main", "index": 0}]]}
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "query": "conversation_id: 3, contacto_id: 1"
+        }
+      }
+    ]
   },
-  "settings": {"executionOrder": "v1"},
-  "staticData": null,
-  "meta": {"templateCredsSetupCompleted": true},
-  "pinData": {"When Executed by Another Workflow": [{"json": {"query": "conversation_id: 3, contacto_id: 1"}}]},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Information Extractor": {
+      "main": [
+        [
+          {
+            "node": "32_CheckAvailability",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "32_CheckAvailability": {
+      "main": [
+        [
+          {
+            "node": "If_Availability",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If_Availability": {
+      "main": [
+        [
+          {
+            "node": "35_CreatePreReservation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format_NoAvailability_Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "35_CreatePreReservation": {
+      "main": [
+        [
+          {
+            "node": "Format_Success_Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
   "versionId": "daadaf96-abd6-47cf-8fc8-62ebef9b9615",
-  "triggerCount": 0,
-  "shared": [{"createdAt": "2025-09-18T02:51:27.401Z", "updatedAt": "2025-09-18T02:51:27.401Z", "role": "workflow:owner", "workflowId": "H7o4d59zN1yP1OAZ", "projectId": "IEtBbO6LMUCDybw6", "project": {"createdAt": "2025-08-19T16:22:02.312Z", "updatedAt": "2025-08-19T16:26:10.731Z", "id": "IEtBbO6LMUCDybw6", "name": "Fabian S <devawsoftware@gmail.com>", "type": "personal", "icon": null, "description": null, "projectRelations": [{"createdAt": "2025-08-19T16:22:02.312Z", "updatedAt": "2025-08-19T16:22:02.312Z", "role": "project:personalOwner", "userId": "acae1200-6458-4c2d-964d-593e99938e54", "projectId": "IEtBbO6LMUCDybw6", "user": {"createdAt": "2025-08-19T16:22:01.342Z", "updatedAt": "2025-09-19T04:08:22.891Z", "id": "acae1200-6458-4c2d-964d-593e99938e54", "email": "devawsoftware@gmail.com", "firstName": "Fabian", "lastName": "S", "personalizationAnswers": {"version": "v4", "personalization_survey_submitted_at": "2025-08-19T16:27:05.436Z", "personalization_survey_n8n_version": "1.102.3"}, "settings": {"userActivated": true, "firstSuccessfulWorkflowId": "fQdAysC9p23gXvEc", "userActivatedAt": 1755711592751, "easyAIWorkflowOnboarded": true, "npsSurvey": {"responded": true, "lastShownAt": 1757955673830}}, "role": "global:owner", "disabled": false, "mfaEnabled": false, "lastActiveAt": "2025-09-19", "isPending": false}}]}}],
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
+  },
+  "id": "H7o4d59zN1yP1OAZ",
   "tags": []
 }
