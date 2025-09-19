@@ -1,0 +1,176 @@
+{
+  "name": "wf_create_pre_reservation",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "915eee25-3682-47f1-99ea-82d425148290",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.query }}",
+        "attributes": {
+          "attributes": [
+            {
+              "name": "activity_id",
+              "description": "activity_id"
+            },
+            {
+              "name": "scheduled_date",
+              "description": "scheduled_date"
+            },
+            {
+              "name": "seats",
+              "description": "seats"
+            },
+            {
+              "name": "total_amount_cents",
+              "description": "total_amount_cents"
+            },
+            {
+              "name": "currency",
+              "description": "currency"
+            },
+            {
+              "name": "notes",
+              "description": "notes"
+            },
+            {
+              "name": "customer_phone_number",
+              "description": "customer_phone_number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "03d1a3b1-54b9-4484-88df-0cc2e9e40003",
+      "name": "Information Extractor"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-nano",
+          "mode": "list",
+          "cachedResultName": "gpt-5-nano"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        176,
+        192
+      ],
+      "id": "5c9c7f7a-b8e2-429b-abee-2e46023b882b",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://supabase.devaw.xyz/rest/v1/rpc/create_reservation",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"p_customer_phone_number\": \"{{ $('Information Extractor').item.json.customer_phone_number }}\",\n  \"p_activity_id\": \"{{ $('Information Extractor').item.json.output.activity_id }}\",\n  \"p_scheduled_date\": \"{{ $('Information Extractor').item.json.output.scheduled_date }}\",\n  \"p_seats\": {{ $('Information Extractor').item.json.output.seats }},\n  \"p_total_amount_cents\": {{ $('Information Extractor').item.json.output.total_amount_cents }},\n  \"p_currency\": \"{{ $('Information Extractor').item.json.output.currency }}\",\n  \"p_notes\": \"{{ $('Information Extractor').item.json.output.notes }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "e828dc5d-cf4b-4763-870a-ae823c76a306",
+      "name": "35_CreatePreReservation",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "query": "conversation_id: 3, contacto_id: 1"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Information Extractor": {
+      "main": [
+        [
+          {
+            "node": "35_CreatePreReservation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a9dcf982-18cf-46af-8056-ccff0c2cf418",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
+  },
+  "id": "H7o4d59zN1yP1OAZ",
+  "tags": []
+}
