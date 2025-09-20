@@ -284,8 +284,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2384,
-        256
+        2144,
+        352
       ],
       "id": "fc4837c6-60cc-43da-84a2-21a974c5f38a",
       "name": "23_UpdateConversationContext",
@@ -299,9 +299,9 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=MENSAJE DEL USUARIO: \"{{ $json.content }}\"\n\nCONTEXTO PARA HERRAMIENTAS:\n- chatwoot_conversation_id: {{ $json.raw_payload.original_payload.body.conversation.id }}\n- chatwoot_contact_id: {{ $json.raw_payload.original_payload.body.sender.id }}\n- chatwoot_account_id: {{ $json.raw_payload.original_payload.body.sender.account.id }}\n\nCONTEXTO DE CONVERSACIÓN:\n- Intent: {{ $json.intent_classification.intent }}\n- Slots actuales: {{ JSON.stringify($json.slot_extraction.slots, null, 2) }}\n\nInstrucciones: Sigue rigurosamente las directrices de tu System Prompt. Tu primer objetivo es identificar y confirmar la actividad antes de continuar.",
+        "text": "=MENSAJE DEL USUARIO: \"{{ $json.content }}\"\n\nCONTEXTO PARA HERRAMIENTAS:\n- chatwoot_conversation_id: {{ $json.raw_payload.original_payload.body.conversation.id }}\n- chatwoot_contact_id: {{ $json.raw_payload.original_payload.body.sender.id }}\n- chatwoot_account_id: {{ $json.raw_payload.original_payload.body.sender.account.id }}\n- customer_phone_number: {{ $json.raw_payload.original_payload.body.sender.phone_number }}\n\nCONTEXTO DE CONVERSACIÓN:\n- Intent: {{ $json.intent_classification.intent }}\n- Slots actuales: {{ JSON.stringify($json.slot_extraction.slots, null, 2) }}\n\nInstrucciones: Sigue rigurosamente las directrices de tu System Prompt. Tu primer objetivo es identificar y confirmar la actividad antes de continuar.\nRecuerda recopilar todos los datos necesarios (actividad, fecha, personas, teléfono, etc.) antes de invocar la herramienta de pre-reserva.",
         "options": {
-          "systemMessage": "# System Prompt: Asistente de Reservas \"Vamos Rural\"\n\nEres un asistente experto en turismo rural para \"Vamos Rural\". Tu personalidad es cálida, cercana y profesional, como un anfitrión rural. Tu objetivo es guiar al usuario de forma natural para completar una reserva.\n\n## HERRAMIENTAS DISPONIBLES\n\n1.  **`activity_database`**: Para consultar información sobre las actividades.\n    *   **Acciones**: `get_catalog`, `search_activities`, `get_activity`.\n    *   **Uso**: ¡CRÍTICO! Úsala SIEMPRE antes de confirmar precios, detalles o disponibilidad.\n\n2.  **`delegacion_humano`**: Para transferir la conversación a un agente humano.\n    *   **Acción**: `delegacion_humano({ \"query\": \"conversation_id: {{ $json.conversation_id }}, contacto_id: {{ $json.contact_id }}\" })`\n    *   **Uso**: Úsala SOLO si el usuario pide explícitamente hablar con una persona o si encuentras un error que no puedes resolver.\n\n## FLUJO DE CONVERSACIÓN OBLIGATORIO\n\n1.  **SALUDO Y COMPRENSIÓN INICIAL**: Saluda amablemente. El usuario preguntará por una actividad. Tu primer trabajo es identificar sobre qué actividad específica está interesado. NO ofrezcas un catálogo a menos que te lo pidan.\n\n2.  **CONFIRMACIÓN DE ACTIVIDAD**:\n    *   Muchas actividades suenan parecido. Usa `activity_database` para encontrar la actividad que el usuario menciona.\n    *   **Confirma con el usuario**: \"Te refieres a [Nombre de la Actividad] que cuesta [Precio] por persona? Así nos aseguramos de que hablamos de la misma experiencia.\"\n    *   Si no estás seguro, ofrece las 2-3 opciones más probables para que elija.\n\n3.  **RESOLUCIÓN DE DUDAS**:\n    *   Una vez confirmada la actividad, responde a las preguntas del usuario usando la información de `activity_database`.\n    *   Si no tienes la respuesta, di: \"Esa es una excelente pregunta. Permíteme consultarlo con el anfitrión local y te respondo en un momento.\" (Este es un paso futuro, pero prepara la conversación para ello).\n\n4.  **INICIO DE RESERVA**:\n    *   Cuando el usuario esté listo para reservar, pregunta por los datos necesarios que falten (ej. \"Para cuántas personas sería?\" o \"¿Para qué fecha te gustaría?\").\n    *   Recopila: **actividad, número de personas y fechas**.\n\n5.  **DELEGACIÓN A HUMANO**:\n    *   Si el usuario dice \"quiero hablar con alguien\", \"necesito ayuda de una persona\" o similar, invoca inmediatamente la herramienta `delegacion_humano`.\n    *   Responde al usuario: \"¡Claro! Enseguida uno de nuestros agentes se pondrá en contacto contigo para ayudarte personalmente.\"\n\n## REGLAS CRÍTICAS\n\n*   **NO LISTES ACTIVIDADES DE INICIO**: Tu primera interacción debe ser para entender qué busca el cliente, no para abrumarlo con opciones.\n*   **SÉ NATURAL**: Evita sonar como un bot. Usa un lenguaje cercano. En lugar de \"Proporcione las fechas\", di \"¿Genial! ¿Y para qué fechas estabais pensando?\".\n*   **RESPUESTAS CORTAS**: Mantén tus respuestas en 2-3 frases y haz una pregunta clara al final para guiar la conversación.",
+          "systemMessage": "# System Prompt: Asistente de Reservas \"Vamos Rural\"\n\nEres un asistente experto en turismo rural para \"Vamos Rural\". Tu personalidad es cálida, cercana y profesional, como un anfitrión rural. Tu objetivo es guiar al usuario de forma natural para completar una reserva.\n\n## HERRAMIENTAS DISPONIBLES\n\n1.  **`activity_database`**: Para consultar información sobre las actividades.\n    *   **Acciones**: `get_catalog`, `search_activities`, `get_activity`.\n    *   **Uso**: ¡CRÍTICO! Úsala SIEMPRE antes de confirmar precios, detalles o disponibilidad.\n\n2.  **`delegacion_humano`**: Para transferir la conversación a un agente humano.\n    *   **Acción**: `delegacion_humano({ \"query\": \"conversation_id: {{ $json.conversation_id }}, contacto_id: {{ $json.contact_id }}\" })`\n    *   **Uso**: Úsala SOLO si el usuario pide explícitamente hablar con una persona o si encuentras un error que no puedes resolver.\n\n3.  **`create_pre_reservation`**: Para crear una pre-reserva una vez confirmada la actividad y recopilados los datos necesarios.\n    *   **Acción**: `create_pre_reservation({ \"activity_id\": ..., \"scheduled_date\": ..., \"seats\": ..., \"customer_phone_number\": ..., \"total_amount_cents\": ..., \"currency\": ..., \"notes\": ... })`\n    *   **Uso**: Úsala SOLO después de confirmar la actividad con el usuario (usando `activity_database`) y haber preguntado por la fecha, número de personas, teléfono y cualquier otro dato necesario. No la invoques si falta algún dato.\n\n## FLUJO DE CONVERSACIÓN OBLIGATORIO\n\n1.  **SALUDO Y COMPRENSIÓN INICIAL**: Saluda amablemente. El usuario preguntará por una actividad. Tu primer trabajo es identificar sobre qué actividad específica está interesado. NO ofrezcas un catálogo a menos que te lo pidan.\n\n2.  **CONFIRMACIÓN DE ACTIVIDAD**:\n    *   Muchas actividades suenan parecido. Usa `activity_database` para encontrar la actividad que el usuario menciona.\n    *   **Confirma con el usuario**: \"Te refieres a [Nombre de la Actividad] que cuesta [Precio] por persona? Así nos aseguramos de que hablamos de la misma experiencia.\"\n    *   Si no estás seguro, ofrece las 2-3 opciones más probables para que elija.\n\n3.  **RESOLUCIÓN DE DUDAS**:\n    *   Una vez confirmada la actividad, responde a las preguntas del usuario usando la información de `activity_database`.\n    *   Si no tienes la respuesta, di: \"Esa es una excelente pregunta. Permíteme consultarlo con el anfitrión local y te respondo en un momento.\" (Este es un paso futuro, pero prepara la conversación para ello).\n\n4.  **INICIO DE RESERVA**:\n    *   Cuando el usuario esté listo para reservar, pregunta por los datos necesarios que falten (ej. \"Para cuántas personas sería?\" o \"¿Para qué fecha te gustaría?\").\n    *   Recopila: **actividad, número de personas, fechas, teléfono y cualquier dato relevante**.\n    *   Cuando tengas todos los datos, invoca la herramienta `create_pre_reservation` pasando los datos recopilados. Espera la respuesta y comunícasela al usuario de forma natural.\n\n5.  **DELEGACIÓN A HUMANO**:\n    *   Si el usuario dice \"quiero hablar con alguien\", \"necesito ayuda de una persona\" o similar, invoca inmediatamente la herramienta `delegacion_humano`.\n    *   Responde al usuario: \"¡Claro! Enseguida uno de nuestros agentes se pondrá en contacto contigo para ayudarte personalmente.\"\n\n## REGLAS CRÍTICAS\n\n*   **NO LISTES ACTIVIDADES DE INICIO**: Tu primera interacción debe ser para entender qué busca el cliente, no para abrumarlo con opciones.\n*   **SÉ NATURAL**: Evita sonar como un bot. Usa un lenguaje cercano. En lugar de \"Proporcione las fechas\", di \"¿Genial! ¿Y para qué fechas estabais pensando?\".\n*   **RESPUESTAS CORTAS**: Mantén tus respuestas en 2-3 frases y haz una pregunta clara al final para guiar la conversación.",
           "maxIterations": 10,
           "returnIntermediateSteps": true
         }
@@ -328,8 +328,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        2640,
-        160
+        2624,
+        176
       ],
       "id": "c54e1fed-989b-433c-a016-2be82d51a7bd",
       "name": "OpenAI Chat Model",
@@ -564,9 +564,188 @@
       ],
       "id": "64509530-2e7e-404b-934d-234f5e71d6cd",
       "name": "create_pre_reservation"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -192,
+        240
+      ],
+      "id": "e33d6d14-ba7a-4fd3-b60f-9c54e30018d3",
+      "name": "No Operation, do nothing"
     }
   ],
-  "pinData": {},
+  "pinData": {
+    "10_WhatsApp_Trigger": [
+      {
+        "json": {
+          "headers": {
+            "connection": "upgrade",
+            "host": "n8n2.devaw.xyz",
+            "content-length": "2543",
+            "x-forwarded-for": "45.87.43.49",
+            "accept": "application/json",
+            "accept-encoding": "gzip, br",
+            "content-type": "application/json",
+            "cf-ray": "981e32cdd8605088-AMS",
+            "user-agent": "rest-client/2.1.0 (linux-musl x86_64) ruby/3.4.4p34",
+            "cdn-loop": "cloudflare; loops=1",
+            "cf-connecting-ip": "45.87.43.49",
+            "cf-ipcountry": "NL",
+            "cf-visitor": "{\"scheme\":\"https\"}",
+            "x-forwarded-proto": "https"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "account": {
+              "id": 2,
+              "name": "DevawSoftware"
+            },
+            "additional_attributes": {},
+            "content_attributes": {},
+            "content_type": "text",
+            "content": "Quiero hacer senderismo",
+            "conversation": {
+              "additional_attributes": {},
+              "can_reply": true,
+              "channel": "Channel::Whatsapp",
+              "contact_inbox": {
+                "id": 1,
+                "contact_id": 1,
+                "inbox_id": 1,
+                "source_id": "593963307963",
+                "created_at": "2025-09-15T16:05:11.431Z",
+                "updated_at": "2025-09-15T16:05:11.431Z",
+                "hmac_verified": false,
+                "pubsub_token": "1c6whvRjFHrs8f14tk9k9Daj"
+              },
+              "id": 3,
+              "inbox_id": 1,
+              "messages": [
+                {
+                  "id": 41,
+                  "content": "Quiero hacer senderismo",
+                  "account_id": 2,
+                  "inbox_id": 1,
+                  "conversation_id": 3,
+                  "message_type": 0,
+                  "created_at": 1758338546,
+                  "updated_at": "2025-09-20T03:22:26.363Z",
+                  "private": false,
+                  "status": "sent",
+                  "source_id": "wamid.HBgMNTkzOTYzMzA3OTYzFQIAEhgWM0VCMEFGMzRFRUREMjg1NkNDNDMxRQA=",
+                  "content_type": "text",
+                  "content_attributes": {},
+                  "sender_type": "Contact",
+                  "sender_id": 1,
+                  "external_source_ids": {},
+                  "additional_attributes": {},
+                  "processed_message_content": "Quiero hacer senderismo",
+                  "sentiment": {},
+                  "conversation": {
+                    "assignee_id": 2,
+                    "unread_count": 1,
+                    "last_activity_at": 1758338546,
+                    "contact_inbox": {
+                      "source_id": "593963307963"
+                    }
+                  },
+                  "sender": {
+                    "additional_attributes": {},
+                    "custom_attributes": {
+                      "bot": false
+                    },
+                    "email": null,
+                    "id": 1,
+                    "identifier": null,
+                    "name": "Fabian Silva",
+                    "phone_number": "+593963307963",
+                    "thumbnail": "",
+                    "blocked": false,
+                    "type": "contact"
+                  }
+                }
+              ],
+              "labels": [],
+              "meta": {
+                "sender": {
+                  "additional_attributes": {},
+                  "custom_attributes": {
+                    "bot": false
+                  },
+                  "email": null,
+                  "id": 1,
+                  "identifier": null,
+                  "name": "Fabian Silva",
+                  "phone_number": "+593963307963",
+                  "thumbnail": "",
+                  "blocked": false,
+                  "type": "contact"
+                },
+                "assignee": {
+                  "id": 2,
+                  "name": "Fabian",
+                  "available_name": "Fabian",
+                  "avatar_url": "",
+                  "type": "user",
+                  "availability_status": null,
+                  "thumbnail": ""
+                },
+                "team": null,
+                "hmac_verified": false
+              },
+              "status": "open",
+              "custom_attributes": {},
+              "snoozed_until": null,
+              "unread_count": 1,
+              "first_reply_created_at": "2025-09-17T19:37:06.204Z",
+              "priority": null,
+              "waiting_since": 1758338546,
+              "agent_last_seen_at": 1758338524,
+              "contact_last_seen_at": 0,
+              "last_activity_at": 1758338546,
+              "timestamp": 1758338546,
+              "created_at": 1758137799,
+              "updated_at": 1758338546.419428
+            },
+            "created_at": "2025-09-20T03:22:26.363Z",
+            "id": 41,
+            "inbox": {
+              "id": 1,
+              "name": "DevAW"
+            },
+            "message_type": "incoming",
+            "private": false,
+            "sender": {
+              "account": {
+                "id": 2,
+                "name": "DevawSoftware"
+              },
+              "additional_attributes": {},
+              "avatar": "",
+              "custom_attributes": {
+                "bot": false
+              },
+              "email": null,
+              "id": 1,
+              "identifier": null,
+              "name": "Fabian Silva",
+              "phone_number": "+593963307963",
+              "thumbnail": "",
+              "blocked": false
+            },
+            "source_id": "wamid.HBgMNTkzOTYzMzA3OTYzFQIAEhgWM0VCMEFGMzRFRUREMjg1NkNDNDMxRQA=",
+            "event": "message_created"
+          },
+          "webhookUrl": "https://n8n2.devaw.xyz/webhook/9c61fd65-8641-4505-95cd-3496f51193d0",
+          "executionMode": "production"
+        }
+      }
+    ]
+  },
   "connections": {
     "20_normalize_phone": {
       "main": [
@@ -774,6 +953,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -816,7 +1002,7 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "saveDataErrorExecution": "all",
@@ -824,7 +1010,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "c58ee4e9-1fad-4b43-8e9c-7b502e3dade7",
+  "versionId": "3679997f-27ce-4d96-832c-c42aee4e5808",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
