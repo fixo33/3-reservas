@@ -1,52 +1,62 @@
-import { Controller, Post, Body, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Query,
+  ValidationPipe,
+} from '@nestjs/common';
 import { CustomersService } from './customers.service';
-import type { UpsertCustomerDto, Customer } from '../shared/types/database.types';
+import { CreateCustomerDto } from './dto/create-customer.dto';
+import { UpdateCustomerDto } from './dto/update-customer.dto';
 
-@Controller('api/v1/customers')
+@Controller('customers')
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 
+  @Post()
+  create(@Body(ValidationPipe) createCustomerDto: CreateCustomerDto) {
+    return this.customersService.create(createCustomerDto);
+  }
+
+  @Get()
+  findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+  ) {
+    const pageNum = page ? parseInt(page, 10) : 1;
+    const limitNum = limit ? parseInt(limit, 10) : 10;
+    return this.customersService.findAll({
+      page: pageNum,
+      limit: limitNum,
+      search,
+    });
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return this.customersService.findOne(id);
+  }
+
+  @Get('phone/:phoneHash')
+  findByPhoneHash(@Param('phoneHash') phoneHash: string) {
+    return this.customersService.findByPhoneHash(phoneHash);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id') id: string,
+    @Body(ValidationPipe) updateCustomerDto: UpdateCustomerDto,
+  ) {
+    return this.customersService.update(id, updateCustomerDto);
+  }
+
+  // Legacy endpoint for n8n compatibility
   @Post('upsert')
-  async upsertCustomer(@Body() dto: UpsertCustomerDto): Promise<Customer> {
-    try {
-      if (!dto.phone_e164 || !dto.phone_hash_sha256 || !dto.correlation_id) {
-        throw new HttpException(
-          {
-            error: {
-              code: 'VALIDATION_ERROR',
-              message: 'Los datos proporcionados son inválidos',
-              details: {
-                field_errors: {
-                  phone_e164: !dto.phone_e164 ? 'Required field' : undefined,
-                  phone_hash_sha256: !dto.phone_hash_sha256 ? 'Required field' : undefined,
-                  correlation_id: !dto.correlation_id ? 'Required field' : undefined,
-                }
-              },
-              correlation_id: dto.correlation_id || 'unknown'
-            }
-          },
-          HttpStatus.BAD_REQUEST
-        );
-      }
-
-      const customer = await this.customersService.upsertCustomer(dto);
-      return customer;
-    } catch (error) {
-      if (error instanceof HttpException) {
-        throw error;
-      }
-
-      throw new HttpException(
-        {
-          error: {
-            code: 'INTERNAL_ERROR',
-            message: 'Error interno del servidor',
-            details: { error: error.message },
-            correlation_id: dto.correlation_id || 'unknown'
-          }
-        },
-        HttpStatus.INTERNAL_SERVER_ERROR
-      );
-    }
+  upsertCustomer(@Body() dto: { phone_e164: string; phone_hash_sha256: string; name?: string }) {
+    return this.customersService.upsertCustomer(dto);
   }
 }

@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { AppService } from './app.service';
-import { SupabaseService } from './shared/database/supabase.service';
+import { SupabaseService } from './shared/supabase.service';
 
 @Controller()
 export class AppController {

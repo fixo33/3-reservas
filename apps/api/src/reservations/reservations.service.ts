@@ -90,13 +90,33 @@ export class ReservationsService {
     };
   }
 
-  async update(id: string, updateReservationDto: UpdateReservationDto) {
+  async update(id: string, updateReservationDto: UpdateReservationDto, expectedVersion?: number) {
+    // Get current version for optimistic locking
+    if (expectedVersion) {
+      const { data: current } = await this.supabase.client
+        .from('reservations')
+        .select('version')
+        .eq('id', id)
+        .single();
+
+      if (!current || current.version !== expectedVersion) {
+        throw new Error(`Reservation has been modified by another user. Expected version ${expectedVersion}, but found ${current?.version || 'not found'}`);
+      }
+    }
+
+    const updateData: any = {
+      ...updateReservationDto,
+      updated_at: new Date().toISOString(),
+    };
+
+    // Increment version for optimistic locking
+    if (expectedVersion) {
+      updateData.version = expectedVersion + 1;
+    }
+
     const { data, error } = await this.supabase.client
       .from('reservations')
-      .update({
-        ...updateReservationDto,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updateData)
       .eq('id', id)
       .select()
       .single();
