@@ -8,19 +8,25 @@ import {
   Query,
   ValidationPipe,
 } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { PaymentsService } from './payments.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
+import { Roles } from '../auth/roles.decorator';
 
+@ApiTags('payments')
+@ApiBearerAuth('JWT-auth')
 @Controller('payments')
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
+  @Roles('admin', 'operator')
   @Post()
   create(@Body(ValidationPipe) createPaymentDto: CreatePaymentDto) {
     return this.paymentsService.create(createPaymentDto);
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get()
   findAll(
     @Query('page') page?: string,
@@ -38,11 +44,13 @@ export class PaymentsController {
     });
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.paymentsService.findOne(id);
   }
 
+  @Roles('admin', 'operator')
   @Patch(':id')
   update(
     @Param('id') id: string,
@@ -51,6 +59,7 @@ export class PaymentsController {
     return this.paymentsService.update(id, updatePaymentDto);
   }
 
+  @Roles('admin', 'operator')
   @Post(':id/proof')
   uploadProof(
     @Param('id') id: string,

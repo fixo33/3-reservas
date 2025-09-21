@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { SupabaseService } from './shared/database/supabase.service';
+import { SupabaseService } from './shared/supabase.service';
 
 describe('AppController', () => {
   let appController: AppController;
@@ -17,7 +17,12 @@ describe('AppController', () => {
     const app: TestingModule = await Test.createTestingModule({
       controllers: [AppController],
       providers: [
-        AppService,
+        {
+          provide: AppService,
+          useValue: {
+            getHello: () => 'Hello World!',
+          },
+        },
         { provide: SupabaseService, useValue: mockSupabaseService }
       ],
     }).compile();
