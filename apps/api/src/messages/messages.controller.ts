@@ -1,11 +1,15 @@
 import { Controller, Post, Body, HttpException, HttpStatus } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { MessagesService } from './messages.service';
 import type { CreateMessageDto, Message } from '../shared/types/database.types';
+import { Public } from '../auth/public.decorator';
 
+@ApiTags('messages')
 @Controller('api/v1/messages')
 export class MessagesController {
   constructor(private readonly messagesService: MessagesService) {}
 
+  @Public()
   @Post()
   async createMessage(@Body() dto: CreateMessageDto): Promise<Message> {
     try {

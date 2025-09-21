@@ -1,11 +1,16 @@
 import { Controller, Post, Body, HttpException, HttpStatus } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { ConversationsService } from './conversations.service';
 import type { CreateConversationDto, Conversation } from '../shared/types/database.types';
+import { Roles } from '../auth/roles.decorator';
 
+@ApiTags('conversations')
+@ApiBearerAuth('JWT-auth')
 @Controller('api/v1/conversations')
 export class ConversationsController {
   constructor(private readonly conversationsService: ConversationsService) {}
 
+  @Roles('admin', 'operator')
   @Post('inbound')
   async createInboundConversation(@Body() dto: CreateConversationDto): Promise<Conversation> {
     try {

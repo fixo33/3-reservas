@@ -8,19 +8,25 @@ import {
   Query,
   ValidationPipe,
 } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
+import { Roles } from '../auth/roles.decorator';
 
+@ApiTags('customers')
+@ApiBearerAuth('JWT-auth')
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 
+  @Roles('admin', 'operator')
   @Post()
   create(@Body(ValidationPipe) createCustomerDto: CreateCustomerDto) {
     return this.customersService.create(createCustomerDto);
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get()
   findAll(
     @Query('page') page?: string,
@@ -36,16 +42,19 @@ export class CustomersController {
     });
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.customersService.findOne(id);
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('phone/:phoneHash')
   findByPhoneHash(@Param('phoneHash') phoneHash: string) {
     return this.customersService.findByPhoneHash(phoneHash);
   }
 
+  @Roles('admin', 'operator')
   @Patch(':id')
   update(
     @Param('id') id: string,
@@ -54,7 +63,7 @@ export class CustomersController {
     return this.customersService.update(id, updateCustomerDto);
   }
 
-  // Legacy endpoint for n8n compatibility
+  @Roles('admin', 'operator')
   @Post('upsert')
   upsertCustomer(@Body() dto: { phone_e164: string; phone_hash_sha256: string; name?: string }) {
     return this.customersService.upsertCustomer(dto);

@@ -1,11 +1,15 @@
 import { Controller, Post, Body, HttpException, HttpStatus } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { WebhookEventsService } from './webhook-events.service';
 import type { CreateWebhookEventDto, WebhookEvent } from '../shared/types/database.types';
+import { Public } from '../auth/public.decorator';
 
+@ApiTags('webhook-events')
 @Controller('api/v1/webhook-events')
 export class WebhookEventsController {
   constructor(private readonly webhookEventsService: WebhookEventsService) {}
 
+  @Public()
   @Post()
   async createWebhookEvent(@Body() dto: CreateWebhookEventDto): Promise<WebhookEvent> {
     try {
