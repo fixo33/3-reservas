@@ -1,14 +1,6 @@
-// Customer types
-export * from './customer.types';
-
-// Conversation types  
-export * from './conversation.types';
-
-// Message types
-export * from './message.types';
-
-// Webhook types
-export * from './webhook.types';
+// Core types
+export * from './entities';
+export * from './enums';
 
 // Common utility types
 export interface ApiResponse<T = any> {
