@@ -15,7 +15,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        528,
+        736,
         -16
       ],
       "id": "4c4fb51c-cac4-4532-8f55-551594677e71",
@@ -34,7 +34,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -144,
+        -1088,
         -16
       ],
       "id": "834b4878-1c66-470e-a48b-8434b0ae31c7",
@@ -54,7 +54,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        304,
+        512,
         -16
       ],
       "id": "adcca482-9e1a-41b8-86d7-cdb75aa93d5e",
@@ -94,7 +94,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        80,
+        288,
         -16
       ],
       "id": "d13f48d5-c1ee-44dd-989d-1d1433bc69aa",
@@ -129,7 +129,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        752,
+        960,
         -16
       ],
       "id": "a6b98094-cbee-45ef-8442-7aa72db3bae8",
@@ -149,7 +149,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        976,
+        1184,
         -16
       ],
       "id": "02106e7d-1c8c-4459-ba01-876ccf78fa89",
@@ -182,7 +182,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1200,
+        1408,
         -16
       ],
       "id": "8e42dd64-5f10-40ec-bd04-c02f6cb2d9a4",
@@ -216,7 +216,7 @@
       "type": "@n8n/n8n-nodes-langchain.openAi",
       "typeVersion": 1.8,
       "position": [
-        1424,
+        1632,
         64
       ],
       "id": "48a86f85-b828-4e9a-8e38-2733f6da268b",
@@ -236,7 +236,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1776,
+        1984,
         64
       ],
       "id": "a9b30b82-c683-41af-9c30-2e1b8fbc1a4f",
@@ -250,7 +250,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2000,
+        2208,
         -16
       ],
       "id": "8e3cfa71-cbdb-4616-a717-a993b3480996",
@@ -264,7 +264,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2224,
+        2432,
         -16
       ],
       "id": "712ad617-aa98-4adf-aea9-1ae2dd612b3a",
@@ -284,7 +284,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2144,
+        2352,
         352
       ],
       "id": "fc4837c6-60cc-43da-84a2-21a974c5f38a",
@@ -299,7 +299,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=MENSAJE DEL USUARIO: \"{{ $json.content }}\"\n\nCONTEXTO PARA HERRAMIENTAS:\n- chatwoot_conversation_id: {{ $json.raw_payload.original_payload.body.conversation.id }}\n- chatwoot_contact_id: {{ $json.raw_payload.original_payload.body.sender.id }}\n- chatwoot_account_id: {{ $json.raw_payload.original_payload.body.sender.account.id }}\n- customer_phone_number: {{ $json.raw_payload.original_payload.body.sender.phone_number }}\n\nCONTEXTO DE CONVERSACIÓN:\n- Intent: {{ $json.intent_classification.intent }}\n- Slots actuales: {{ JSON.stringify($json.slot_extraction.slots, null, 2) }}\n\nInstrucciones: Sigue rigurosamente las directrices de tu System Prompt. Tu primer objetivo es identificar y confirmar la actividad antes de continuar.\nRecuerda recopilar todos los datos necesarios (actividad, fecha, personas, teléfono, etc.) antes de invocar la herramienta de pre-reserva.",
+        "text": "=MENSAJE DEL USUARIO: \"{{ $json.content }}\"\n\nCONTEXTO PARA HERRAMIENTAS:\n- chatwoot_conversation_id: {{ $json.raw_payload.original_payload.body.conversation.id }}\n- chatwoot_contact_id: {{ $json.raw_payload.original_payload.body.sender.id }}\n- chatwoot_account_id: {{ $json.raw_payload.original_payload.body.sender.account.id }}\n- customer_phone_number: {{ $json.raw_payload.original_payload.body.sender.phone_number }}\n\nCONTEXTO DE CONVERSACIÓN:\n- Intent: {{ $json.intent_classification.intent }}\n- Slots actuales: {{ JSON.stringify($json.slot_extraction.slots, null, 2) }}\n\nInstrucciones: Sigue rigurosamente las directrices de tu System Prompt. Tu primer objetivo es identificar y confirmar la actividad antes de continuar.",
         "options": {
           "systemMessage": "# System Prompt: Asistente de Reservas \"Vamos Rural\"\n\nEres un asistente experto en turismo rural para \"Vamos Rural\". Tu personalidad es cálida, cercana y profesional, como un anfitrión rural. Tu objetivo es guiar al usuario de forma natural para completar una reserva.\n\n## HERRAMIENTAS DISPONIBLES\n\n1.  **`activity_database`**: Para consultar información sobre las actividades.\n    *   **Acciones**: `get_catalog`, `search_activities`, `get_activity`.\n    *   **Uso**: ¡CRÍTICO! Úsala SIEMPRE antes de confirmar precios, detalles o disponibilidad.\n\n2.  **`delegacion_humano`**: Para transferir la conversación a un agente humano.\n    *   **Acción**: `delegacion_humano({ \"query\": \"conversation_id: {{ $json.conversation_id }}, contacto_id: {{ $json.contact_id }}\" })`\n    *   **Uso**: Úsala SOLO si el usuario pide explícitamente hablar con una persona o si encuentras un error que no puedes resolver.\n\n3.  **`create_pre_reservation`**: Para crear una pre-reserva una vez confirmada la actividad y recopilados los datos necesarios.\n    *   **Acción**: `create_pre_reservation({ \"activity_id\": ..., \"scheduled_date\": ..., \"seats\": ..., \"customer_phone_number\": ..., \"total_amount_cents\": ..., \"currency\": ..., \"notes\": ... })`\n    *   **Uso**: Úsala SOLO después de confirmar la actividad con el usuario (usando `activity_database`) y haber preguntado por la fecha, número de personas, teléfono y cualquier otro dato necesario. No la invoques si falta algún dato.\n\n## FLUJO DE CONVERSACIÓN OBLIGATORIO\n\n1.  **SALUDO Y COMPRENSIÓN INICIAL**: Saluda amablemente. El usuario preguntará por una actividad. Tu primer trabajo es identificar sobre qué actividad específica está interesado. NO ofrezcas un catálogo a menos que te lo pidan.\n\n2.  **CONFIRMACIÓN DE ACTIVIDAD**:\n    *   Muchas actividades suenan parecido. Usa `activity_database` para encontrar la actividad que el usuario menciona.\n    *   **Confirma con el usuario**: \"Te refieres a [Nombre de la Actividad] que cuesta [Precio] por persona? Así nos aseguramos de que hablamos de la misma experiencia.\"\n    *   Si no estás seguro, ofrece las 2-3 opciones más probables para que elija.\n\n3.  **RESOLUCIÓN DE DUDAS**:\n    *   Una vez confirmada la actividad, responde a las preguntas del usuario usando la información de `activity_database`.\n    *   Si no tienes la respuesta, di: \"Esa es una excelente pregunta. Permíteme consultarlo con el anfitrión local y te respondo en un momento.\" (Este es un paso futuro, pero prepara la conversación para ello).\n\n4.  **INICIO DE RESERVA**:\n    *   Cuando el usuario esté listo para reservar, pregunta por los datos necesarios que falten (ej. \"Para cuántas personas sería?\" o \"¿Para qué fecha te gustaría?\").\n    *   Recopila: **actividad, número de personas, fechas, teléfono y cualquier dato relevante**.\n    *   Cuando tengas todos los datos, invoca la herramienta `create_pre_reservation` pasando los datos recopilados. Espera la respuesta y comunícasela al usuario de forma natural.\n\n5.  **DELEGACIÓN A HUMANO**:\n    *   Si el usuario dice \"quiero hablar con alguien\", \"necesito ayuda de una persona\" o similar, invoca inmediatamente la herramienta `delegacion_humano`.\n    *   Responde al usuario: \"¡Claro! Enseguida uno de nuestros agentes se pondrá en contacto contigo para ayudarte personalmente.\"\n\n## REGLAS CRÍTICAS\n\n*   **NO LISTES ACTIVIDADES DE INICIO**: Tu primera interacción debe ser para entender qué busca el cliente, no para abrumarlo con opciones.\n*   **SÉ NATURAL**: Evita sonar como un bot. Usa un lenguaje cercano. En lugar de \"Proporcione las fechas\", di \"¿Genial! ¿Y para qué fechas estabais pensando?\".\n*   **RESPUESTAS CORTAS**: Mantén tus respuestas en 2-3 frases y haz una pregunta clara al final para guiar la conversación.",
           "maxIterations": 10,
@@ -309,7 +309,7 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        2656,
+        2864,
         -16
       ],
       "id": "5b4745c5-aee4-4e6b-a056-deae4469f2d5",
@@ -328,7 +328,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        2624,
+        2832,
         176
       ],
       "id": "c54e1fed-989b-433c-a016-2be82d51a7bd",
@@ -348,7 +348,7 @@
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
       "position": [
-        2752,
+        2960,
         272
       ],
       "id": "d220d7f0-897f-490c-8f1a-14d8a64feccc",
@@ -362,7 +362,7 @@
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.3,
       "position": [
-        2864,
+        3072,
         464
       ],
       "id": "5ceee7bf-5a3b-4e66-8343-4e9417447710",
@@ -379,7 +379,7 @@
       "type": "n8n-nodes-base.httpRequestTool",
       "typeVersion": 4.2,
       "position": [
-        3024,
+        3232,
         464
       ],
       "id": "a6dea6e0-083e-44b7-b47d-083e0701bc57",
@@ -429,7 +429,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        -416,
+        -1360,
         0
       ],
       "id": "22621988-f95a-4911-b742-09a6dc59c6de",
@@ -467,7 +467,7 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        3216,
+        3424,
         464
       ],
       "id": "566ad4ed-9d5b-4e5b-b300-143d273e17c7",
@@ -497,7 +497,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2992,
+        3200,
         -192
       ],
       "id": "9b9b8871-44d9-4ee9-95e5-02fcfb37b00e",
@@ -518,7 +518,7 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        -624,
+        -1568,
         0
       ],
       "id": "d07ce11b-e02d-4401-9956-38c3aaade34f",
@@ -559,7 +559,7 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        3392,
+        3600,
         464
       ],
       "id": "64509530-2e7e-404b-934d-234f5e71d6cd",
@@ -570,14 +570,287 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        -192,
+        -1136,
         240
       ],
       "id": "e33d6d14-ba7a-4fd3-b60f-9c54e30018d3",
       "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.originalPayload.body.conversation.messages[0].attachments.length > 0 &&  $json.originalPayload.body.conversation.messages[0].attachments[0].file_type === 'audio' }}",
+                    "rightValue": "text",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "a1522173-8f0e-4e90-81c5-6b86c2d0349a"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Audio"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a97e40f5-9a11-4c93-9c53-d2ae46ded0b2",
+                    "leftValue": "={{ $json.originalPayload.body.conversation.messages[0].attachments.length > 0 &&  $json.originalPayload.body.conversation.messages[0].attachments[0].file_type === 'image' }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Image"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "972d2670-c7d5-40e0-bd92-9b3fc1f466f8",
+                    "leftValue": "={{ $json.originalPayload.body.conversation.messages[0].attachments }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "array",
+                      "operation": "empty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Text"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -880,
+        -32
+      ],
+      "id": "ab11bd32-afa2-44a2-a4e9-010c5fd6a5fa",
+      "name": "22_Switch_MediaType"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.originalPayload.body.conversation.messages[0].attachments[0].data_url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -656,
+        -224
+      ],
+      "id": "6f0d93d4-cc7e-4dcc-a948-69112341c61c",
+      "name": "23_Get_Audio"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        -432,
+        -224
+      ],
+      "id": "65a86304-b45b-4c43-be74-39ed8274dd77",
+      "name": "24_Transcribe_Audio",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.originalPayload.body.conversation.messages[0].attachments[0].data_url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -656,
+        -16
+      ],
+      "id": "6145fbdf-3a1e-43f6-8481-0ba21f80fc35",
+      "name": "23_Get_Image"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "chatgpt-4o-latest",
+          "mode": "list",
+          "cachedResultName": "CHATGPT-4O-LATEST"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        -432,
+        -16
+      ],
+      "id": "a42e0417-1a7a-4cd4-82c8-03f42e2d60c3",
+      "name": "Analyze image",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e53fea7f-0365-4a7d-8db5-e934587ff77f",
+              "name": "content",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -208,
+        -224
+      ],
+      "id": "dcfeea19-46b7-4673-97fb-4daa8f39e6e9",
+      "name": "25_Audio_Content"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
+              "name": "content",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -208,
+        -16
+      ],
+      "id": "82117fd6-d42a-4386-99da-178f31822a12",
+      "name": "25_Image_Content"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
+              "name": "content",
+              "value": "={{ $json.messageContent }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -592,
+        240
+      ],
+      "id": "97389328-5c5d-4358-8ee6-d00874e95bc4",
+      "name": "25_Text_Content"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c9b9ce14-558d-49b1-ac2c-ca229f60e514",
+              "name": "messageContent",
+              "value": "={{ $json.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        -16
+      ],
+      "id": "8ed42d9d-3e46-43e7-bdee-85069cd0817e",
+      "name": "Unified"
     }
   ],
   "pinData": {
+    "30_UpsertCustomer": [
+      {
+        "json": {
+          "id": "cust_1757112946_5885b900",
+          "phone_e164": "+593963307963",
+          "phone_hash_sha256": "49b613ae_13",
+          "name": "Fabian Silva",
+          "created_at": "2025-09-05T22:55:45.770946+00:00",
+          "updated_at": "2025-09-20T03:22:27.039267+00:00"
+        }
+      }
+    ],
     "10_WhatsApp_Trigger": [
       {
         "json": {
@@ -751,7 +1024,7 @@
       "main": [
         [
           {
-            "node": "30_UpsertCustomer",
+            "node": "22_Switch_MediaType",
             "type": "main",
             "index": 0
           }
@@ -1000,9 +1273,122 @@
           }
         ]
       ]
+    },
+    "22_Switch_MediaType": {
+      "main": [
+        [
+          {
+            "node": "23_Get_Audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "23_Get_Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "25_Text_Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "23_Get_Audio": {
+      "main": [
+        [
+          {
+            "node": "24_Transcribe_Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "23_Get_Image": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "24_Transcribe_Audio": {
+      "main": [
+        [
+          {
+            "node": "25_Audio_Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "25_Image_Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "25_Image_Content": {
+      "main": [
+        [
+          {
+            "node": "Unified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "25_Text_Content": {
+      "main": [
+        [
+          {
+            "node": "Unified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "25_Audio_Content": {
+      "main": [
+        [
+          {
+            "node": "Unified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unified": {
+      "main": [
+        [
+          {
+            "node": "30_UpsertCustomer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "active": true,
+  "active": false,
   "settings": {
     "executionOrder": "v1",
     "saveDataErrorExecution": "all",
@@ -1010,7 +1396,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "3679997f-27ce-4d96-832c-c42aee4e5808",
+  "versionId": "f8783671-82b2-4d08-8de0-9b3b0eeee171",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
