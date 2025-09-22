@@ -15,7 +15,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        736,
+        928,
         -16
       ],
       "id": "4c4fb51c-cac4-4532-8f55-551594677e71",
@@ -34,8 +34,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1088,
-        -16
+        -1680,
+        0
       ],
       "id": "834b4878-1c66-470e-a48b-8434b0ae31c7",
       "name": "20_normalize_phone"
@@ -54,7 +54,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        512,
+        704,
         -16
       ],
       "id": "adcca482-9e1a-41b8-86d7-cdb75aa93d5e",
@@ -94,8 +94,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        288,
-        -16
+        688,
+        -176
       ],
       "id": "d13f48d5-c1ee-44dd-989d-1d1433bc69aa",
       "name": "30_UpsertCustomer",
@@ -129,7 +129,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        960,
+        1152,
         -16
       ],
       "id": "a6b98094-cbee-45ef-8442-7aa72db3bae8",
@@ -149,7 +149,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1184,
+        1376,
         -16
       ],
       "id": "02106e7d-1c8c-4459-ba01-876ccf78fa89",
@@ -429,8 +429,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        -1360,
-        0
+        -1952,
+        16
       ],
       "id": "22621988-f95a-4911-b742-09a6dc59c6de",
       "name": "validated"
@@ -518,8 +518,8 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        -1568,
-        0
+        -2160,
+        16
       ],
       "id": "d07ce11b-e02d-4401-9956-38c3aaade34f",
       "name": "10_WhatsApp_Trigger",
@@ -570,8 +570,8 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        -1136,
-        240
+        -1728,
+        256
       ],
       "id": "e33d6d14-ba7a-4fd3-b60f-9c54e30018d3",
       "name": "No Operation, do nothing"
@@ -662,8 +662,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        -880,
-        -32
+        -1472,
+        -16
       ],
       "id": "ab11bd32-afa2-44a2-a4e9-010c5fd6a5fa",
       "name": "22_Switch_MediaType"
@@ -676,8 +676,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -656,
-        -224
+        -1248,
+        -208
       ],
       "id": "6f0d93d4-cc7e-4dcc-a948-69112341c61c",
       "name": "23_Get_Audio"
@@ -691,8 +691,8 @@
       "type": "@n8n/n8n-nodes-langchain.openAi",
       "typeVersion": 1.8,
       "position": [
-        -432,
-        -224
+        -1024,
+        -208
       ],
       "id": "65a86304-b45b-4c43-be74-39ed8274dd77",
       "name": "24_Transcribe_Audio",
@@ -711,8 +711,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -656,
-        -16
+        -1248,
+        0
       ],
       "id": "6145fbdf-3a1e-43f6-8481-0ba21f80fc35",
       "name": "23_Get_Image"
@@ -727,13 +727,15 @@
           "mode": "list",
           "cachedResultName": "CHATGPT-4O-LATEST"
         },
+        "text": "Eres un clasificador y extractor que, dado el texto OCR resultante de una imagen, determina si el documento es un comprobante de pago. Debes responder exactamente en el siguiente formato:\n\n1) Una sola línea al principio con: `LABEL: RECEIPT` si es un comprobante, `LABEL: NOT_RECEIPT` si no lo es, o `LABEL: UNCERTAIN` si no puedes decidir.\n\n2) Si la etiqueta es `RECEIPT` o `UNCERTAIN` (cuando haya datos extraíbles), DEBES incluir un JSON válido y bien formado entre los marcadores `<JSON_START>` y `<JSON_END>` con la estructura indicada más abajo. No incluyas texto adicional fuera de la línea LABEL y el bloque JSON entre marcadores.\n\nSi no detectas que sea un comprobante, devuelve únicamente la línea `LABEL: NOT_RECEIPT` y nada más.\n\nUsa fechas en formato ISO `YYYY-MM-DD` cuando sea posible y números decimales con punto (`1234.56`). No añadas explicaciones, no enumeres pasos, no pongas etiquetas adicionales.\"\n\nUser:\n\"Texto OCR:\n---\n{OCR_TEXT}\n---\n\nEjemplos (few-shot):\n\nEjemplo 1 (recibo):\nTexto: \"Importe: 85,00 €  Fecha: 19/02/2021  Concepto: Pago servicio\"\n\nSalida esperada:\nLABEL: RECEIPT\n<JSON_START>{\"is_receipt\":true,\"reason\":\"Contains 'Importe' and currency symbol\",\"amount\":85.00,\"currency\":\"EUR\",\"date\":\"2021-02-19\",\"payer_name\":null,\"account_identifier\":null,\"raw_text_excerpt\":\"Importe: 85,00 €  Fecha: 19/02/2021\",\"confidence\":0.92,\"marker_version\":\"v1\"}<JSON_END>\n\nEjemplo 2 (no recibo):\nTexto: \"Propuesta comercial - servicios de marketing - validez 30 días\"\n\nSalida esperada:\nLABEL: NOT_RECEIPT\n\nEjemplo 3 (SMS / Bizum screenshot - comprobante):\nTexto: \"Bizum recibido de Juan Perez 45,50 EUR Referencia 123456 Fecha 2025-09-21\"\n\nSalida esperada:\nLABEL: RECEIPT\n<JSON_START>{\"is_receipt\":true,\"reason\":\"Contains 'Bizum' and amount and reference\",\"amount\":45.50,\"currency\":\"EUR\",\"date\":\"2025-09-21\",\"payer_name\":\"Juan Perez\",\"account_identifier\":\"Referencia 123456\",\"raw_text_excerpt\":\"Bizum recibido de Juan Perez 45,50 EUR Referencia 123456\",\"confidence\":0.95,\"marker_version\":\"v1\"}<JSON_END>\n\nAhora analiza el texto provisto arriba y responde en el formato exigido.",
+        "inputType": "base64",
         "options": {}
       },
       "type": "@n8n/n8n-nodes-langchain.openAi",
       "typeVersion": 1.8,
       "position": [
-        -432,
-        -16
+        -1024,
+        0
       ],
       "id": "a42e0417-1a7a-4cd4-82c8-03f42e2d60c3",
       "name": "Analyze image",
@@ -761,8 +763,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -208,
-        -224
+        -800,
+        -208
       ],
       "id": "dcfeea19-46b7-4673-97fb-4daa8f39e6e9",
       "name": "25_Audio_Content"
@@ -784,7 +786,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -208,
+        -160,
         -16
       ],
       "id": "82117fd6-d42a-4386-99da-178f31822a12",
@@ -807,8 +809,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -592,
-        240
+        -1184,
+        256
       ],
       "id": "97389328-5c5d-4358-8ee6-d00874e95bc4",
       "name": "25_Text_Content"
@@ -831,11 +833,59 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        0,
+        48,
         -16
       ],
       "id": "8ed42d9d-3e46-43e7-bdee-85069cd0817e",
       "name": "Unified"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Function node: Parse & Normalize OpenAI output and decide status\n// Entrada: items[0].json.content (o el campo que devuelva tu nodo OpenAI)\n// Salida: item.json con los campos listos para el POST a /payments/proofs\n\nconst raw = ($json.content || '').toString();\n\n// Extraer bloque JSON entre marcadores\nconst START = '<JSON_START>';\nconst END = '<JSON_END>';\nlet extracted = null;\nconst start = raw.indexOf(START);\nconst end = raw.indexOf(END);\n\nif (start !== -1 && end !== -1 && end > start) {\n  const substring = raw.substring(start + START.length, end).trim();\n  try {\n    extracted = JSON.parse(substring);\n  } catch (err) {\n    // intento de reparación simple\n    const repaired = substring.replace(/,\\s*}/g, '}').replace(/,\\s*]/g, ']');\n    try { extracted = JSON.parse(repaired); } catch (err2) { extracted = null; }\n  }\n}\n\n// Si no hay JSON parseable, fallback: marcar para revisión\nif (!extracted) {\n  return { json: {\n    parsed: null,\n    status: 'pending_manual_review',\n    reason: 'no_json_extracted',\n    raw_text: raw\n  }};\n}\n\n// Normalizaciones simples\nfunction normalizeNumber(n) {\n  if (n === null || n === undefined) return null;\n  // aceptar formatos con coma o punto y con miles con punto\n  const s = String(n).replace(/\\s/g, '');\n  const norm = s.replace(/\\./g, '').replace(',', '.'); // 1.234,56 -> 1234.56\n  const v = parseFloat(norm);\n  return Number.isFinite(v) ? v : null;\n}\n\nfunction normalizeCurrency(c) {\n  if (!c) return null;\n  const cc = String(c).toUpperCase();\n  if (cc.includes('€') || cc.includes('EUR')) return 'EUR';\n  if (cc.includes('$') || cc.includes('USD')) return 'USD';\n  return cc;\n}\n\nconst amount = normalizeNumber(extracted.amount);\nconst currency = normalizeCurrency(extracted.currency);\nconst confidence = (typeof extracted.confidence === 'number') ? extracted.confidence : 0.0;\n\n// Decide status según regla simple\nconst RULE_ACCEPT_CONF = 0.80; // umbral LLM para auto-accept\nlet status = 'awaiting_admin'; // por defecto\nif (confidence >= RULE_ACCEPT_CONF) {\n  status = 'verified'; // auto-aceptar si alta confianza\n} else if (confidence >= 0.6) {\n  status = 'awaiting_admin'; // pedir revisión admin\n} else {\n  status = 'pending_manual_review';\n}\n\n// Construir payload para la API de persistencia\n// Ajusta campos según tu API: reservation_id debería venir en contexto (ver nota)\nconst payload = {\n  reservation_id: null,\n  expected_amount: null, // si puedes, coloca aquí expected_amount desde la reserva\n  received_amount: amount,\n  received_currency: currency,\n  proof_url: $('23_Get_Image').item.json.originalPayload.body.conversation.messages[0].attachments[0].data_url || $json.binary?.data?.filePath || null,\n  status, // verified | awaiting_admin | pending_manual_review\n  detector: 'openai_marker_v1',\n  reason: extracted.reason || null,\n  payer_name: extracted.payer_name || null,\n  account_identifier: extracted.account_identifier || null,\n  raw_text_excerpt: extracted.raw_text_excerpt || raw.substring(0,300),\n  confidence: confidence,\n  marker_version: extracted.marker_version || 'v1'\n};\n\nreturn { json: { raw_openai: raw, extracted, payload } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -816,
+        0
+      ],
+      "id": "5d2938fb-0abc-42e4-bf09-01a5e67f1799",
+      "name": "Parse & Normalize OpenAI"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "96b847f4-927e-4345-a56b-ade8e231aa93",
+              "leftValue": "={{ $json.extracted.is_receipt }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -608,
+        0
+      ],
+      "id": "5410d5ab-8951-4849-9578-d59915007ed6",
+      "name": "is_receipt"
     }
   ],
   "pinData": {
@@ -857,12 +907,12 @@
           "headers": {
             "connection": "upgrade",
             "host": "n8n2.devaw.xyz",
-            "content-length": "2543",
+            "content-length": "4004",
             "x-forwarded-for": "45.87.43.49",
             "accept": "application/json",
             "accept-encoding": "gzip, br",
             "content-type": "application/json",
-            "cf-ray": "981e32cdd8605088-AMS",
+            "cf-ray": "983369205f15dfd3-AMS",
             "user-agent": "rest-client/2.1.0 (linux-musl x86_64) ruby/3.4.4p34",
             "cdn-loop": "cloudflare; loops=1",
             "cf-connecting-ip": "45.87.43.49",
@@ -880,7 +930,7 @@
             "additional_attributes": {},
             "content_attributes": {},
             "content_type": "text",
-            "content": "Quiero hacer senderismo",
+            "content": null,
             "conversation": {
               "additional_attributes": {},
               "can_reply": true,
@@ -899,33 +949,47 @@
               "inbox_id": 1,
               "messages": [
                 {
-                  "id": 41,
-                  "content": "Quiero hacer senderismo",
+                  "id": 68,
+                  "content": null,
                   "account_id": 2,
                   "inbox_id": 1,
                   "conversation_id": 3,
                   "message_type": 0,
-                  "created_at": 1758338546,
-                  "updated_at": "2025-09-20T03:22:26.363Z",
+                  "created_at": 1758560972,
+                  "updated_at": "2025-09-22T17:09:32.285Z",
                   "private": false,
                   "status": "sent",
-                  "source_id": "wamid.HBgMNTkzOTYzMzA3OTYzFQIAEhgWM0VCMEFGMzRFRUREMjg1NkNDNDMxRQA=",
+                  "source_id": "wamid.HBgMNTkzOTYzMzA3OTYzFQIAEhgWM0VCMEUyRTQ0NEQ3QkUyOEU4Q0M4RgA=",
                   "content_type": "text",
                   "content_attributes": {},
                   "sender_type": "Contact",
                   "sender_id": 1,
                   "external_source_ids": {},
                   "additional_attributes": {},
-                  "processed_message_content": "Quiero hacer senderismo",
+                  "processed_message_content": null,
                   "sentiment": {},
                   "conversation": {
                     "assignee_id": 2,
-                    "unread_count": 1,
-                    "last_activity_at": 1758338546,
+                    "unread_count": 2,
+                    "last_activity_at": 1758560972,
                     "contact_inbox": {
                       "source_id": "593963307963"
                     }
                   },
+                  "attachments": [
+                    {
+                      "id": 7,
+                      "message_id": 68,
+                      "file_type": "image",
+                      "account_id": 2,
+                      "extension": null,
+                      "data_url": "https://chatwoot.devaw.xyz/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBFUT09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--96794003cf28a0b839dd366782e9c6eea116858e/File.jpg",
+                      "thumb_url": "https://chatwoot.devaw.xyz/rails/active_storage/representations/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBFUT09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--96794003cf28a0b839dd366782e9c6eea116858e/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaDdCem9MWm05eWJXRjBTU0lJYW5CbkJqb0dSVlE2RTNKbGMybDZaVjkwYjE5bWFXeHNXd2RwQWZvdyIsImV4cCI6bnVsbCwicHVyIjoidmFyaWF0aW9uIn19--cd724b02ef19a324f9214a3d79c2646713489dea/File.jpg",
+                      "file_size": 77089,
+                      "width": null,
+                      "height": null
+                    }
+                  ],
                   "sender": {
                     "additional_attributes": {},
                     "custom_attributes": {
@@ -964,7 +1028,7 @@
                   "available_name": "Fabian",
                   "avatar_url": "",
                   "type": "user",
-                  "availability_status": null,
+                  "availability_status": "online",
                   "thumbnail": ""
                 },
                 "team": null,
@@ -973,19 +1037,19 @@
               "status": "open",
               "custom_attributes": {},
               "snoozed_until": null,
-              "unread_count": 1,
+              "unread_count": 2,
               "first_reply_created_at": "2025-09-17T19:37:06.204Z",
               "priority": null,
-              "waiting_since": 1758338546,
-              "agent_last_seen_at": 1758338524,
+              "waiting_since": 1758559858,
+              "agent_last_seen_at": 1758538507,
               "contact_last_seen_at": 0,
-              "last_activity_at": 1758338546,
-              "timestamp": 1758338546,
+              "last_activity_at": 1758560972,
+              "timestamp": 1758560972,
               "created_at": 1758137799,
-              "updated_at": 1758338546.419428
+              "updated_at": 1758560972.291164
             },
-            "created_at": "2025-09-20T03:22:26.363Z",
-            "id": 41,
+            "created_at": "2025-09-22T17:09:32.285Z",
+            "id": 68,
             "inbox": {
               "id": 1,
               "name": "DevAW"
@@ -1010,7 +1074,21 @@
               "thumbnail": "",
               "blocked": false
             },
-            "source_id": "wamid.HBgMNTkzOTYzMzA3OTYzFQIAEhgWM0VCMEFGMzRFRUREMjg1NkNDNDMxRQA=",
+            "source_id": "wamid.HBgMNTkzOTYzMzA3OTYzFQIAEhgWM0VCMEUyRTQ0NEQ3QkUyOEU4Q0M4RgA=",
+            "attachments": [
+              {
+                "id": 7,
+                "message_id": 68,
+                "file_type": "image",
+                "account_id": 2,
+                "extension": null,
+                "data_url": "https://chatwoot.devaw.xyz/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBFUT09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--96794003cf28a0b839dd366782e9c6eea116858e/File.jpg",
+                "thumb_url": "https://chatwoot.devaw.xyz/rails/active_storage/representations/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBFUT09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--96794003cf28a0b839dd366782e9c6eea116858e/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaDdCem9MWm05eWJXRjBTU0lJYW5CbkJqb0dSVlE2RTNKbGMybDZaVjkwYjE5bWFXeHNXd2RwQWZvdyIsImV4cCI6bnVsbCwicHVyIjoidmFyaWF0aW9uIn19--cd724b02ef19a324f9214a3d79c2646713489dea/File.jpg",
+                "file_size": 77089,
+                "width": null,
+                "height": null
+              }
+            ],
             "event": "message_created"
           },
           "webhookUrl": "https://n8n2.devaw.xyz/webhook/9c61fd65-8641-4505-95cd-3496f51193d0",
@@ -1336,7 +1414,7 @@
       "main": [
         [
           {
-            "node": "25_Image_Content",
+            "node": "Parse & Normalize OpenAI",
             "type": "main",
             "index": 0
           }
@@ -1378,9 +1456,25 @@
     },
     "Unified": {
       "main": [
+        []
+      ]
+    },
+    "Parse & Normalize OpenAI": {
+      "main": [
         [
           {
-            "node": "30_UpsertCustomer",
+            "node": "is_receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "is_receipt": {
+      "main": [
+        [
+          {
+            "node": "25_Image_Content",
             "type": "main",
             "index": 0
           }
@@ -1388,7 +1482,7 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "saveDataErrorExecution": "all",
@@ -1396,7 +1490,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "f8783671-82b2-4d08-8de0-9b3b0eeee171",
+  "versionId": "6e5d37a8-c51c-4fdf-9d04-2e7808335279",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
