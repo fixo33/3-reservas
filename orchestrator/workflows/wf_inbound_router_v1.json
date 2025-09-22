@@ -776,7 +776,7 @@
             {
               "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
               "name": "content",
-              "value": "",
+              "value": "=Imagen Recibida\n* url original: {{ $('is_receipt').item.json.payload.proof_url }}\n* raw: {{ $('is_receipt').item.json.raw_openai }}\n* id del archivo en el storage supabase: {{ $json.Id }}\n* key en el storage supabase: {{ $json.Key }}",
               "type": "string"
             }
           ]
@@ -786,8 +786,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -160,
-        -16
+        0,
+        -240
       ],
       "id": "82117fd6-d42a-4386-99da-178f31822a12",
       "name": "25_Image_Content"
@@ -833,8 +833,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        48,
-        -16
+        304,
+        64
       ],
       "id": "8ed42d9d-3e46-43e7-bdee-85069cd0817e",
       "name": "Unified"
@@ -886,6 +886,46 @@
       ],
       "id": "5410d5ab-8951-4849-9578-d59915007ed6",
       "name": "is_receipt"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://supabase.devaw.xyz/storage/v1/object/payment-proofs/ {{ $('23_Get_Image').item.json.correlationId }}/{{ $now }}.png",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -224,
+        -240
+      ],
+      "id": "318d073c-4110-4879-a55d-678bb895ec1b",
+      "name": "upload_image",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.payload.proof_url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -400,
+        -240
+      ],
+      "id": "297eb359-2bbe-46f5-a086-e2841c73ecd1",
+      "name": "23_Get_Image1"
     }
   ],
   "pinData": {
@@ -1474,7 +1514,29 @@
       "main": [
         [
           {
+            "node": "23_Get_Image1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "upload_image": {
+      "main": [
+        [
+          {
             "node": "25_Image_Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "23_Get_Image1": {
+      "main": [
+        [
+          {
+            "node": "upload_image",
             "type": "main",
             "index": 0
           }
@@ -1490,7 +1552,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "6e5d37a8-c51c-4fdf-9d04-2e7808335279",
+  "versionId": "7d597dab-99d0-4760-90f0-72dce43b6610",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
