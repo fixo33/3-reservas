@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS reservations (
     id text PRIMARY KEY DEFAULT generate_ulid(),
     customer_id text REFERENCES customers(id) ON DELETE CASCADE,
     provider_id text REFERENCES providers(id) ON DELETE RESTRICT,
-    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'paid', 'cancelled', 'expired')),
+    status text NOT NULL DEFAULT 'awaiting_payment' CHECK (status IN ('awaiting_payment', 'pending', 'confirmed', 'paid', 'cancelled', 'expired')),
     start_date date NOT NULL,
     end_date date NOT NULL,
     guest_count integer NOT NULL DEFAULT 1,
@@ -138,6 +138,9 @@ CREATE INDEX IF NOT EXISTS idx_reservations_customer ON reservations(customer_id
 CREATE INDEX IF NOT EXISTS idx_reservations_provider ON reservations(provider_id);
 CREATE INDEX IF NOT EXISTS idx_reservations_status ON reservations(status);
 CREATE INDEX IF NOT EXISTS idx_reservations_dates ON reservations(start_date, end_date);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_reservations_customer_awaiting_payment
+ON reservations (customer_id)
+WHERE status = 'awaiting_payment';
 
 -- Conversations
 CREATE INDEX IF NOT EXISTS idx_conversations_customer ON conversations(customer_id);
