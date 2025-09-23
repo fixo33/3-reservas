@@ -149,7 +149,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1392,
+        1440,
         16
       ],
       "id": "02106e7d-1c8c-4459-ba01-876ccf78fa89",
@@ -182,8 +182,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1536,
-        16
+        1584,
+        -96
       ],
       "id": "8e42dd64-5f10-40ec-bd04-c02f6cb2d9a4",
       "name": "If"
@@ -216,7 +216,7 @@
       "type": "@n8n/n8n-nodes-langchain.openAi",
       "typeVersion": 1.8,
       "position": [
-        1744,
+        1696,
         96
       ],
       "id": "48a86f85-b828-4e9a-8e38-2733f6da268b",
@@ -251,7 +251,7 @@
       "typeVersion": 2,
       "position": [
         2272,
-        0
+        16
       ],
       "id": "8e3cfa71-cbdb-4616-a717-a993b3480996",
       "name": "22_ExtractSlots"
@@ -949,6 +949,97 @@
       ],
       "id": "82117fd6-d42a-4386-99da-178f31822a12",
       "name": "25_Image_Content1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://supabase.devaw.xyz/rest/v1/rpc/get_pending_reservations_by_phonehash",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "p_phone_hash",
+              "value": "={{ $('20_normalize_phone').item.json.phoneHashSha256 }}"
+            },
+            {
+              "name": "p_limit",
+              "value": "5"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        96,
+        -352
+      ],
+      "id": "8ebab632-bc4a-4d80-b014-d777ca39b0a6",
+      "name": "24a_GetPendingReservation",
+      "alwaysOutputData": false,
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2b5f4dc9-08a6-4ae6-a6e7-8f9c72a07cfa",
+              "leftValue": "={{ $json?.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        304,
+        -352
+      ],
+      "id": "5bb031a9-a154-4176-b453-a3d870649d1d",
+      "name": "If - exist reservation",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "tableId": "payment_proofs"
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        512,
+        -368
+      ],
+      "id": "08388ac7-cbd9-47b6-ad64-989d5b3ca1ed",
+      "name": "Create a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
     }
   ],
   "pinData": {
@@ -1553,6 +1644,11 @@
             "node": "25_Image_Content1",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "24a_GetPendingReservation",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -1589,9 +1685,31 @@
           }
         ]
       ]
+    },
+    "24a_GetPendingReservation": {
+      "main": [
+        [
+          {
+            "node": "If - exist reservation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - exist reservation": {
+      "main": [
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "active": true,
+  "active": false,
   "settings": {
     "executionOrder": "v1",
     "saveDataErrorExecution": "all",
@@ -1599,7 +1717,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "10766f6f-66a0-4874-9e13-3e9d9a5e7acb",
+  "versionId": "4b64aa8f-83fa-4cea-a5b8-fba00cd92949",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
