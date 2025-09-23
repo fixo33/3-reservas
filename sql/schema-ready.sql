@@ -126,6 +126,13 @@ CREATE TABLE IF NOT EXISTS payment_proofs (
     updated_at timestamptz DEFAULT now() NOT NULL
 );
 
+ALTER TABLE payment_proofs
+  ADD COLUMN IF NOT EXISTS storage_object_id text,
+  ADD COLUMN IF NOT EXISTS file_public_url text,
+  ADD COLUMN IF NOT EXISTS file_signed_url text,
+  ADD COLUMN IF NOT EXISTS original_url text;
+CREATE INDEX IF NOT EXISTS idx_payment_proofs_storage_object_id ON payment_proofs(storage_object_id);
+
 -- ==================================================
 -- ÍNDICES PARA PERFORMANCE
 -- ==================================================
@@ -214,3 +221,20 @@ ON CONFLICT (id) DO NOTHING;
 SELECT 'Schema aplicado correctamente - Proyecto Reservas ready!' as status;
 
 COMMIT;
+
+-- ==================================================
+
+-- SCHEMA PARA GESTIÓN DE TOKENS DE ACCIÓN (CONFIRMAR/RECHAZAR)
+-- Tabla action_tokens para gestionar tokens de acción para confirmar/rechazar pruebas de pago
+
+CREATE TABLE IF NOT EXISTS action_tokens (
+  token text PRIMARY KEY,
+  payment_proof_id text REFERENCES payment_proofs(id) ON DELETE CASCADE,
+  action text NOT NULL CHECK (action IN ('confirm','reject')),
+  admin_id text, -- opcional
+  expires_at timestamptz NOT NULL,
+  used boolean DEFAULT false,
+  created_at timestamptz DEFAULT now() NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_action_tokens_payment_proof ON action_tokens(payment_proof_id);
