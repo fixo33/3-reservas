@@ -15,8 +15,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        928,
-        -16
+        992,
+        16
       ],
       "id": "4c4fb51c-cac4-4532-8f55-551594677e71",
       "name": "50_Persist_Webhook_Event",
@@ -54,8 +54,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        704,
-        -16
+        768,
+        16
       ],
       "id": "adcca482-9e1a-41b8-86d7-cdb75aa93d5e",
       "name": "40_FindOrCreateConversation",
@@ -74,8 +74,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3520,
-        -144
+        3584,
+        -112
       ],
       "id": "29dee717-01eb-4657-b3f0-180acadad5df",
       "name": "70_Update_Metrics"
@@ -94,8 +94,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        688,
-        -176
+        544,
+        16
       ],
       "id": "d13f48d5-c1ee-44dd-989d-1d1433bc69aa",
       "name": "30_UpsertCustomer",
@@ -129,8 +129,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1152,
-        -16
+        1216,
+        16
       ],
       "id": "a6b98094-cbee-45ef-8442-7aa72db3bae8",
       "name": "60_PersistMessage",
@@ -149,8 +149,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1376,
-        -16
+        1392,
+        16
       ],
       "id": "02106e7d-1c8c-4459-ba01-876ccf78fa89",
       "name": "21_Classify_Intent"
@@ -182,8 +182,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1408,
-        -16
+        1536,
+        16
       ],
       "id": "8e42dd64-5f10-40ec-bd04-c02f6cb2d9a4",
       "name": "If"
@@ -216,8 +216,8 @@
       "type": "@n8n/n8n-nodes-langchain.openAi",
       "typeVersion": 1.8,
       "position": [
-        1632,
-        64
+        1744,
+        96
       ],
       "id": "48a86f85-b828-4e9a-8e38-2733f6da268b",
       "name": "21b_LLM_Fallback",
@@ -236,8 +236,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1984,
-        64
+        2048,
+        96
       ],
       "id": "a9b30b82-c683-41af-9c30-2e1b8fbc1a4f",
       "name": "21c_MergeLLMResult"
@@ -250,8 +250,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2208,
-        -16
+        2272,
+        0
       ],
       "id": "8e3cfa71-cbdb-4616-a717-a993b3480996",
       "name": "22_ExtractSlots"
@@ -264,8 +264,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2432,
-        -16
+        2496,
+        16
       ],
       "id": "712ad617-aa98-4adf-aea9-1ae2dd612b3a",
       "name": "23a_PrepareContextUpdate"
@@ -284,8 +284,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2352,
-        352
+        2416,
+        384
       ],
       "id": "fc4837c6-60cc-43da-84a2-21a974c5f38a",
       "name": "23_UpdateConversationContext",
@@ -309,8 +309,8 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        2864,
-        -16
+        2928,
+        16
       ],
       "id": "5b4745c5-aee4-4e6b-a056-deae4469f2d5",
       "name": "24_AI_Agent_Reservas"
@@ -328,8 +328,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        2832,
-        176
+        2896,
+        208
       ],
       "id": "c54e1fed-989b-433c-a016-2be82d51a7bd",
       "name": "OpenAI Chat Model",
@@ -348,8 +348,8 @@
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
       "position": [
-        2960,
-        272
+        3024,
+        304
       ],
       "id": "d220d7f0-897f-490c-8f1a-14d8a64feccc",
       "name": "Simple Memory"
@@ -362,8 +362,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.3,
       "position": [
-        3072,
-        464
+        3136,
+        496
       ],
       "id": "5ceee7bf-5a3b-4e66-8343-4e9417447710",
       "name": "fsm_decision"
@@ -379,8 +379,8 @@
       "type": "n8n-nodes-base.httpRequestTool",
       "typeVersion": 4.2,
       "position": [
-        3232,
-        464
+        3296,
+        496
       ],
       "id": "a6dea6e0-083e-44b7-b47d-083e0701bc57",
       "name": "activity_database",
@@ -467,8 +467,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        3424,
-        464
+        3488,
+        496
       ],
       "id": "566ad4ed-9d5b-4e5b-b300-143d273e17c7",
       "name": "delegacion_humano"
@@ -497,8 +497,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3200,
-        -192
+        3264,
+        -160
       ],
       "id": "9b9b8871-44d9-4ee9-95e5-02fcfb37b00e",
       "name": "26_SendWhatsAppMessage",
@@ -559,8 +559,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        3600,
-        464
+        3664,
+        496
       ],
       "id": "64509530-2e7e-404b-934d-234f5e71d6cd",
       "name": "create_pre_reservation"
@@ -676,8 +676,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -1248,
-        -208
+        -800,
+        -448
       ],
       "id": "6f0d93d4-cc7e-4dcc-a948-69112341c61c",
       "name": "23_Get_Audio"
@@ -691,8 +691,8 @@
       "type": "@n8n/n8n-nodes-langchain.openAi",
       "typeVersion": 1.8,
       "position": [
-        -1024,
-        -208
+        -576,
+        -448
       ],
       "id": "65a86304-b45b-4c43-be74-39ed8274dd77",
       "name": "24_Transcribe_Audio",
@@ -763,34 +763,11 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -800,
-        -208
+        -352,
+        -448
       ],
       "id": "dcfeea19-46b7-4673-97fb-4daa8f39e6e9",
       "name": "25_Audio_Content"
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
-              "name": "content",
-              "value": "=Imagen Recibida\n* url original: {{ $('is_receipt').item.json.payload.proof_url }}\n* raw: {{ $('is_receipt').item.json.raw_openai }}\n* id del archivo en el storage supabase: {{ $json.Id }}\n* key en el storage supabase: {{ $json.Key }}",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        0,
-        -240
-      ],
-      "id": "82117fd6-d42a-4386-99da-178f31822a12",
-      "name": "25_Image_Content"
     },
     {
       "parameters": {
@@ -809,8 +786,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -1184,
-        256
+        -608,
+        304
       ],
       "id": "97389328-5c5d-4358-8ee6-d00874e95bc4",
       "name": "25_Text_Content"
@@ -834,7 +811,7 @@
       "typeVersion": 3.4,
       "position": [
         304,
-        64
+        16
       ],
       "id": "8ed42d9d-3e46-43e7-bdee-85069cd0817e",
       "name": "Unified"
@@ -901,8 +878,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -224,
-        -240
+        -176,
+        -160
       ],
       "id": "318d073c-4110-4879-a55d-678bb895ec1b",
       "name": "upload_image",
@@ -921,11 +898,57 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -400,
-        -240
+        -352,
+        -160
       ],
       "id": "297eb359-2bbe-46f5-a086-e2841c73ecd1",
       "name": "23_Get_Image1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
+              "name": "content",
+              "value": "=Imagen recibida — No es un comprobante ❌\n* URL original: {{ $('is_receipt').item.json.payload.proof_url }}\n* ID storage: {{ $json.Id }}  Key: {{ $json.Key }}\n* Resultado LLM: {{ $('is_receipt').item.json.raw_openai }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -400,
+        16
+      ],
+      "id": "b6ff865c-ec08-47a9-b7ac-2942fbc33b0c",
+      "name": "25_Image_Content2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
+              "name": "content",
+              "value": "=Comprobante detectado ✅\n\n- URL original: {{ $('is_receipt').item.json.payload.proof_url }}\n- ID en storage (Supabase): {{ $json.Id }}\n- Key en storage: {{ $json.Key }}\n- Texto/resultado LLM (raw): {{ $('is_receipt').item.json.raw_openai }}\n\nDatos extraídos (si están disponibles):\n- Monto: {{ $('is_receipt').item.json.parsed?.amount || $('is_receipt').item.json.amount || 'desconocido' }}\n- Moneda: {{ $('is_receipt').item.json.parsed?.currency || 'desconocida' }}\n- Fecha: {{ $('is_receipt').item.json.parsed?.date || 'desconocida' }}\n- Pagador: {{ $('is_receipt').item.json.parsed?.payer_name || 'desconocido' }}\n- Confianza: {{ $('is_receipt').item.json.parsed?.confidence || 'n/a' }}\n- Rule score (heurística): {{ $('is_receipt').item.json.rule_score || 'n/a' }}\n\nAcción propuesta:\n- Vincular este comprobante a la reserva pendiente del cliente. Buscar la última reserva con estado pendiente de pago.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        48,
+        -160
+      ],
+      "id": "82117fd6-d42a-4386-99da-178f31822a12",
+      "name": "25_Image_Content1"
     }
   ],
   "pinData": {
@@ -1461,17 +1484,6 @@
         ]
       ]
     },
-    "25_Image_Content": {
-      "main": [
-        [
-          {
-            "node": "Unified",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "25_Text_Content": {
       "main": [
         [
@@ -1496,7 +1508,13 @@
     },
     "Unified": {
       "main": [
-        []
+        [
+          {
+            "node": "30_UpsertCustomer",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Parse & Normalize OpenAI": {
@@ -1518,6 +1536,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "25_Image_Content2",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -1525,7 +1550,7 @@
       "main": [
         [
           {
-            "node": "25_Image_Content",
+            "node": "25_Image_Content1",
             "type": "main",
             "index": 0
           }
@@ -1542,6 +1567,28 @@
           }
         ]
       ]
+    },
+    "25_Image_Content1": {
+      "main": [
+        [
+          {
+            "node": "Unified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "25_Image_Content2": {
+      "main": [
+        [
+          {
+            "node": "Unified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -1552,7 +1599,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "7d597dab-99d0-4760-90f0-72dce43b6610",
+  "versionId": "10766f6f-66a0-4874-9e13-3e9d9a5e7acb",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
