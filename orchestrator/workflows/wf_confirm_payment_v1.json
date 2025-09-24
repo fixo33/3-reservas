@@ -1,0 +1,431 @@
+{
+  "name": "wf_confirm_payment_v1",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "confirm-payment",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "cb9e6b6e-0882-43c8-aecc-df481a3e78fc",
+      "name": "Webhook - confirm-payment",
+      "webhookId": "afb690b6-dc7c-4f2c-bf8f-feabd8cf720a"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "13e061bc-4dd5-4e29-8a3b-16b8283850f3",
+              "name": "token",
+              "value": "={{ $json.query.token }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "883400a3-8979-40dc-975a-cc0a464a9583",
+      "name": "Set / Function - extractToken"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "action_tokens",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "token",
+              "keyValue": "={{ $json.token }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        416,
+        0
+      ],
+      "id": "2d76a568-9ead-44f5-9289-29a5136a7ffa",
+      "name": "get_token_row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "70381641-00c2-4e7b-9bdf-14537afcea0a",
+              "leftValue": "={{ $json.token }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "85e12827-48e8-49a3-b64e-2e549a54d01d",
+              "leftValue": "={{ $json.expires_at }}",
+              "rightValue": "=2025-09-23T18:44:25",
+              "operator": {
+                "type": "dateTime",
+                "operation": "after"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "efdbaa9f-4323-4983-8b50-214895511300",
+      "name": "If - token valid"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "payment_proofs",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.payment_proof_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "verification_status",
+              "fieldValue": "verified"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        896,
+        -144
+      ],
+      "id": "45d4823e-538d-4e95-bb67-8cfd21aaca93",
+      "name": "patch_payment_proof_verified",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "action_tokens",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "token",
+              "condition": "eq",
+              "keyValue": "={{ $('If - token valid').item.json.token }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "used",
+              "fieldValue": "true"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        -144
+      ],
+      "id": "cea47395-4fe4-40c1-92ed-9b9c301d5ae8",
+      "name": "mark_token_used",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "reservations",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('If - token valid').item.json.payment_proof_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "confirmed"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        -144
+      ],
+      "id": "32e8ba9d-de40-4fe3-933e-0a64ed615c76",
+      "name": "update_reservation_confirmed",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "customers",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $('patch_payment_proof_verified').item.json.customer_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1536,
+        -144
+      ],
+      "id": "80b0d951-445f-437d-a1c1-98646b7afe78",
+      "name": "get_customer",
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        944,
+        -512
+      ],
+      "id": "ceba6bac-caf8-4790-ab40-0d8252fc8c48",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "Agente_Whatsapp",
+        "remoteJid": "={{ $json.phone_e164 }}",
+        "messageText": "=✅ Pago confirmado Hola {{customer_name || 'Cliente'}}, \n\nHemos confirmado el pago para la reserva {{reservation_id}} (actividad: {{provider_name}}) por {{amount}}. \nFecha: {{reservation_start_date}} \nRecibo: {{file_signed_url}}  \n(enlace válido 24h) \n\nSi necesitas factura, responde a este mensaje o visita: {{panel_link}} ¡Gracias! — Equipo VamosRural",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        1744,
+        -144
+      ],
+      "id": "172346cd-29ff-418f-bd2a-6a23c191452f",
+      "name": "send_msg_customer",
+      "credentials": {
+        "evolutionApi": {
+          "id": "L5nMVi2DIiSZj75z",
+          "name": "Evolution account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Webhook - confirm-payment": [
+      {
+        "json": {
+          "headers": {
+            "connection": "upgrade",
+            "host": "n8n2.devaw.xyz",
+            "x-forwarded-for": "2800:bf0:8102:8eb:250e:fd03:ad76:8329",
+            "sec-fetch-mode": "navigate",
+            "sec-fetch-site": "none",
+            "cookie": "rl_session=RudderEncrypt%3AU2FsdGVkX19a12Ywpyhvei2VlyOl1LjIcJLroOQSsoX273yfOtU9t9I%2FiL7K3TqDz8YL1tLKd60olQiZMv335KBXDXvsTuaGMFzVNIK6HeNA97P2wJ34R%2BEL0sPbrJAjM%2BK0VtQrcSM2H4UFMi9Rbw%3D%3D; rl_anonymous_id=RudderEncrypt%3AU2FsdGVkX1%2BrF%2Bjptuhb3kgcrNNlAQaenjBpQB7J5bW3jw2Css%2FGGNG%2F6IrExMQ%2F0TfncMbpojqE3AKSTzjWZA%3D%3D; rl_page_init_referrer=RudderEncrypt%3AU2FsdGVkX19VIWG%2BMhX19HjzvuyqUtM%2FE%2BSTkcFFBxI%3D; rl_page_init_referring_domain=RudderEncrypt%3AU2FsdGVkX19Ly46Y0ylecdvKQNdJZJZNcADQ50qgR9U%3D; rl_user_id=RudderEncrypt%3AU2FsdGVkX19L28gimoiU7E8yBYxwm8Wr4vtp38cGV22HxZ48JFltaSWqpQCbph4oGZTtPDRH1J0isQTth%2BAI2vHpgoAgVM3HWusZ8wMfgZ9qSYA32lHwIAGAX0LM3RlVzBg4Ze6eQpx%2FA4cdMZdt704KKeodfLCFR%2BrW5MxKvgo%3D; rl_trait=RudderEncrypt%3AU2FsdGVkX19hbUPKxx60NoiaViDThGpQ3XChIrasb2jsJaimbztrIMI7WAPMGArAf%2BbrpxUiYNbKY6SDK86KgMMzaSMhnAcssqjSNEnDnDr0qhyhjpsHu0Y7jBYnecqKWCcmGGkN3peeUyIm9gyHxw%3D%3D; ph_phc_4URIAm1uYfJO7j8kWSe0J8lc8IqnstRLS7Jx8NcakHo_posthog=%7B%22distinct_id%22%3A%22f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114%23acae1200-6458-4c2d-964d-593e99938e54%22%2C%22%24sesid%22%3A%5B1758669505319%2C%22019978de-d1cd-7f4a-9601-9234a4ce4f6d%22%2C1758669492685%5D%2C%22%24epp%22%3Atrue%2C%22%24initial_person_info%22%3A%7B%22r%22%3A%22%24direct%22%2C%22u%22%3A%22https%3A%2F%2Fn8n2.devaw.xyz%2Fsignin%3Fredirect%3D%25252F%22%7D%7D",
+            "priority": "u=0, i",
+            "cf-ray": "983dc8001d76d9d5-MIA",
+            "sec-fetch-user": "?1",
+            "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:143.0) Gecko/20100101 Firefox/143.0",
+            "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "accept-language": "es-MX,es;q=0.8,en-US;q=0.5,en;q=0.3",
+            "accept-encoding": "gzip, br",
+            "upgrade-insecure-requests": "1",
+            "sec-fetch-dest": "document",
+            "cdn-loop": "cloudflare; loops=1",
+            "cf-connecting-ip": "2800:bf0:8102:8eb:250e:fd03:ad76:8329",
+            "cf-ipcountry": "EC",
+            "cf-visitor": "{\"scheme\":\"https\"}",
+            "x-forwarded-proto": "https"
+          },
+          "params": {},
+          "query": {
+            "token": "mfx5e9rn3rydimiat9i"
+          },
+          "body": {},
+          "webhookUrl": "https://n8n2.devaw.xyz/webhook/confirm-payment",
+          "executionMode": "production"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook - confirm-payment": {
+      "main": [
+        [
+          {
+            "node": "Set / Function - extractToken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set / Function - extractToken": {
+      "main": [
+        [
+          {
+            "node": "get_token_row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_token_row": {
+      "main": [
+        [
+          {
+            "node": "If - token valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - token valid": {
+      "main": [
+        [
+          {
+            "node": "patch_payment_proof_verified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "patch_payment_proof_verified": {
+      "main": [
+        [
+          {
+            "node": "mark_token_used",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "mark_token_used": {
+      "main": [
+        [
+          {
+            "node": "update_reservation_confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "update_reservation_confirmed": {
+      "main": [
+        [
+          {
+            "node": "get_customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        []
+      ]
+    },
+    "get_customer": {
+      "main": [
+        [
+          {
+            "node": "send_msg_customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "442baf02-f9d1-45e3-91e6-5d8adba0b73a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
+  },
+  "id": "ssgMniGwsRy0joA9",
+  "tags": []
+}
