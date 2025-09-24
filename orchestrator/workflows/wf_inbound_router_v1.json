@@ -867,7 +867,7 @@
     {
       "parameters": {
         "method": "PUT",
-        "url": "=https://supabase.devaw.xyz/storage/v1/object/payment-proofs/ {{ $('23_Get_Image').item.json.correlationId }}/{{ $now }}.png",
+        "url": "=https://supabase.devaw.xyz/storage/v1/object/payment-proofs/{{ $('23_Get_Image').item.json.correlationId }}/{{ Date.now() }}.png",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "supabaseApi",
         "sendBody": true,
@@ -1024,7 +1024,43 @@
     },
     {
       "parameters": {
-        "tableId": "payment_proofs"
+        "tableId": "payment_proofs",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "reservation_id",
+              "fieldValue": "={{ $('24a_GetPendingReservation').item.json.id }}"
+            },
+            {
+              "fieldId": "customer_id",
+              "fieldValue": "={{ $('24a_GetPendingReservation').item.json.customer_id }}"
+            },
+            {
+              "fieldId": "file_path",
+              "fieldValue": "={{ $('upload_image').item.json.Key }}"
+            },
+            {
+              "fieldId": "storage_object_id",
+              "fieldValue": "={{ $('upload_image').item.json.Id }}"
+            },
+            {
+              "fieldId": "ocr_text",
+              "fieldValue": "={{ $('is_receipt').item.json.raw_openai }}"
+            },
+            {
+              "fieldId": "amount_detected",
+              "fieldValue": "={{ $('is_receipt').item.json.extracted.amount }}"
+            },
+            {
+              "fieldId": "verification_status",
+              "fieldValue": "pending"
+            },
+            {
+              "fieldId": "verification_notes",
+              "fieldValue": "={{ $('is_receipt').item.json.extracted.reason }}"
+            }
+          ]
+        }
       },
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
@@ -1033,13 +1069,152 @@
         -368
       ],
       "id": "08388ac7-cbd9-47b6-ad64-989d5b3ca1ed",
-      "name": "Create a row",
+      "name": "Create_PaymentProof",
       "credentials": {
         "supabaseApi": {
           "id": "XFQBfZHnjGLvXT1V",
           "name": "Supabase VPS"
         }
       }
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "Agente_Whatsapp",
+        "remoteJid": "593963307963",
+        "messageText": "=[Reservas] Nuevo comprobante para revisar.\n\nComprobante: {{$json.proofLink.trim()}}\nCliente: {{$node[\"Create_PaymentProof\"].json[\"customer_id\"] || \"—\"}}\nMonto detectado: {{$node[\"Create_PaymentProof\"].json[\"amount_detected\"]}} {{$node[\"Create_PaymentProof\"].json[\"ocr_currency\"] || \"\"}}\n\nVer archivo: {{$node[\"Create_PaymentProof\"].json[\"file_signed_url\"] || $node[\"Create_PaymentProof\"].json[\"file_public_url\"] || \"no url\"}}\n\n✅ Confirmar: {{$json.confirm_link}}\n❌ Rechazar:  {{$json.reject_link}}\n\n(Enlace válido 24h)",
+        "options_message": {
+          "linkPreview": true
+        }
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        1488,
+        -368
+      ],
+      "id": "42addc0a-b177-460c-9c17-8dc3ad5839fd",
+      "name": "Enviar texto",
+      "credentials": {
+        "evolutionApi": {
+          "id": "L5nMVi2DIiSZj75z",
+          "name": "Evolution account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Genera token seguro (fallback si crypto.randomUUID no disponible)\nconst genToken = () => {\n  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();\n  return Date.now().toString(36) + Math.random().toString(36).slice(2);\n};\n\nconst paymentProofId = $json[\"id\"]; // id del payment_proofs creado\nconst adminId = 'admin_main'; // opcional: cambiar por dato real\nconst expiresAt = new Date(Date.now() + 24*60*60*1000).toISOString(); // 24h\n\nconst tokenConfirm = genToken();\nconst tokenReject  = genToken();\n\nreturn {\n  json: {\n    payment_proof_id: paymentProofId,\n    admin_id: adminId,\n    token_confirm: tokenConfirm,\n    token_reject: tokenReject,\n    expires_at: expiresAt\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        -368
+      ],
+      "id": "ecde7b00-cd04-4624-a811-c944d6aad77b",
+      "name": "Function - GenTokens"
+    },
+    {
+      "parameters": {
+        "tableId": "action_tokens",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "token",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.token_confirm }}"
+            },
+            {
+              "fieldId": "payment_proof_id",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.payment_proof_id }}"
+            },
+            {
+              "fieldId": "expires_at",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.expires_at }}"
+            },
+            {
+              "fieldId": "admin_id",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.admin_id }}"
+            },
+            {
+              "fieldId": "action",
+              "fieldValue": "confirm"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        928,
+        -368
+      ],
+      "id": "55122f18-6824-49d2-933b-bdc27844627e",
+      "name": "InsertTokenConfirm",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableId": "action_tokens",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "token",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.token_reject }}"
+            },
+            {
+              "fieldId": "payment_proof_id",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.payment_proof_id }}"
+            },
+            {
+              "fieldId": "expires_at",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.expires_at }}"
+            },
+            {
+              "fieldId": "admin_id",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.admin_id }}"
+            },
+            {
+              "fieldId": "action",
+              "fieldValue": "reject"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        -368
+      ],
+      "id": "8a4972e3-8fa5-4c5b-963b-8a08a2b174b5",
+      "name": "InsertTokenReject",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const base = 'https://n8n2.devaw.xyz'; // reemplaza con tu URL pública de n8n\nconst baseSupabase = 'https://supabase.devaw.xyz/storage/v1/object/public'\nconst confirmLink = `${base}/webhook/confirm-payment?token=${$('Function - GenTokens').item.json.token_confirm}`;\nconst rejectLink  = `${base}/webhook/reject-payment?token=${$('Function - GenTokens').item.json.token_reject}`;\nconst proofLink = `${baseSupabase}/${$('Create_PaymentProof').item.json.file_path}`.trim();\n\n// Puedes también incluir proof id en la URL si quieres redundancia:\n// `${base}/webhook/confirm-payment?token=${token}&proof=${$json.payment_proof_id}`\n\nreturn { json: { confirm_link: confirmLink, reject_link: rejectLink, payment_proof_id: $json.payment_proof_id, proofLink } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        -368
+      ],
+      "id": "e33421ff-9f2c-4d4f-bc50-13c2c4741da4",
+      "name": "Function - BuildLinks"
     }
   ],
   "pinData": {
@@ -1701,7 +1876,62 @@
       "main": [
         [
           {
-            "node": "Create a row",
+            "node": "Create_PaymentProof",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create_PaymentProof": {
+      "main": [
+        [
+          {
+            "node": "Function - GenTokens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Function - GenTokens": {
+      "main": [
+        [
+          {
+            "node": "InsertTokenConfirm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "InsertTokenConfirm": {
+      "main": [
+        [
+          {
+            "node": "InsertTokenReject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "InsertTokenReject": {
+      "main": [
+        [
+          {
+            "node": "Function - BuildLinks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Function - BuildLinks": {
+      "main": [
+        [
+          {
+            "node": "Enviar texto",
             "type": "main",
             "index": 0
           }
@@ -1717,7 +1947,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "4b64aa8f-83fa-4cea-a5b8-fba00cd92949",
+  "versionId": "faf8d68c-4bc2-47f3-9e06-19a44dd9fdab",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
