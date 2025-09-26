@@ -29,7 +29,7 @@
     },
     {
       "parameters": {
-        "jsCode": "/**\n * Función de normalización de teléfonos para n8n - Chatwoot Webhook\n * Nodo: 20_normalize_phone\n * Workflow: wf_inbound_router_v1\n * \n * Propósito:\n * - Extrae datos del webhook Chatwoot\n * - Filtra solo mensajes incoming (no outgoing)\n * - Normaliza número de teléfono a formato E.164\n * - Genera hash determinista para privacidad\n * - Crea correlation ID para trazabilidad\n * \n * CHANGELOG: \n * - Migrado de WhatsApp Cloud API a Chatwoot webhook\n * - Añadido filtrado de mensajes outgoing vs incoming\n * - Incluidos datos específicos de Chatwoot (conversationId, inboxId, etc.)\n */\n\n// Phone normalization and hash generation (n8n compatible)\n\n// Extract phone from Chatwoot payload\nconst payload = $input.all()[0].json;\nlet phone = '';\nlet contact = null;\nlet message = null;\nlet webhookType = 'unknown';\n\nconsole.log('DEBUG - Chatwoot Payload structure:', JSON.stringify(payload, null, 2));\n\n// Extract from Chatwoot webhook structure\nconst chatwootData = payload.body || payload; // Handle both wrapped and direct payload\n\n// STEP 1: Detect if this is an incoming message (from customer)\nif (chatwootData.message_type === 'incoming' && chatwootData.event === 'message_created') {\n  webhookType = 'incoming_message';\n  \n  // Extract sender info (customer)\n  contact = chatwootData.sender;\n  phone = contact?.phone_number || '';\n  \n  // Extract message info\n  message = {\n    id: chatwootData.id,\n    content: chatwootData.content,\n    content_type: chatwootData.content_type,\n    source_id: chatwootData.source_id,\n    created_at: chatwootData.created_at\n  };\n  \n} else if (chatwootData.message_type === 'outgoing') {\n  webhookType = 'outgoing_message';\n  console.log('OUTGOING MESSAGE detected - skipping processing');\n  \n} else {\n  webhookType = 'unknown';\n  console.log('UNKNOWN webhook event:', chatwootData.event, 'type:', chatwootData.message_type);\n}\n\nconsole.log('DEBUG - Webhook type:', webhookType);\nconsole.log('DEBUG - Extracted:', { phone, contact, message, webhookType });\n\n// STEP 2: Handle based on webhook type\nif (webhookType === 'outgoing_message') {\n  // OUTGOING MESSAGE - Return minimal data and flag to skip further processing\n  return {\n    originalPayload: payload,\n    webhookType: 'outgoing',\n    skipProcessing: true,\n    messageInfo: {\n      messageId: chatwootData.id,\n      content: chatwootData.content,\n      messageType: chatwootData.message_type\n    },\n    phoneE164: '',\n    phoneHashSha256: '',\n    correlationId: 'outgoing_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),\n    customerName: null,\n    messageContent: '',\n    messageId: null,\n    timestamp: new Date().toISOString()\n  };\n}\n\nif (webhookType !== 'incoming_message') {\n  // UNKNOWN TYPE - Return error data\n  return {\n    originalPayload: payload,\n    webhookType: webhookType,\n    skipProcessing: true,\n    error: 'Unknown webhook type - not an incoming message',\n    phoneE164: '',\n    phoneHashSha256: '',\n    correlationId: 'error_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),\n    customerName: null,\n    messageContent: '',\n    messageId: null,\n    timestamp: new Date().toISOString()\n  };\n}\n\n// STEP 3: Process INCOMING MESSAGE normally\n// Normalize to E.164 format\nfunction normalizeToE164(phoneNumber) {\n  if (!phoneNumber) return '';\n  \n  console.log('DEBUG - Normalizing phone:', phoneNumber);\n  \n  // Si ya tiene +, úsalo directamente\n  if (phoneNumber.startsWith('+')) {\n    return phoneNumber;\n  }\n  \n  // Si no tiene +, agrégalo\n  return '+' + phoneNumber;\n}\n\nconst phoneE164 = normalizeToE164(phone);\nconsole.log('DEBUG - Normalized phone:', phoneE164);\n\n// Simple hash function since crypto.createHash is not available in n8n\nfunction simpleHash(str) {\n  let hash = 0;\n  if (str.length === 0) return hash.toString();\n  for (let i = 0; i < str.length; i++) {\n    const char = str.charCodeAt(i);\n    hash = ((hash << 5) - hash) + char;\n    hash = hash & hash; // Convert to 32-bit integer\n  }\n  return Math.abs(hash).toString(16) + '_' + str.length;\n}\n\n// Use simple deterministic hash (not SHA-256 but consistent)\nconst phoneHashSha256 = simpleHash(phoneE164);\n\n// Generate correlation ID using timestamp and random\nconst correlationId = 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);\n\n// STEP 4: Return Chatwoot message data\nreturn {\n  originalPayload: payload,\n  webhookType: 'incoming_message',\n  skipProcessing: false,\n  phoneE164,\n  phoneHashSha256,\n  correlationId,\n  customerName: contact?.name || null,\n  customerEmail: contact?.email || null,\n  messageContent: message?.content || '',\n  messageId: message?.id || null,\n  messageSourceId: message?.source_id || null,\n  messageContentType: message?.content_type || 'text',\n  timestamp: new Date().toISOString(),\n  \n  // Chatwoot specific data\n  chatwootData: {\n    conversationId: chatwootData.conversation?.id || null,\n    inboxId: chatwootData.inbox?.id || null,\n    inboxName: chatwootData.inbox?.name || null,\n    accountId: chatwootData.account?.id || null,\n    contactId: contact?.id || null,\n    messageCreatedAt: message?.created_at || null,\n    conversationStatus: chatwootData.conversation?.status || null,\n    conversationLabels: chatwootData.conversation?.labels || []\n  }\n};\n"
+        "jsCode": "/**\n * Función de normalización de teléfonos para n8n - Chatwoot Webhook\n * Nodo: 20_normalize_phone\n * Workflow: wf_inbound_router_v1\n * \n * Propósito:\n * - Extrae datos del webhook Chatwoot\n * - Filtra solo mensajes incoming (no outgoing)\n * - Normaliza número de teléfono a formato E.164\n * - Genera hash determinista para privacidad\n * - Crea correlation ID para trazabilidad\n * \n * CHANGELOG: \n * - Migrado de WhatsApp Cloud API a Chatwoot webhook\n * - Añadido filtrado de mensajes outgoing vs incoming\n * - Incluidos datos específicos de Chatwoot (conversationId, inboxId, etc.)\n */\n\n// Phone normalization and hash generation (n8n compatible)\n\n// Extract phone from Chatwoot payload\nconst payload = $('10_WhatsApp_Trigger').all()[0].json;\nlet phone = '';\nlet contact = null;\nlet message = null;\nlet webhookType = 'unknown';\n\nconsole.log('DEBUG - Chatwoot Payload structure:', JSON.stringify(payload, null, 2));\n\n// Extract from Chatwoot webhook structure\nconst chatwootData = payload.body || payload; // Handle both wrapped and direct payload\n\n// STEP 1: Detect if this is an incoming message (from customer)\nif (chatwootData.message_type === 'incoming' && chatwootData.event === 'message_created') {\n  webhookType = 'incoming_message';\n  \n  // Extract sender info (customer)\n  contact = chatwootData.sender;\n  phone = contact?.phone_number || '';\n  \n  // Extract message info\n  message = {\n    id: chatwootData.id,\n    content: chatwootData.content,\n    content_type: chatwootData.content_type,\n    source_id: chatwootData.source_id,\n    created_at: chatwootData.created_at\n  };\n  \n} else if (chatwootData.message_type === 'outgoing') {\n  webhookType = 'outgoing_message';\n  console.log('OUTGOING MESSAGE detected - skipping processing');\n  \n} else {\n  webhookType = 'unknown';\n  console.log('UNKNOWN webhook event:', chatwootData.event, 'type:', chatwootData.message_type);\n}\n\nconsole.log('DEBUG - Webhook type:', webhookType);\nconsole.log('DEBUG - Extracted:', { phone, contact, message, webhookType });\n\n// STEP 2: Handle based on webhook type\nif (webhookType === 'outgoing_message') {\n  // OUTGOING MESSAGE - Return minimal data and flag to skip further processing\n  return {\n    originalPayload: payload,\n    webhookType: 'outgoing',\n    skipProcessing: true,\n    messageInfo: {\n      messageId: chatwootData.id,\n      content: chatwootData.content,\n      messageType: chatwootData.message_type\n    },\n    phoneE164: '',\n    phoneHashSha256: '',\n    correlationId: 'outgoing_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),\n    customerName: null,\n    messageContent: '',\n    messageId: null,\n    timestamp: new Date().toISOString()\n  };\n}\n\nif (webhookType !== 'incoming_message') {\n  // UNKNOWN TYPE - Return error data\n  return {\n    originalPayload: payload,\n    webhookType: webhookType,\n    skipProcessing: true,\n    error: 'Unknown webhook type - not an incoming message',\n    phoneE164: '',\n    phoneHashSha256: '',\n    correlationId: 'error_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),\n    customerName: null,\n    messageContent: '',\n    messageId: null,\n    timestamp: new Date().toISOString()\n  };\n}\n\n// STEP 3: Process INCOMING MESSAGE normally\n// Normalize to E.164 format\nfunction normalizeToE164(phoneNumber) {\n  if (!phoneNumber) return '';\n  \n  console.log('DEBUG - Normalizing phone:', phoneNumber);\n  \n  // Si ya tiene +, úsalo directamente\n  if (phoneNumber.startsWith('+')) {\n    return phoneNumber;\n  }\n  \n  // Si no tiene +, agrégalo\n  return '+' + phoneNumber;\n}\n\nconst phoneE164 = normalizeToE164(phone);\nconsole.log('DEBUG - Normalized phone:', phoneE164);\n\n// Simple hash function since crypto.createHash is not available in n8n\nfunction simpleHash(str) {\n  let hash = 0;\n  if (str.length === 0) return hash.toString();\n  for (let i = 0; i < str.length; i++) {\n    const char = str.charCodeAt(i);\n    hash = ((hash << 5) - hash) + char;\n    hash = hash & hash; // Convert to 32-bit integer\n  }\n  return Math.abs(hash).toString(16) + '_' + str.length;\n}\n\n// Use simple deterministic hash (not SHA-256 but consistent)\nconst phoneHashSha256 = simpleHash(phoneE164);\n\n// Generate correlation ID using timestamp and random\nconst correlationId = 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);\n\n// STEP 4: Return Chatwoot message data\nreturn {\n  originalPayload: payload,\n  webhookType: 'incoming_message',\n  skipProcessing: false,\n  phoneE164,\n  phoneHashSha256,\n  correlationId,\n  customerName: contact?.name || null,\n  customerEmail: contact?.email || null,\n  messageContent: message?.content || '',\n  messageId: message?.id || null,\n  messageSourceId: message?.source_id || null,\n  messageContentType: message?.content_type || 'text',\n  timestamp: new Date().toISOString(),\n  \n  // Chatwoot specific data\n  chatwootData: {\n    conversationId: chatwootData.conversation?.id || null,\n    inboxId: chatwootData.inbox?.id || null,\n    inboxName: chatwootData.inbox?.name || null,\n    accountId: chatwootData.account?.id || null,\n    contactId: contact?.id || null,\n    messageCreatedAt: message?.created_at || null,\n    conversationStatus: chatwootData.conversation?.status || null,\n    conversationLabels: chatwootData.conversation?.labels || []\n  }\n};\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -403,7 +403,7 @@
           "conditions": [
             {
               "id": "f2877abe-9567-4eca-985d-daddba0d8b50",
-              "leftValue": "={{ $json.body.message_type }}",
+              "leftValue": "={{ $('10_WhatsApp_Trigger').item.json.body.message_type }}",
               "rightValue": "incoming",
               "operator": {
                 "type": "string",
@@ -413,11 +413,21 @@
             },
             {
               "id": "b0416b73-4513-454a-a810-4b9be45c90c4",
-              "leftValue": "={{ $json.body.conversation.messages[0].sender.custom_attributes.bot }}",
+              "leftValue": "={{ $('10_WhatsApp_Trigger').item.json.body.conversation.messages[0].sender.custom_attributes.bot }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
                 "operation": "false",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "bb9babec-ec19-4a32-94f0-8c837496a819",
+              "leftValue": "={{ $('GetProiderByPhone').item.json }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "empty",
                 "singleValue": true
               }
             }
@@ -433,7 +443,8 @@
         16
       ],
       "id": "22621988-f95a-4911-b742-09a6dc59c6de",
-      "name": "validated"
+      "name": "validated",
+      "alwaysOutputData": false
     },
     {
       "parameters": {
@@ -518,7 +529,7 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        -2160,
+        -2432,
         16
       ],
       "id": "d07ce11b-e02d-4401-9956-38c3aaade34f",
@@ -929,29 +940,6 @@
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
-              "name": "content",
-              "value": "=Comprobante detectado ✅\n\n- URL original: {{ $('is_receipt').item.json.payload.proof_url }}\n- ID en storage (Supabase): {{ $json.Id }}\n- Key en storage: {{ $json.Key }}\n- Texto/resultado LLM (raw): {{ $('is_receipt').item.json.raw_openai }}\n\nDatos extraídos (si están disponibles):\n- Monto: {{ $('is_receipt').item.json.parsed?.amount || $('is_receipt').item.json.amount || 'desconocido' }}\n- Moneda: {{ $('is_receipt').item.json.parsed?.currency || 'desconocida' }}\n- Fecha: {{ $('is_receipt').item.json.parsed?.date || 'desconocida' }}\n- Pagador: {{ $('is_receipt').item.json.parsed?.payer_name || 'desconocido' }}\n- Confianza: {{ $('is_receipt').item.json.parsed?.confidence || 'n/a' }}\n- Rule score (heurística): {{ $('is_receipt').item.json.rule_score || 'n/a' }}\n\nAcción propuesta:\n- Vincular este comprobante a la reserva pendiente del cliente. Buscar la última reserva con estado pendiente de pago.",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        48,
-        -160
-      ],
-      "id": "82117fd6-d42a-4386-99da-178f31822a12",
-      "name": "25_Image_Content1"
-    },
-    {
-      "parameters": {
         "method": "POST",
         "url": "https://supabase.devaw.xyz/rest/v1/rpc/get_pending_reservations_by_phonehash",
         "authentication": "predefinedCredentialType",
@@ -974,8 +962,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        96,
-        -352
+        48,
+        -544
       ],
       "id": "8ebab632-bc4a-4d80-b014-d777ca39b0a6",
       "name": "24a_GetPendingReservation",
@@ -1015,8 +1003,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        304,
-        -352
+        256,
+        -544
       ],
       "id": "5bb031a9-a154-4176-b453-a3d870649d1d",
       "name": "If - exist reservation",
@@ -1065,8 +1053,8 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        512,
-        -368
+        464,
+        -560
       ],
       "id": "08388ac7-cbd9-47b6-ad64-989d5b3ca1ed",
       "name": "Create_PaymentProof",
@@ -1090,8 +1078,8 @@
       "type": "n8n-nodes-evolution-api.evolutionApi",
       "typeVersion": 1,
       "position": [
-        1488,
-        -368
+        1440,
+        -560
       ],
       "id": "42addc0a-b177-460c-9c17-8dc3ad5839fd",
       "name": "Enviar texto",
@@ -1110,8 +1098,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        720,
-        -368
+        672,
+        -560
       ],
       "id": "ecde7b00-cd04-4624-a811-c944d6aad77b",
       "name": "Function - GenTokens"
@@ -1147,8 +1135,8 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        928,
-        -368
+        880,
+        -560
       ],
       "id": "55122f18-6824-49d2-933b-bdc27844627e",
       "name": "InsertTokenConfirm",
@@ -1190,8 +1178,8 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        1104,
-        -368
+        1056,
+        -560
       ],
       "id": "8a4972e3-8fa5-4c5b-963b-8a08a2b174b5",
       "name": "InsertTokenReject",
@@ -1210,11 +1198,80 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1312,
-        -368
+        1264,
+        -560
       ],
       "id": "e33421ff-9f2c-4d4f-bc50-13c2c4741da4",
       "name": "Function - BuildLinks"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
+              "name": "content",
+              "value": "=El cliente ha enviando una imagen no válida, se espera que solo envie comprobantes de pago. Responder adecuadamente",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        208,
+        -304
+      ],
+      "id": "f8463525-f711-41b5-ba8b-1cf3f7bd5f05",
+      "name": "25_Image_Content_Invalid"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
+              "name": "content",
+              "value": "=Comprobante detectado ✅\n\n- URL original: {{ $('is_receipt').item.json.payload.proof_url }}\n- ID en storage (Supabase): {{ $json.Id }}\n- Key en storage: {{ $json.Key }}\n- Texto/resultado LLM (raw): {{ $('is_receipt').item.json.raw_openai }}\n\nDatos extraídos (si están disponibles):\n- Monto: {{ $('is_receipt').item.json.parsed?.amount || $('is_receipt').item.json.amount || 'desconocido' }}\n- Moneda: {{ $('is_receipt').item.json.parsed?.currency || 'desconocida' }}\n- Fecha: {{ $('is_receipt').item.json.parsed?.date || 'desconocida' }}\n- Pagador: {{ $('is_receipt').item.json.parsed?.payer_name || 'desconocido' }}\n- Confianza: {{ $('is_receipt').item.json.parsed?.confidence || 'n/a' }}\n- Rule score (heurística): {{ $('is_receipt').item.json.rule_score || 'n/a' }}\n\nAcción propuesta:\n- Avisar al usuario que en breve se verificará el comprobante enviado y se le avisará cuando se haya confirmado o rechazado",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        512,
+        -288
+      ],
+      "id": "82117fd6-d42a-4386-99da-178f31822a12",
+      "name": "25_Image_Content_Revision"
+    },
+    {
+      "parameters": {
+        "url": "=https://supabase.devaw.xyz/rest/v1/providers?select=id,name&contact_info->>phone=eq.%2B{{ $json.body.conversation.contact_inbox.source_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2192,
+        16
+      ],
+      "id": "76970259-3810-4192-832f-55c2cdfdaa62",
+      "name": "GetProiderByPhone",
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
     }
   ],
   "pinData": {
@@ -1663,7 +1720,7 @@
       "main": [
         [
           {
-            "node": "validated",
+            "node": "GetProiderByPhone",
             "type": "main",
             "index": 0
           }
@@ -1816,11 +1873,6 @@
       "main": [
         [
           {
-            "node": "25_Image_Content1",
-            "type": "main",
-            "index": 0
-          },
-          {
             "node": "24a_GetPendingReservation",
             "type": "main",
             "index": 0
@@ -1833,17 +1885,6 @@
         [
           {
             "node": "upload_image",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "25_Image_Content1": {
-      "main": [
-        [
-          {
-            "node": "Unified",
             "type": "main",
             "index": 0
           }
@@ -1877,6 +1918,13 @@
         [
           {
             "node": "Create_PaymentProof",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "25_Image_Content_Invalid",
             "type": "main",
             "index": 0
           }
@@ -1937,6 +1985,50 @@
           }
         ]
       ]
+    },
+    "Enviar texto": {
+      "main": [
+        [
+          {
+            "node": "25_Image_Content_Revision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "25_Image_Content_Invalid": {
+      "main": [
+        [
+          {
+            "node": "Unified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "25_Image_Content_Revision": {
+      "main": [
+        [
+          {
+            "node": "Unified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetProiderByPhone": {
+      "main": [
+        [
+          {
+            "node": "validated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -1947,7 +2039,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "faf8d68c-4bc2-47f3-9e06-19a44dd9fdab",
+  "versionId": "4fac4e1f-1d99-4142-b4ca-577c7352c6f4",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"

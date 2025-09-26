@@ -1,0 +1,158 @@
+{
+  "name": "wf_notify_provider_whatsapp_v1",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "activity_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -160,
+        -16
+      ],
+      "id": "b90ffb2b-4e6a-4581-add1-eac844ee931d",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "providers",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.provider_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -16
+      ],
+      "id": "c9733594-7a40-43c4-8cab-609f3adc6b65",
+      "name": "get_provider",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "activities",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.activity_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        48,
+        -16
+      ],
+      "id": "7b7a9531-9153-4ab5-b334-6e3c3c40a92b",
+      "name": "get_activity",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "Agente_Whatsapp",
+        "remoteJid": "={{ $json.contact_info.phone }}",
+        "messageText": "=Consulta al proveedor",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        448,
+        -16
+      ],
+      "id": "81699476-006b-4a3c-9409-fe96de08baf3",
+      "name": "send_msg_proveedor",
+      "credentials": {
+        "evolutionApi": {
+          "id": "L5nMVi2DIiSZj75z",
+          "name": "Evolution account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "activity_id": "ACT_381f9bea461d45be8c9d95fde2bfa12d"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "get_activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_activity": {
+      "main": [
+        [
+          {
+            "node": "get_provider",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_provider": {
+      "main": [
+        [
+          {
+            "node": "send_msg_proveedor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5d21450a-6622-4efc-b45f-533996d92830",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
+  },
+  "id": "DhfKlrt1SkjnUSxY",
+  "tags": []
+}
