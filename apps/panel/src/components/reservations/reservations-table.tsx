@@ -22,7 +22,15 @@ import {
   Calendar,
   Eye,
   Edit,
+  Loader2,
+  AlertCircle,
+  User,
+  Building2,
 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { useDebounce } from '@/lib/hooks/use-debounce'
+import { useReservations } from '@/lib/api/reservations'
+import type { Reservation, ReservationFilters, SortParams } from '@/types/reservations'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -52,18 +60,8 @@ import {
 } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-
-// Mock data type - will be replaced with actual types from shared-types
-interface Reservation {
-  id: string
-  customer_phone_hash: string
-  customer_name?: string
-  status: 'pending' | 'awaiting_payment' | 'confirmed' | 'cancelled'
-  amount: number
-  activity_date: string
-  created_at: string
-  payment_status?: 'pending' | 'paid' | 'failed'
-}
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Skeleton } from '@/components/ui/skeleton'
 
 // Mock data for development
 const mockReservations: Reservation[] = [

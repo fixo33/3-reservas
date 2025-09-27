@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
-import { ReservationDetail } from '@/components/reservations/reservation-detail'
+import { EnhancedReservationDetail } from '@/components/reservations/enhanced-reservation-detail'
 import { Button } from '@/components/ui/button'
 import { ConditionalRender } from '@/components/auth/protected-route'
 
@@ -47,10 +47,9 @@ export default function ReservationDetailPage({ params }: ReservationDetailPageP
           </div>
         }
       >
-        <ReservationDetail
+        <EnhancedReservationDetail
           reservationId={params.id}
           onEdit={handleEdit}
-          onUpdateStatus={handleUpdateStatus}
         />
       </ConditionalRender>
     </div>

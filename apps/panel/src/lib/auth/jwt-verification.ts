@@ -128,6 +128,7 @@ export function isJWTExpired(token: string): boolean {
 
 /**
  * Extract user role from JWT token
+ * Returns null if no explicit role is found - no default fallback for security
  */
 export function extractUserRoleFromJWT(token: string): string | null {
   try {
@@ -139,7 +140,7 @@ export function extractUserRoleFromJWT(token: string): string | null {
     }
 
     const payload = JSON.parse(atob(parts[1]))
-    return payload.user_metadata?.role || payload.app_metadata?.role || 'agent'
+    return payload.user_metadata?.role || payload.app_metadata?.role || null
   } catch {
     return null
   }

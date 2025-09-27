@@ -18,6 +18,8 @@ import {
 } from 'lucide-react'
 
 import { useAuthStore } from '@/stores/auth'
+import { NotificationBell } from '@/components/notifications/notification-bell'
+import { useNotificationIntegration } from '@/lib/hooks/use-notification-integration'
 import {
   Sidebar,
   SidebarContent,
@@ -47,7 +49,9 @@ import { ModeToggle } from '@/components/shared/mode-toggle'
 const navigation = [
   { name: 'Dashboard', href: '/', icon: Home },
   { name: 'Reservas', href: '/reservations', icon: Calendar },
-  { name: 'Pagos', href: '/payments', icon: CreditCard },
+  { name: 'Pagos', href: '/payments', icon: CreditCard, subItems: [
+    { name: 'Revisión de Pagos', href: '/payments/review' }
+  ]},
   { name: 'Clientes', href: '/customers', icon: Users },
   { name: 'Proveedores', href: '/providers', icon: Building2 },
   { name: 'Actividades', href: '/activities', icon: Activity },
@@ -63,20 +67,38 @@ interface DashboardLayoutProps {
 function getBreadcrumbItems(pathname: string) {
   const segments = pathname.split('/').filter(Boolean)
   const items = [{ name: 'Dashboard', href: '/' }]
-  
+
   let currentPath = ''
   segments.forEach((segment) => {
     currentPath += `/${segment}`
     const navItem = navigation.find(item => item.href === currentPath)
+
     if (navItem) {
       items.push({ name: navItem.name, href: currentPath })
     } else {
-      // Capitalize first letter for dynamic segments
-      const name = segment.charAt(0).toUpperCase() + segment.slice(1)
-      items.push({ name, href: currentPath })
+      // Check for sub-items in navigation
+      const parentNavItem = navigation.find(item =>
+        item.subItems?.some(subItem => subItem.href === currentPath)
+      )
+
+      if (parentNavItem) {
+        const subItem = parentNavItem.subItems?.find(subItem => subItem.href === currentPath)
+        if (subItem) {
+          // Add parent if not already added
+          const parentPath = `/${segments[0]}`
+          if (!items.some(item => item.href === parentPath)) {
+            items.push({ name: parentNavItem.name, href: parentPath })
+          }
+          items.push({ name: subItem.name, href: currentPath })
+        }
+      } else {
+        // Capitalize first letter for dynamic segments
+        const name = segment.charAt(0).toUpperCase() + segment.slice(1)
+        items.push({ name, href: currentPath })
+      }
     }
   })
-  
+
   return items
 }
 
@@ -84,6 +106,14 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { user, signOut } = useAuthStore()
   const pathname = usePathname()
   const breadcrumbItems = getBreadcrumbItems(pathname)
+
+  // Notification integration
+  const {
+    notifications,
+    handleMarkAsRead,
+    handleMarkAllAsRead,
+    handleNavigateToEntity
+  } = useNotificationIntegration()
 
   return (
     <SidebarProvider>
@@ -171,6 +201,12 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           
           <div className="ml-auto px-4">
             <div className="flex items-center gap-3">
+              <NotificationBell
+                notifications={notifications}
+                onMarkAsRead={handleMarkAsRead}
+                onMarkAllAsRead={handleMarkAllAsRead}
+                onNavigateToEntity={handleNavigateToEntity}
+              />
               <ModeToggle />
               <div className="text-sm text-muted-foreground">
                 Panel de Reservas

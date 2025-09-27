@@ -65,11 +65,23 @@ export async function middleware(req: NextRequest) {
         }
       }
 
+      // Extract user role safely without fallbacks
+      const userRole = extractUserRoleFromJWT(authToken)
+
+      // Block access if no valid role is found
+      if (!userRole) {
+        console.error('No valid role found in JWT token')
+        const redirectUrl = new URL('/auth/login', req.url)
+        redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
+        redirectUrl.searchParams.set('error', 'invalid_role')
+        return NextResponse.redirect(redirectUrl)
+      }
+
       // Add user info to headers for downstream processing
       const response = NextResponse.next()
       response.headers.set('x-user-id', verification.payload?.sub || '')
       response.headers.set('x-user-email', verification.payload?.email || '')
-      response.headers.set('x-user-role', extractUserRoleFromJWT(authToken) || 'agent')
+      response.headers.set('x-user-role', userRole)
 
       return response
 

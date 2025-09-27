@@ -1,6 +1,6 @@
 'use client'
 
-import { ReservationsTable } from '@/components/reservations/reservations-table'
+import { ReservationsListPage } from '@/components/reservations/reservations-list'
 import { ConditionalRender } from '@/components/auth/protected-route'
 
 export default function ReservationsPage() {
@@ -23,7 +23,7 @@ export default function ReservationsPage() {
           </div>
         }
       >
-        <ReservationsTable />
+        <ReservationsListPage />
       </ConditionalRender>
     </div>
   )
