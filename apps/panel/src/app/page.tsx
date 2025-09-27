@@ -1,17 +1,14 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/stores/auth'
 import { LoginForm } from '@/components/auth/login-form'
-import { Header } from '@/components/layout/header'
-import { Sidebar } from '@/components/layout/sidebar'
+import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Calendar, CreditCard, Users, TrendingUp } from 'lucide-react'
 
 export default function HomePage() {
   const { user, loading, initialize } = useAuthStore()
-  const router = useRouter()
 
   useEffect(() => {
     initialize()
@@ -33,12 +30,8 @@ export default function HomePage() {
   }
 
   return (
-    <div className="flex h-screen bg-gray-100">
-      <Sidebar />
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <Header />
-        <main className="flex-1 overflow-y-auto p-6">
-          <div className="max-w-7xl mx-auto">
+    <DashboardLayout>
+      <div className="max-w-7xl mx-auto w-full">
             <div className="mb-8">
               <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
               <p className="text-gray-600">Resumen general del sistema de reservas</p>
@@ -174,9 +167,7 @@ export default function HomePage() {
                 </CardContent>
               </Card>
             </div>
-          </div>
-        </main>
       </div>
-    </div>
+    </DashboardLayout>
   )
 }
