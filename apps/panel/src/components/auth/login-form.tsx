@@ -46,7 +46,7 @@ export function LoginForm() {
       } else {
         router.push('/')
       }
-    } catch (err) {
+    } catch {
       setError('Error inesperado al iniciar sesión')
     } finally {
       setLoading(false)
