@@ -1,6 +1,7 @@
 // Core types
 export * from './entities';
 export * from './enums';
+export * from './auth.types';
 
 // Common utility types
 export interface ApiResponse<T = any> {

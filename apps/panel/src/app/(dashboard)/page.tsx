@@ -1,40 +1,21 @@
 'use client'
 
-import { useEffect } from 'react'
-import { useAuthStore } from '@/stores/auth'
-import { LoginForm } from '@/components/auth/login-form'
-import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Calendar, CreditCard, Users, TrendingUp } from 'lucide-react'
+import { useUserProfile, usePermissionCheck } from '@/lib/auth/hooks'
+import { ConditionalRender } from '@/components/auth/protected-route'
 
 export default function HomePage() {
-  const { user, loading, initialize } = useAuthStore()
-
-  useEffect(() => {
-    initialize()
-  }, [initialize])
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="text-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Cargando...</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (!user) {
-    return <LoginForm />
-  }
+  const userProfile = useUserProfile()
+  const { } = usePermissionCheck()
 
   return (
-    <DashboardLayout>
-      <div className="max-w-7xl mx-auto w-full">
+    <div className="max-w-7xl mx-auto w-full">
             <div className="mb-8">
-              <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-              <p className="text-gray-600">Resumen general del sistema de reservas</p>
+              <h1 className="text-3xl font-bold">Dashboard</h1>
+              <p className="text-muted-foreground">
+                Bienvenido de vuelta, {userProfile?.firstName || userProfile?.email}
+              </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
@@ -166,8 +147,26 @@ export default function HomePage() {
                   </div>
                 </CardContent>
               </Card>
+              {/* Role-based information card */}
+              <ConditionalRender requiredRole="admin">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      Admin Panel
+                    </CardTitle>
+                    <div className="flex items-center text-blue-600">
+                      <div className="w-2 h-2 bg-blue-600 rounded-full mr-2"></div>
+                      Administrador
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-xs text-muted-foreground">
+                      Acceso completo al sistema
+                    </p>
+                  </CardContent>
+                </Card>
+              </ConditionalRender>
             </div>
       </div>
-    </DashboardLayout>
   )
 }
