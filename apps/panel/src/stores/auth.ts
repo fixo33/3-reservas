@@ -14,7 +14,7 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set, get) => ({
+    (set, _get) => ({
       user: null,
       session: null,
       loading: true,
@@ -37,7 +37,7 @@ export const useAuthStore = create<AuthState>()(
           })
 
           return {}
-        } catch (error) {
+        } catch (_error) {
           return { error: 'An unexpected error occurred' }
         }
       },
@@ -65,7 +65,7 @@ export const useAuthStore = create<AuthState>()(
               loading: false
             })
           })
-        } catch (error) {
+        } catch (_error) {
           set({ loading: false })
         }
       },
