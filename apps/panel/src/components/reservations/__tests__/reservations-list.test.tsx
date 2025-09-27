@@ -185,10 +185,11 @@ describe('ReservationsListPage', () => {
     const user = userEvent.setup()
     renderWithProviders(<ReservationsListPage />)
 
-    const statusFilter = screen.getByRole('button', { name: /estado/i })
+    // Updated to work with Select component instead of DropdownMenu
+    const statusFilter = screen.getByRole('combobox', { name: /estado/i })
     await user.click(statusFilter)
 
-    const confirmedOption = screen.getByRole('menuitemcheckbox', { name: /confirmado/i })
+    const confirmedOption = screen.getByRole('option', { name: /confirmado/i })
     await user.click(confirmedOption)
 
     expect(useReservations).toHaveBeenCalledWith(
@@ -325,10 +326,11 @@ describe('ReservationsListPage', () => {
     const user = userEvent.setup()
     renderWithProviders(<ReservationsListPage />)
 
-    const providerFilter = screen.getByRole('button', { name: /proveedor/i })
+    // Updated to work with Select component
+    const providerFilter = screen.getByRole('combobox', { name: /proveedor/i })
     await user.click(providerFilter)
 
-    const providerOption = screen.getByText('Proveedor A')
+    const providerOption = screen.getByRole('option', { name: /proveedor a/i })
     await user.click(providerOption)
 
     expect(useReservations).toHaveBeenCalledWith(

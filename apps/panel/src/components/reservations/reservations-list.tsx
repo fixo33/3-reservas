@@ -482,12 +482,15 @@ const ReservationsListPage = React.memo(function ReservationsListPage() {
             </Select>
 
             {/* Provider Filter */}
-            <Select value={providerFilter} onValueChange={setProviderFilter}>
+            <Select
+              value={providerFilter || 'all'}
+              onValueChange={(value) => setProviderFilter(value === 'all' ? '' : value)}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Proveedor" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Todos los proveedores</SelectItem>
+                <SelectItem value="all">Todos los proveedores</SelectItem>
                 {providerOptions.map((provider) => (
                   <SelectItem key={provider.id} value={provider.id}>
                     {provider.name}

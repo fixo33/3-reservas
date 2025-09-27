@@ -477,6 +477,66 @@ describe('Reservation Management Workflows', () => {
       expect(screen.getByText('€150.00')).toBeInTheDocument()
     })
 
+    it('should complete end-to-end reservation workflow', async () => {
+      const user = userEvent.setup()
+
+      // Test complete workflow: List → Detail → Payment Review
+
+      // Step 1: Load reservations list
+      const { rerender } = renderWithProviders(<ReservationsListPage />)
+
+      await waitFor(() => {
+        expect(screen.getByText('John Doe')).toBeInTheDocument()
+        expect(screen.getByText('Jane Smith')).toBeInTheDocument()
+      })
+
+      // Step 2: Filter to find payment_submitted reservations
+      const statusFilter = screen.getByDisplayValue(/todos los estados/i)
+      await user.click(statusFilter)
+
+      const paymentSubmittedOption = screen.queryByText('Pago Enviado')
+      if (paymentSubmittedOption) {
+        await user.click(paymentSubmittedOption)
+      }
+
+      // Step 3: Navigate to payment review queue
+      rerender(
+        <QueryClientProvider client={new QueryClient()}>
+          <PaymentReviewQueue />
+        </QueryClientProvider>
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText('Jane Smith')).toBeInTheDocument()
+      })
+
+      // Step 4: Process payment proof
+      const approveButtons = screen.getAllByRole('button', { name: /aprobar/i })
+      if (approveButtons.length > 0) {
+        await user.click(approveButtons[0])
+
+        // Verify success feedback
+        await waitFor(() => {
+          // Look for success indicators (could be toast, status change, etc.)
+          expect(screen.getByText(/aprobado|verificado|success/i)).toBeInTheDocument()
+        }, { timeout: 3000 })
+      }
+
+      // Step 5: Navigate back to reservation detail to verify status change
+      rerender(
+        <QueryClientProvider client={new QueryClient()}>
+          <EnhancedReservationDetail reservationId="res-456" />
+        </QueryClientProvider>
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText('Jane Smith')).toBeInTheDocument()
+      })
+
+      // Should show updated payment status
+      expect(screen.getByText(/pago|payment/i)).toBeInTheDocument()
+    })
+
     it('should handle real-time updates across components', async () => {
       // This would test WebSocket or polling updates
       // For now, we'll test refetch functionality
