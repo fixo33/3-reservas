@@ -346,7 +346,7 @@ function PaymentImageViewer({ proofId, proof, onVerify, isUpdating }: PaymentIma
   )
 }
 
-export function PaymentReviewQueue() {
+const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
   const router = useRouter()
 
   // Notification integration
@@ -1015,4 +1015,6 @@ export function PaymentReviewQueue() {
       </CardContent>
     </Card>
   )
-}
+})
+
+export { PaymentReviewQueue }

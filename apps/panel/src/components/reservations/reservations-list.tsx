@@ -29,6 +29,7 @@ import {
 import { useRouter } from 'next/navigation'
 import { useDebounce } from '@/lib/hooks/use-debounce'
 import { useReservations } from '@/lib/api/reservations'
+import { useComponentPerformance } from '@/lib/performance/monitor'
 import type { Reservation, ReservationFilters, SortParams } from '@/types/reservations'
 
 import { Button } from '@/components/ui/button'
@@ -87,8 +88,9 @@ const providerOptions = [
   { id: 'provider-3', name: 'Proveedor C' },
 ]
 
-export function ReservationsListPage() {
+const ReservationsListPage = React.memo(function ReservationsListPage() {
   const router = useRouter()
+  const { trackAction, trackAsyncAction } = useComponentPerformance('ReservationsListPage')
 
   // Filter states
   const [customerSearch, setCustomerSearch] = React.useState('')
@@ -109,7 +111,7 @@ export function ReservationsListPage() {
   // Debounce search input
   const debouncedCustomerSearch = useDebounce(customerSearch, 300)
 
-  // Convert TanStack Table sorting to API format
+  // Convert TanStack Table sorting to API format - memoized for performance
   const sortParams: SortParams = React.useMemo(() => {
     if (sorting.length === 0) {
       return { field: 'created_at', direction: 'desc' }
@@ -121,7 +123,7 @@ export function ReservationsListPage() {
     }
   }, [sorting])
 
-  // Build filters for API
+  // Build filters for API - memoized for performance
   const filters: ReservationFilters = React.useMemo(() => {
     const apiFilters: ReservationFilters = {}
 
@@ -703,4 +705,6 @@ export function ReservationsListPage() {
       </CardContent>
     </Card>
   )
-}
+})
+
+export { ReservationsListPage }

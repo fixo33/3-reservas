@@ -141,7 +141,7 @@ interface EnhancedReservationDetailProps {
   onEdit?: () => void
 }
 
-export function EnhancedReservationDetail({
+const EnhancedReservationDetail = React.memo(function EnhancedReservationDetail({
   reservationId,
   onEdit,
 }: EnhancedReservationDetailProps) {
@@ -756,4 +756,6 @@ function ReservationDetailSkeleton() {
       </Card>
     </div>
   )
-}
+})
+
+export { EnhancedReservationDetail }
