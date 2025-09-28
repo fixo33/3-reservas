@@ -57,7 +57,7 @@ const navigation = [
   { name: 'Actividades', href: '/activities', icon: Activity },
   { name: 'Conversaciones', href: '/conversations', icon: MessageSquare },
   { name: 'Reportes', href: '/reports', icon: BarChart3 },
-  { name: 'Configuración', href: '/settings', icon: Settings },
+  { name: 'Configuración', href: '/configuration', icon: Settings },
 ]
 
 interface DashboardLayoutProps {
