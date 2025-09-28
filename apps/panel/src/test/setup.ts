@@ -7,6 +7,12 @@ Object.defineProperty(process, 'env', {
     NODE_ENV: 'test',
     NEXT_PUBLIC_SUPABASE_URL: 'https://test.supabase.co',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-anon-key',
+    NEXT_PUBLIC_CHATWOOT_URL: 'https://test-chatwoot.example.com',
+    NEXT_PUBLIC_CHATWOOT_ACCOUNT_ID: 'test-account',
+    CHATWOOT_ACCESS_TOKEN: 'test-token',
+    NEXT_PUBLIC_CHATWOOT_ENABLE_POSTMESSAGE: 'true',
+    CHATWOOT_AUTH_METHOD: 'basic',
+    CHATWOOT_TIMEOUT: '30000',
   },
 })
 
