@@ -31,24 +31,21 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = (exceptionResponse as any).message || exception.message;
         details = (exceptionResponse as any).details || null;
       } else {
-        message = exceptionResponse as string;
+        message = exceptionResponse;
       }
     } else if (exception instanceof Error) {
       message = exception.message;
     }
 
     // Log error with correlation ID
-    this.logger.error(
-      `HTTP ${status} Error: ${message}`,
-      {
-        correlationId,
-        url: request.url,
-        method: request.method,
-        userAgent: request.headers['user-agent'],
-        ip: request.ip,
-        stack: exception instanceof Error ? exception.stack : undefined,
-      }
-    );
+    this.logger.error(`HTTP ${status} Error: ${message}`, {
+      correlationId,
+      url: request.url,
+      method: request.method,
+      userAgent: request.headers['user-agent'],
+      ip: request.ip,
+      stack: exception instanceof Error ? exception.stack : undefined,
+    });
 
     const errorResponse = {
       success: false,

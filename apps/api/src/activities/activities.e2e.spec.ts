@@ -68,7 +68,7 @@ describe('Activities (e2e)', () => {
         base_price_cents: 5000000,
         currency: 'COP',
         capacity: 10,
-        status: 'draft'
+        status: 'draft',
       };
 
       const mockActivity = {
@@ -81,8 +81,8 @@ describe('Activities (e2e)', () => {
           name: 'Proveedor de Prueba',
           contact_email: 'test@provider.com',
           created_at: '2025-01-01T00:00:00Z',
-          updated_at: '2025-01-01T00:00:00Z'
-        }
+          updated_at: '2025-01-01T00:00:00Z',
+        },
       };
 
       // Mock provider check
@@ -91,10 +91,10 @@ describe('Activities (e2e)', () => {
           eq: jest.fn(() => ({
             single: jest.fn().mockResolvedValue({
               data: { id: '01JBRS1234567890ABCDEFGHIK' },
-              error: null
-            })
-          }))
-        }))
+              error: null,
+            }),
+          })),
+        })),
       });
 
       // Mock activity creation
@@ -103,10 +103,10 @@ describe('Activities (e2e)', () => {
           select: jest.fn(() => ({
             single: jest.fn().mockResolvedValue({
               data: mockActivity,
-              error: null
-            })
-          }))
-        }))
+              error: null,
+            }),
+          })),
+        })),
       });
 
       const response = await request(app.getHttpServer())
@@ -123,7 +123,7 @@ describe('Activities (e2e)', () => {
         provider_id: '01JBRS1234567890ABCDEFGHIK',
         // title missing
         base_price_cents: 0, // invalid (must be > 0)
-        capacity: 0 // invalid (must be >= 1)
+        capacity: 0, // invalid (must be >= 1)
       };
 
       await request(app.getHttpServer())
@@ -145,9 +145,9 @@ describe('Activities (e2e)', () => {
           status: 'active',
           provider: {
             id: '01JBRS1234567890ABCDEFGHIK',
-            name: 'Proveedor 1'
-          }
-        }
+            name: 'Proveedor 1',
+          },
+        },
       ];
 
       mockSupabaseClient.from.mockReturnValue({
@@ -158,12 +158,12 @@ describe('Activities (e2e)', () => {
                 range: jest.fn().mockResolvedValue({
                   data: mockActivities,
                   error: null,
-                  count: 1
-                })
-              }))
-            }))
-          }))
-        }))
+                  count: 1,
+                }),
+              })),
+            })),
+          })),
+        })),
       });
 
       const response = await request(app.getHttpServer())
@@ -184,11 +184,11 @@ describe('Activities (e2e)', () => {
               range: jest.fn().mockResolvedValue({
                 data: [],
                 error: null,
-                count: 0
-              })
-            }))
-          }))
-        }))
+                count: 0,
+              }),
+            })),
+          })),
+        })),
       });
 
       await request(app.getHttpServer())
@@ -197,7 +197,7 @@ describe('Activities (e2e)', () => {
         .expect(200);
 
       expect(mockSupabaseClient.from().select().or).toHaveBeenCalledWith(
-        'title.ilike.%snorkel%,description.ilike.%snorkel%'
+        'title.ilike.%snorkel%,description.ilike.%snorkel%',
       );
     });
   });
@@ -209,8 +209,8 @@ describe('Activities (e2e)', () => {
         title: 'Actividad de Prueba',
         provider: {
           id: '01JBRS1234567890ABCDEFGHIK',
-          name: 'Proveedor de Prueba'
-        }
+          name: 'Proveedor de Prueba',
+        },
       };
 
       mockSupabaseClient.from.mockReturnValue({
@@ -218,10 +218,10 @@ describe('Activities (e2e)', () => {
           eq: jest.fn(() => ({
             single: jest.fn().mockResolvedValue({
               data: mockActivity,
-              error: null
-            })
-          }))
-        }))
+              error: null,
+            }),
+          })),
+        })),
       });
 
       const response = await request(app.getHttpServer())
@@ -238,10 +238,10 @@ describe('Activities (e2e)', () => {
           eq: jest.fn(() => ({
             single: jest.fn().mockResolvedValue({
               data: null,
-              error: { message: 'No rows returned' }
-            })
-          }))
-        }))
+              error: { message: 'No rows returned' },
+            }),
+          })),
+        })),
       });
 
       await request(app.getHttpServer())
@@ -254,7 +254,7 @@ describe('Activities (e2e)', () => {
     it('should update an activity', async () => {
       const updateDto = {
         title: 'Título Actualizado',
-        base_price_cents: 6000000
+        base_price_cents: 6000000,
       };
 
       const existingActivity = { id: '01JBRS1234567890ABCDEFGHIJ' };
@@ -266,10 +266,10 @@ describe('Activities (e2e)', () => {
           eq: jest.fn(() => ({
             single: jest.fn().mockResolvedValue({
               data: existingActivity,
-              error: null
-            })
-          }))
-        }))
+              error: null,
+            }),
+          })),
+        })),
       });
 
       // Mock update operation
@@ -279,11 +279,11 @@ describe('Activities (e2e)', () => {
             select: jest.fn(() => ({
               single: jest.fn().mockResolvedValue({
                 data: updatedActivity,
-                error: null
-              })
-            }))
-          }))
-        }))
+                error: null,
+              }),
+            })),
+          })),
+        })),
       });
 
       const response = await request(app.getHttpServer())
@@ -300,12 +300,12 @@ describe('Activities (e2e)', () => {
     it('should toggle activity status', async () => {
       const currentActivity = {
         id: '01JBRS1234567890ABCDEFGHIJ',
-        status: 'active'
+        status: 'active',
       };
 
       const toggledActivity = {
         ...currentActivity,
-        status: 'inactive'
+        status: 'inactive',
       };
 
       // Mock current status fetch
@@ -314,10 +314,10 @@ describe('Activities (e2e)', () => {
           eq: jest.fn(() => ({
             single: jest.fn().mockResolvedValue({
               data: currentActivity,
-              error: null
-            })
-          }))
-        }))
+              error: null,
+            }),
+          })),
+        })),
       });
 
       // Mock status update
@@ -327,11 +327,11 @@ describe('Activities (e2e)', () => {
             select: jest.fn(() => ({
               single: jest.fn().mockResolvedValue({
                 data: toggledActivity,
-                error: null
-              })
-            }))
-          }))
-        }))
+                error: null,
+              }),
+            })),
+          })),
+        })),
       });
 
       const response = await request(app.getHttpServer())
@@ -354,14 +354,14 @@ describe('Activities (e2e)', () => {
         base_price_cents: 5000000,
         currency: 'COP',
         capacity: 10,
-        status: 'active'
+        status: 'active',
       };
 
       const duplicatedActivity = {
         id: '01JBRS1234567890ABCDEFGHIL',
         ...originalActivity,
         title: 'Actividad Original (Copia)',
-        status: 'draft'
+        status: 'draft',
       };
 
       // Mock original activity fetch
@@ -370,10 +370,10 @@ describe('Activities (e2e)', () => {
           eq: jest.fn(() => ({
             single: jest.fn().mockResolvedValue({
               data: originalActivity,
-              error: null
-            })
-          }))
-        }))
+              error: null,
+            }),
+          })),
+        })),
       });
 
       // Mock duplicate creation
@@ -382,10 +382,10 @@ describe('Activities (e2e)', () => {
           select: jest.fn(() => ({
             single: jest.fn().mockResolvedValue({
               data: duplicatedActivity,
-              error: null
-            })
-          }))
-        }))
+              error: null,
+            }),
+          })),
+        })),
       });
 
       const response = await request(app.getHttpServer())
@@ -408,10 +408,10 @@ describe('Activities (e2e)', () => {
           eq: jest.fn(() => ({
             single: jest.fn().mockResolvedValue({
               data: existingActivity,
-              error: null
-            })
-          }))
-        }))
+              error: null,
+            }),
+          })),
+        })),
       });
 
       // Mock reservations check
@@ -420,19 +420,19 @@ describe('Activities (e2e)', () => {
           eq: jest.fn(() => ({
             limit: jest.fn().mockResolvedValue({
               data: [],
-              error: null
-            })
-          }))
-        }))
+              error: null,
+            }),
+          })),
+        })),
       });
 
       // Mock deletion
       mockSupabaseClient.from.mockReturnValueOnce({
         delete: jest.fn(() => ({
           eq: jest.fn().mockResolvedValue({
-            error: null
-          })
-        }))
+            error: null,
+          }),
+        })),
       });
 
       await request(app.getHttpServer())
@@ -450,10 +450,10 @@ describe('Activities (e2e)', () => {
           eq: jest.fn(() => ({
             single: jest.fn().mockResolvedValue({
               data: existingActivity,
-              error: null
-            })
-          }))
-        }))
+              error: null,
+            }),
+          })),
+        })),
       });
 
       // Mock reservations check (has reservations)
@@ -462,10 +462,10 @@ describe('Activities (e2e)', () => {
           eq: jest.fn(() => ({
             limit: jest.fn().mockResolvedValue({
               data: existingReservations,
-              error: null
-            })
-          }))
-        }))
+              error: null,
+            }),
+          })),
+        })),
       });
 
       await request(app.getHttpServer())

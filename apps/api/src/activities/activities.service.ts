@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { SupabaseService } from '../shared/supabase.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
@@ -27,16 +31,18 @@ export class ActivitiesService {
       id,
       ...createActivityDto,
       created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
     };
 
     const { data, error } = await this.supabase.client
       .from('activities')
       .insert(activityData)
-      .select(`
+      .select(
+        `
         *,
         provider:providers(*)
-      `)
+      `,
+      )
       .single();
 
     if (error) {
@@ -47,14 +53,16 @@ export class ActivitiesService {
   }
 
   async findAll(queryDto: QueryActivitiesDto) {
-    const { search, provider_id, status, sortBy, sortOrder, page, limit } = queryDto;
+    const { search, provider_id, status, sortBy, sortOrder, page, limit } =
+      queryDto;
 
-    let query = this.supabase.client
-      .from('activities')
-      .select(`
+    let query = this.supabase.client.from('activities').select(
+      `
         *,
         provider:providers(*)
-      `, { count: 'exact' });
+      `,
+      { count: 'exact' },
+    );
 
     // Aplicar filtros
     if (search) {
@@ -73,7 +81,10 @@ export class ActivitiesService {
     const ascending = sortOrder === 'asc';
     switch (sortBy) {
       case 'provider':
-        query = query.order('provider.name', { ascending, referencedTable: 'providers' });
+        query = query.order('provider.name', {
+          ascending,
+          referencedTable: 'providers',
+        });
         break;
       default:
         query = query.order(sortBy, { ascending });
@@ -98,17 +109,19 @@ export class ActivitiesService {
       total: count || 0,
       page,
       limit,
-      totalPages
+      totalPages,
     };
   }
 
   async findOne(id: string) {
     const { data, error } = await this.supabase.client
       .from('activities')
-      .select(`
+      .select(
+        `
         *,
         provider:providers(*)
-      `)
+      `,
+      )
       .eq('id', id)
       .single();
 
@@ -133,11 +146,12 @@ export class ActivitiesService {
 
     // Si se está cambiando el proveedor, verificar que existe
     if (updateActivityDto.provider_id) {
-      const { data: provider, error: providerError } = await this.supabase.client
-        .from('providers')
-        .select('id')
-        .eq('id', updateActivityDto.provider_id)
-        .single();
+      const { data: provider, error: providerError } =
+        await this.supabase.client
+          .from('providers')
+          .select('id')
+          .eq('id', updateActivityDto.provider_id)
+          .single();
 
       if (providerError || !provider) {
         throw new BadRequestException('El proveedor especificado no existe');
@@ -146,17 +160,19 @@ export class ActivitiesService {
 
     const updateData = {
       ...updateActivityDto,
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
     };
 
     const { data, error } = await this.supabase.client
       .from('activities')
       .update(updateData)
       .eq('id', id)
-      .select(`
+      .select(
+        `
         *,
         provider:providers(*)
-      `)
+      `,
+      )
       .single();
 
     if (error || !data) {
@@ -168,46 +184,57 @@ export class ActivitiesService {
 
   async toggleStatus(id: string) {
     // Obtener el estado actual
-    const { data: currentActivity, error: fetchError } = await this.supabase.client
-      .from('activities')
-      .select('status')
-      .eq('id', id)
-      .single();
+    const { data: currentActivity, error: fetchError } =
+      await this.supabase.client
+        .from('activities')
+        .select('status')
+        .eq('id', id)
+        .single();
 
     if (fetchError || !currentActivity) {
       throw new NotFoundException(`Activity with ID ${id} not found`);
     }
 
     // Cambiar el estado
-    const newStatus = currentActivity.status === 'active' ? 'inactive' : 'active';
+    const newStatus =
+      currentActivity.status === 'active' ? 'inactive' : 'active';
 
     const { data, error } = await this.supabase.client
       .from('activities')
       .update({
         status: newStatus,
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
       })
       .eq('id', id)
-      .select(`
+      .select(
+        `
         *,
         provider:providers(*)
-      `)
+      `,
+      )
       .single();
 
     if (error || !data) {
-      throw new NotFoundException(`Failed to toggle status for activity with ID ${id}`);
+      throw new NotFoundException(
+        `Failed to toggle status for activity with ID ${id}`,
+      );
     }
 
-    return { success: true, data, message: `Activity ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully` };
+    return {
+      success: true,
+      data,
+      message: `Activity ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully`,
+    };
   }
 
   async duplicate(id: string) {
     // Obtener la actividad original
-    const { data: originalActivity, error: fetchError } = await this.supabase.client
-      .from('activities')
-      .select('*')
-      .eq('id', id)
-      .single();
+    const { data: originalActivity, error: fetchError } =
+      await this.supabase.client
+        .from('activities')
+        .select('*')
+        .eq('id', id)
+        .single();
 
     if (fetchError || !originalActivity) {
       throw new NotFoundException(`Activity with ID ${id} not found`);
@@ -225,16 +252,18 @@ export class ActivitiesService {
       capacity: originalActivity.capacity,
       status: 'draft', // Las copias siempre empiezan como borrador
       created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
     };
 
     const { data, error } = await this.supabase.client
       .from('activities')
       .insert(duplicateData)
-      .select(`
+      .select(
+        `
         *,
         provider:providers(*)
-      `)
+      `,
+      )
       .single();
 
     if (error) {
@@ -257,18 +286,23 @@ export class ActivitiesService {
     }
 
     // Verificar que no hay reservas asociadas
-    const { data: reservations, error: reservationsError } = await this.supabase.client
-      .from('reservations')
-      .select('id')
-      .eq('activity_id', id)
-      .limit(1);
+    const { data: reservations, error: reservationsError } =
+      await this.supabase.client
+        .from('reservations')
+        .select('id')
+        .eq('activity_id', id)
+        .limit(1);
 
     if (reservationsError) {
-      throw new Error(`Failed to check reservations: ${reservationsError.message}`);
+      throw new Error(
+        `Failed to check reservations: ${reservationsError.message}`,
+      );
     }
 
     if (reservations && reservations.length > 0) {
-      throw new BadRequestException('No se puede eliminar una actividad que tiene reservas asociadas');
+      throw new BadRequestException(
+        'No se puede eliminar una actividad que tiene reservas asociadas',
+      );
     }
 
     const { error } = await this.supabase.client

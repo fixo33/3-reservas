@@ -10,8 +10,15 @@ describe('AppController', () => {
   beforeEach(async () => {
     // Mock SupabaseService for testing
     mockSupabaseService = {
-      testConnection: jest.fn().mockResolvedValue({ success: true, message: 'Mock connection successful' }),
-      testInsert: jest.fn().mockResolvedValue({ success: true, data: { id: 'test' }, message: 'Mock insert successful' }),
+      testConnection: jest.fn().mockResolvedValue({
+        success: true,
+        message: 'Mock connection successful',
+      }),
+      testInsert: jest.fn().mockResolvedValue({
+        success: true,
+        data: { id: 'test' },
+        message: 'Mock insert successful',
+      }),
     };
 
     const app: TestingModule = await Test.createTestingModule({
@@ -23,7 +30,7 @@ describe('AppController', () => {
             getHello: () => 'Hello World!',
           },
         },
-        { provide: SupabaseService, useValue: mockSupabaseService }
+        { provide: SupabaseService, useValue: mockSupabaseService },
       ],
     }).compile();
 

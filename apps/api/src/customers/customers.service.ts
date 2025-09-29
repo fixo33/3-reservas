@@ -11,7 +11,10 @@ export class CustomersService {
 
   async create(createCustomerDto: CreateCustomerDto) {
     const id = ulid();
-    const phoneHashSha256 = crypto.createHash('sha256').update(createCustomerDto.phoneE164).digest('hex');
+    const phoneHashSha256 = crypto
+      .createHash('sha256')
+      .update(createCustomerDto.phoneE164)
+      .digest('hex');
 
     const { data, error } = await this.supabase.client
       .from('customers')
@@ -34,11 +37,7 @@ export class CustomersService {
     };
   }
 
-  async findAll(filters: {
-    page: number;
-    limit: number;
-    search?: string;
-  }) {
+  async findAll(filters: { page: number; limit: number; search?: string }) {
     const { page, limit, search } = filters;
     const offset = (page - 1) * limit;
 
@@ -111,7 +110,10 @@ export class CustomersService {
     };
 
     if (updateCustomerDto.phoneE164) {
-      updates.phone_hash_sha256 = crypto.createHash('sha256').update(updateCustomerDto.phoneE164).digest('hex');
+      updates.phone_hash_sha256 = crypto
+        .createHash('sha256')
+        .update(updateCustomerDto.phoneE164)
+        .digest('hex');
     }
 
     const { data, error } = await this.supabase.client
@@ -132,7 +134,11 @@ export class CustomersService {
   }
 
   // Legacy method for compatibility
-  async upsertCustomer(dto: { phone_e164: string; phone_hash_sha256: string; name?: string }) {
+  async upsertCustomer(dto: {
+    phone_e164: string;
+    phone_hash_sha256: string;
+    name?: string;
+  }) {
     const { data: existingCustomer } = await this.supabase.client
       .from('customers')
       .select('*')

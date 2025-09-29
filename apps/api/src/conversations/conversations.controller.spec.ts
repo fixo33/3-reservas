@@ -41,7 +41,9 @@ describe('ConversationsController', () => {
         correlation_id: 'req_test123',
       };
 
-      jest.spyOn(service, 'findOrCreateConversation').mockResolvedValue(mockConversation);
+      jest
+        .spyOn(service, 'findOrCreateConversation')
+        .mockResolvedValue(mockConversation);
 
       const result = await controller.createInboundConversation(dto);
 

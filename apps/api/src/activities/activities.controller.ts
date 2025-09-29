@@ -9,14 +9,14 @@ import {
   Query,
   ValidationPipe,
   HttpCode,
-  HttpStatus
+  HttpStatus,
 } from '@nestjs/common';
 import {
   ApiTags,
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
-  ApiQuery
+  ApiQuery,
 } from '@nestjs/swagger';
 import { ActivitiesService } from './activities.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
@@ -40,8 +40,13 @@ export class ActivitiesController {
     return this.activitiesService.create(createActivityDto);
   }
 
-  @ApiOperation({ summary: 'Obtener lista de actividades con filtros y paginación' })
-  @ApiResponse({ status: 200, description: 'Lista de actividades obtenida exitosamente' })
+  @ApiOperation({
+    summary: 'Obtener lista de actividades con filtros y paginación',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lista de actividades obtenida exitosamente',
+  })
   @Roles('admin', 'agent')
   @Get()
   findAll(@Query(ValidationPipe) queryDto: QueryActivitiesDto) {
@@ -58,20 +63,28 @@ export class ActivitiesController {
   }
 
   @ApiOperation({ summary: 'Actualizar una actividad existente' })
-  @ApiResponse({ status: 200, description: 'Actividad actualizada exitosamente' })
+  @ApiResponse({
+    status: 200,
+    description: 'Actividad actualizada exitosamente',
+  })
   @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   @Roles('admin')
   @Patch(':id')
   update(
     @Param('id') id: string,
-    @Body(ValidationPipe) updateActivityDto: UpdateActivityDto
+    @Body(ValidationPipe) updateActivityDto: UpdateActivityDto,
   ) {
     return this.activitiesService.update(id, updateActivityDto);
   }
 
-  @ApiOperation({ summary: 'Cambiar el estado de una actividad (activar/desactivar)' })
-  @ApiResponse({ status: 200, description: 'Estado de actividad cambiado exitosamente' })
+  @ApiOperation({
+    summary: 'Cambiar el estado de una actividad (activar/desactivar)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado de actividad cambiado exitosamente',
+  })
   @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
   @Roles('admin')
   @Patch(':id/toggle-status')

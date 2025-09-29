@@ -39,14 +39,18 @@ export class SupabaseService {
   }
 
   // Test insert method
-  async testInsert(): Promise<{ success: boolean; data?: any; message: string }> {
+  async testInsert(): Promise<{
+    success: boolean;
+    data?: any;
+    message: string;
+  }> {
     try {
       const { data, error } = await this.supabase
         .from('customers')
         .insert({
           phone_e164: '+34600999888',
           phone_hash_sha256: 'test_nestjs_' + Date.now(),
-          name: 'Test Customer from NestJS'
+          name: 'Test Customer from NestJS',
         })
         .select();
 

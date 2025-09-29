@@ -1,13 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '../shared/database/supabase.service';
 import { createULID } from '../shared/utils/ulid.util';
-import type { Conversation, CreateConversationDto } from '../shared/types/database.types';
+import type {
+  Conversation,
+  CreateConversationDto,
+} from '../shared/types/database.types';
 
 @Injectable()
 export class ConversationsService {
   constructor(private readonly supabaseService: SupabaseService) {}
 
-  async findOrCreateConversation(dto: CreateConversationDto): Promise<Conversation> {
+  async findOrCreateConversation(
+    dto: CreateConversationDto,
+  ): Promise<Conversation> {
     const supabase = this.supabaseService.client;
 
     // First, try to find an open conversation for this customer

@@ -40,12 +40,16 @@ describe('SupabaseService', () => {
   describe('constructor', () => {
     it('should throw error if SUPABASE_URL is missing', () => {
       delete process.env.SUPABASE_URL;
-      expect(() => new SupabaseService()).toThrow('Missing Supabase configuration');
+      expect(() => new SupabaseService()).toThrow(
+        'Missing Supabase configuration',
+      );
     });
 
     it('should throw error if SUPABASE_SERVICE_ROLE_KEY is missing', () => {
       delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-      expect(() => new SupabaseService()).toThrow('Missing Supabase configuration');
+      expect(() => new SupabaseService()).toThrow(
+        'Missing Supabase configuration',
+      );
     });
   });
 
@@ -70,7 +74,10 @@ describe('SupabaseService', () => {
 
     it('should return error when database query fails', async () => {
       const errorMessage = 'Database connection failed';
-      mockSupabaseClient.limit.mockResolvedValue({ data: null, error: { message: errorMessage } });
+      mockSupabaseClient.limit.mockResolvedValue({
+        data: null,
+        error: { message: errorMessage },
+      });
 
       const result = await service.testConnection();
 
@@ -92,7 +99,10 @@ describe('SupabaseService', () => {
   describe('testInsert', () => {
     it('should return success when insert works', async () => {
       const mockData = [{ id: 'test-id', name: 'Test Customer' }];
-      mockSupabaseClient.select.mockResolvedValue({ data: mockData, error: null });
+      mockSupabaseClient.select.mockResolvedValue({
+        data: mockData,
+        error: null,
+      });
 
       const result = await service.testInsert();
 
@@ -103,13 +113,16 @@ describe('SupabaseService', () => {
       expect(mockSupabaseClient.insert).toHaveBeenCalledWith({
         phone_e164: '+34600999888',
         phone_hash_sha256: expect.stringContaining('test_nestjs_'),
-        name: 'Test Customer from NestJS'
+        name: 'Test Customer from NestJS',
       });
     });
 
     it('should return error when insert fails', async () => {
       const errorMessage = 'Insert failed';
-      mockSupabaseClient.select.mockResolvedValue({ data: null, error: { message: errorMessage } });
+      mockSupabaseClient.select.mockResolvedValue({
+        data: null,
+        error: { message: errorMessage },
+      });
 
       const result = await service.testInsert();
 

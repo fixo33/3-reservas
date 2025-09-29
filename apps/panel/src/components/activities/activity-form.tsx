@@ -22,9 +22,10 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
 import { FileUpload } from '@/components/ui/file-upload'
-import { Save, Copy, Eye, AlertCircle, CheckCircle, Upload, Keyboard, BarChart3 } from 'lucide-react'
+import { Save, Copy, Eye, AlertCircle, CheckCircle, Upload, Keyboard, BarChart3, Building, Palmtree } from 'lucide-react'
 import { CreateActivitySchema, UpdateActivitySchema, type CreateActivity, type UpdateActivity, type Activity, ActivityStatus } from '@/lib/schemas/activity'
 import { useCreateActivity, useUpdateActivity } from '@/lib/api/activities'
+import { useProvidersList } from '@/lib/api/providers'
 
 interface ActivityFormProps {
   activity?: Activity
@@ -128,6 +129,9 @@ export function ActivityForm({ activity, mode, onSuccess, onCancel }: ActivityFo
   const createMutation = useCreateActivity()
   const updateMutation = useUpdateActivity()
 
+  // Fetch providers for dropdown
+  const { data: providers, isLoading: isLoadingProviders, error: providersError } = useProvidersList()
+
   const onSubmit = async (data: CreateActivity | UpdateActivity) => {
     try {
       let result: Activity
@@ -165,6 +169,19 @@ export function ActivityForm({ activity, mode, onSuccess, onCancel }: ActivityFo
       style: 'currency',
       currency: 'COP'
     }).format(price)
+  }
+
+  const getProviderIcon = (type: string) => {
+    return type === 'accommodation' ? (
+      <Building className="h-4 w-4" />
+    ) : (
+      <Palmtree className="h-4 w-4" />
+    )
+  }
+
+  const getCurrentProvider = () => {
+    const providerId = form.watch('provider_id')
+    return providers?.find(p => p.id === providerId)
   }
 
   const isSubmitting = createMutation.isPending || updateMutation.isPending
@@ -228,8 +245,17 @@ export function ActivityForm({ activity, mode, onSuccess, onCancel }: ActivityFo
                 <Label className="text-sm font-medium text-muted-foreground">
                   Proveedor
                 </Label>
-                <div className="text-lg font-semibold">
-                  {formData.provider_id || 'No asignado'}
+                <div className="text-lg font-semibold flex items-center gap-2">
+                  {(() => {
+                    const provider = providers?.find(p => p.id === formData.provider_id)
+                    if (!provider) return 'No asignado'
+                    return (
+                      <>
+                        {getProviderIcon(provider.type)}
+                        {provider.name}
+                      </>
+                    )
+                  })()}
                 </div>
               </div>
             </div>
@@ -428,19 +454,61 @@ export function ActivityForm({ activity, mode, onSuccess, onCancel }: ActivityFo
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Seleccionar proveedor" />
+                              <SelectValue placeholder="Seleccionar proveedor">
+                                {field.value && getCurrentProvider() && (
+                                  <div className="flex items-center gap-2">
+                                    {getProviderIcon(getCurrentProvider()!.type)}
+                                    <span>{getCurrentProvider()!.name}</span>
+                                  </div>
+                                )}
+                              </SelectValue>
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="1">Aventuras Marinas</SelectItem>
-                            <SelectItem value="2">Montaña Extrema</SelectItem>
-                            <SelectItem value="3">Eco Tours Caribe</SelectItem>
+                            {isLoadingProviders ? (
+                              <SelectItem value="" disabled>
+                                Cargando proveedores...
+                              </SelectItem>
+                            ) : providersError ? (
+                              <SelectItem value="" disabled>
+                                Error al cargar proveedores
+                              </SelectItem>
+                            ) : providers && providers.length > 0 ? (
+                              providers.map((provider) => (
+                                <SelectItem key={provider.id} value={provider.id}>
+                                  <div className="flex items-center gap-2">
+                                    {getProviderIcon(provider.type)}
+                                    <span>{provider.name}</span>
+                                    <Badge variant="outline" className="ml-auto text-xs">
+                                      {provider.type === 'accommodation' ? 'Alojamiento' : 'Actividad'}
+                                    </Badge>
+                                  </div>
+                                </SelectItem>
+                              ))
+                            ) : (
+                              <SelectItem value="" disabled>
+                                No hay proveedores disponibles
+                              </SelectItem>
+                            )}
                           </SelectContent>
                         </Select>
                         <FormDescription>
-                          Empresa responsable de la actividad
+                          {isLoadingProviders
+                            ? 'Cargando lista de proveedores...'
+                            : providers && providers.length > 0
+                            ? `Empresa responsable de la actividad (${providers.length} disponibles)`
+                            : 'No hay proveedores registrados. Crea uno primero.'
+                          }
                         </FormDescription>
                         <FormMessage />
+                        {providersError && (
+                          <Alert variant="destructive" className="mt-2">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertDescription>
+                              Error al cargar proveedores: {providersError.message}
+                            </AlertDescription>
+                          </Alert>
+                        )}
                       </FormItem>
                     )}
                   />

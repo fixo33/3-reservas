@@ -1,4 +1,12 @@
-import { Controller, Get, Post, Body, Patch, Param, ValidationPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { ProvidersService } from './providers.service';
 import { CreateProviderDto } from './dto/create-provider.dto';
@@ -30,7 +38,10 @@ export class ProvidersController {
 
   @Roles('admin')
   @Patch(':id')
-  update(@Param('id') id: string, @Body(ValidationPipe) updateData: Partial<CreateProviderDto>) {
+  update(
+    @Param('id') id: string,
+    @Body(ValidationPipe) updateData: Partial<CreateProviderDto>,
+  ) {
     return this.providersService.update(id, updateData);
   }
 }

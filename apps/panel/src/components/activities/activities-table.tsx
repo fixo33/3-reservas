@@ -38,6 +38,7 @@ import {
 import Link from 'next/link'
 import { useActivitiesApi } from '@/lib/api/activities'
 import { ActivityStatus } from '@/lib/schemas/activity'
+import { useProvidersList } from '@/lib/api/providers'
 
 export function ActivitiesTable() {
   const [searchTerm, setSearchTerm] = useState('')
@@ -64,6 +65,9 @@ export function ActivitiesTable() {
     page: currentPage,
     limit: pageSize
   })
+
+  // Fetch providers for filter dropdown
+  const { data: providers, isLoading: isLoadingProviders } = useProvidersList()
 
   const activities = activitiesData?.data || []
   const totalPages = Math.ceil((activitiesData?.total || 0) / pageSize)
@@ -149,9 +153,21 @@ export function ActivitiesTable() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos los proveedores</SelectItem>
-              {/* TODO: Load actual providers from API */}
-              <SelectItem value="1">Proveedor 1</SelectItem>
-              <SelectItem value="2">Proveedor 2</SelectItem>
+              {isLoadingProviders ? (
+                <SelectItem value="" disabled>
+                  Cargando proveedores...
+                </SelectItem>
+              ) : providers && providers.length > 0 ? (
+                providers.map((provider) => (
+                  <SelectItem key={provider.id} value={provider.id}>
+                    {provider.name}
+                  </SelectItem>
+                ))
+              ) : (
+                <SelectItem value="" disabled>
+                  No hay proveedores disponibles
+                </SelectItem>
+              )}
             </SelectContent>
           </Select>
 

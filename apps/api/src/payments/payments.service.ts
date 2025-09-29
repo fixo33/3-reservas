@@ -111,7 +111,10 @@ export class PaymentsService {
     };
   }
 
-  async uploadProof(id: string, proofData: { storagePath: string; sha256: string }) {
+  async uploadProof(
+    id: string,
+    proofData: { storagePath: string; sha256: string },
+  ) {
     const proofId = ulid();
 
     const { data, error } = await this.supabase.client
@@ -121,7 +124,9 @@ export class PaymentsService {
         payment_id: id,
         storage_path: proofData.storagePath,
         sha256: proofData.sha256,
-        expires_at: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(), // 90 days
+        expires_at: new Date(
+          Date.now() + 90 * 24 * 60 * 60 * 1000,
+        ).toISOString(), // 90 days
         status: 'pending',
       })
       .select()

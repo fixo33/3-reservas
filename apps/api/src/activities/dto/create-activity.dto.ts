@@ -11,7 +11,10 @@ export class CreateActivityDto {
   @IsString()
   title: string;
 
-  @ApiProperty({ description: 'Descripción detallada de la actividad', required: false })
+  @ApiProperty({
+    description: 'Descripción detallada de la actividad',
+    required: false,
+  })
   @IsString()
   @IsOptional()
   description?: string;
@@ -33,7 +36,11 @@ export class CreateActivityDto {
   @Transform(({ value }) => parseInt(value))
   capacity: number;
 
-  @ApiProperty({ description: 'Estado de la actividad', enum: ['active', 'inactive', 'draft'], default: 'draft' })
+  @ApiProperty({
+    description: 'Estado de la actividad',
+    enum: ['active', 'inactive', 'draft'],
+    default: 'draft',
+  })
   @IsString()
   @IsIn(['active', 'inactive', 'draft'])
   @IsOptional()

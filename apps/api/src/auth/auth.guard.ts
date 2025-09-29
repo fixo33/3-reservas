@@ -33,7 +33,10 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      const { data: { user }, error } = await this.supabase.client.auth.getUser(token);
+      const {
+        data: { user },
+        error,
+      } = await this.supabase.client.auth.getUser(token);
 
       if (error || !user) {
         throw new UnauthorizedException('Invalid token');

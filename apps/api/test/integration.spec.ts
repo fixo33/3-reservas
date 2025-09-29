@@ -8,7 +8,9 @@ describe('Integration Tests', () => {
     // These tests require actual Supabase connection
     // Skip if environment variables are not set (CI/CD)
     if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      console.log('Skipping integration tests - Supabase credentials not provided');
+      console.log(
+        'Skipping integration tests - Supabase credentials not provided',
+      );
       return;
     }
 
@@ -29,12 +31,12 @@ describe('Integration Tests', () => {
         .eq('table_schema', 'public')
         .in('table_name', [
           'customers',
-          'providers', 
+          'providers',
           'reservations',
           'conversations',
           'webhook_events',
           'messages',
-          'payment_proofs'
+          'payment_proofs',
         ]);
 
       expect(error).toBeNull();
@@ -44,8 +46,7 @@ describe('Integration Tests', () => {
     it('should verify ULID function works', async () => {
       if (!service) return; // Skip if no connection
 
-      const { data, error } = await service.client
-        .rpc('generate_ulid');
+      const { data, error } = await service.client.rpc('generate_ulid');
 
       expect(error).toBeNull();
       expect(data).toMatch(/^[0-9A-Z]{26}$/);
@@ -59,7 +60,7 @@ describe('Integration Tests', () => {
       const testCustomer = {
         phone_e164: '+34600000999',
         phone_hash_sha256: `test_integration_${Date.now()}`,
-        name: 'Integration Test Customer'
+        name: 'Integration Test Customer',
       };
 
       // Insert
@@ -84,10 +85,7 @@ describe('Integration Tests', () => {
       expect(selectData.name).toBe(testCustomer.name);
 
       // Cleanup
-      await service.client
-        .from('customers')
-        .delete()
-        .eq('id', insertData.id);
+      await service.client.from('customers').delete().eq('id', insertData.id);
     });
   });
 });

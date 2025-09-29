@@ -65,7 +65,14 @@ export class CustomersController {
 
   @Roles('admin', 'operator')
   @Post('upsert')
-  upsertCustomer(@Body() dto: { phone_e164: string; phone_hash_sha256: string; name?: string }) {
+  upsertCustomer(
+    @Body()
+    dto: {
+      phone_e164: string;
+      phone_hash_sha256: string;
+      name?: string;
+    },
+  ) {
     return this.customersService.upsertCustomer(dto);
   }
 }

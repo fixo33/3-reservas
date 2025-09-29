@@ -35,8 +35,8 @@ describe('ActivitiesController', () => {
       name: 'Aventuras Marinas',
       contact_email: 'info@aventurasmarinas.com',
       created_at: '2025-01-01T00:00:00Z',
-      updated_at: '2025-01-01T00:00:00Z'
-    }
+      updated_at: '2025-01-01T00:00:00Z',
+    },
   };
 
   beforeEach(async () => {
@@ -67,7 +67,7 @@ describe('ActivitiesController', () => {
         base_price_cents: 5000000,
         currency: 'COP',
         capacity: 10,
-        status: 'draft'
+        status: 'draft',
       };
 
       const expectedResult = { success: true, data: mockActivity };
@@ -86,7 +86,7 @@ describe('ActivitiesController', () => {
         page: 1,
         limit: 10,
         sortBy: 'title',
-        sortOrder: 'asc'
+        sortOrder: 'asc',
       };
 
       const expectedResult = {
@@ -95,7 +95,7 @@ describe('ActivitiesController', () => {
         total: 1,
         page: 1,
         limit: 10,
-        totalPages: 1
+        totalPages: 1,
       };
 
       mockActivitiesService.findAll.mockResolvedValue(expectedResult);
@@ -110,7 +110,7 @@ describe('ActivitiesController', () => {
       const queryDto: QueryActivitiesDto = {
         search: 'snorkel',
         page: 1,
-        limit: 10
+        limit: 10,
       };
 
       mockActivitiesService.findAll.mockResolvedValue({
@@ -119,7 +119,7 @@ describe('ActivitiesController', () => {
         total: 1,
         page: 1,
         limit: 10,
-        totalPages: 1
+        totalPages: 1,
       });
 
       await controller.findAll(queryDto);
@@ -147,7 +147,7 @@ describe('ActivitiesController', () => {
       const activityId = '01JBRS1234567890ABCDEFGHIJ';
       const updateDto: UpdateActivityDto = {
         title: 'Título Actualizado',
-        base_price_cents: 8000000
+        base_price_cents: 8000000,
       };
 
       const updatedActivity = { ...mockActivity, ...updateDto };
@@ -169,7 +169,7 @@ describe('ActivitiesController', () => {
       const expectedResult = {
         success: true,
         data: toggledActivity,
-        message: 'Activity deactivated successfully'
+        message: 'Activity deactivated successfully',
       };
 
       mockActivitiesService.toggleStatus.mockResolvedValue(expectedResult);
@@ -188,12 +188,12 @@ describe('ActivitiesController', () => {
         ...mockActivity,
         id: '01JBRS1234567890ABCDEFGHIL',
         title: 'Tour de Snorkel en Arrecife (Copia)',
-        status: 'draft'
+        status: 'draft',
       };
       const expectedResult = {
         success: true,
         data: duplicatedActivity,
-        message: 'Activity duplicated successfully'
+        message: 'Activity duplicated successfully',
       };
 
       mockActivitiesService.duplicate.mockResolvedValue(expectedResult);
@@ -210,7 +210,7 @@ describe('ActivitiesController', () => {
       const activityId = '01JBRS1234567890ABCDEFGHIJ';
       const expectedResult = {
         success: true,
-        message: 'Activity deleted successfully'
+        message: 'Activity deleted successfully',
       };
 
       mockActivitiesService.remove.mockResolvedValue(expectedResult);

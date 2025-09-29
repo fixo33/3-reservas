@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '../shared/database/supabase.service';
-import type { WebhookEvent, CreateWebhookEventDto } from '../shared/types/database.types';
+import type {
+  WebhookEvent,
+  CreateWebhookEventDto,
+} from '../shared/types/database.types';
 
 @Injectable()
 export class WebhookEventsService {

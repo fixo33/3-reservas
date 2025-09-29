@@ -75,7 +75,14 @@ export interface Reservation {
   id: string;
   customer_id: string;
   provider_id: string;
-  status: 'pending' | 'awaiting_payment' | 'payment_submitted' | 'payment_verifying' | 'confirmed' | 'cancelled' | 'expired';
+  status:
+    | 'pending'
+    | 'awaiting_payment'
+    | 'payment_submitted'
+    | 'payment_verifying'
+    | 'confirmed'
+    | 'cancelled'
+    | 'expired';
   activity_date: string;
   amount_cents: number;
   currency: string;
@@ -97,7 +104,14 @@ export interface CreateReservationDto {
 }
 
 export interface UpdateReservationDto {
-  status?: 'pending' | 'awaiting_payment' | 'payment_submitted' | 'payment_verifying' | 'confirmed' | 'cancelled' | 'expired';
+  status?:
+    | 'pending'
+    | 'awaiting_payment'
+    | 'payment_submitted'
+    | 'payment_verifying'
+    | 'confirmed'
+    | 'cancelled'
+    | 'expired';
   activity_date?: string;
   amount_cents?: number;
   currency?: string;

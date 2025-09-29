@@ -1,7 +1,16 @@
-import { Controller, Post, Body, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { ConversationsService } from './conversations.service';
-import type { CreateConversationDto, Conversation } from '../shared/types/database.types';
+import type {
+  CreateConversationDto,
+  Conversation,
+} from '../shared/types/database.types';
 import { Roles } from '../auth/roles.decorator';
 
 @ApiTags('conversations')
@@ -12,7 +21,9 @@ export class ConversationsController {
 
   @Roles('admin', 'operator')
   @Post('inbound')
-  async createInboundConversation(@Body() dto: CreateConversationDto): Promise<Conversation> {
+  async createInboundConversation(
+    @Body() dto: CreateConversationDto,
+  ): Promise<Conversation> {
     try {
       if (!dto.customer_id || !dto.correlation_id) {
         throw new HttpException(
@@ -23,17 +34,20 @@ export class ConversationsController {
               details: {
                 field_errors: {
                   customer_id: !dto.customer_id ? 'Required field' : undefined,
-                  correlation_id: !dto.correlation_id ? 'Required field' : undefined,
-                }
+                  correlation_id: !dto.correlation_id
+                    ? 'Required field'
+                    : undefined,
+                },
               },
-              correlation_id: dto.correlation_id || 'unknown'
-            }
+              correlation_id: dto.correlation_id || 'unknown',
+            },
           },
-          HttpStatus.BAD_REQUEST
+          HttpStatus.BAD_REQUEST,
         );
       }
 
-      const conversation = await this.conversationsService.findOrCreateConversation(dto);
+      const conversation =
+        await this.conversationsService.findOrCreateConversation(dto);
       return conversation;
     } catch (error) {
       if (error instanceof HttpException) {
@@ -46,10 +60,10 @@ export class ConversationsController {
             code: 'INTERNAL_ERROR',
             message: 'Error interno del servidor',
             details: { error: error.message },
-            correlation_id: dto.correlation_id || 'unknown'
-          }
+            correlation_id: dto.correlation_id || 'unknown',
+          },
         },
-        HttpStatus.INTERNAL_SERVER_ERROR
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }

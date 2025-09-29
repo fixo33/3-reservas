@@ -90,7 +90,11 @@ export class ReservationsService {
     };
   }
 
-  async update(id: string, updateReservationDto: UpdateReservationDto, expectedVersion?: number) {
+  async update(
+    id: string,
+    updateReservationDto: UpdateReservationDto,
+    expectedVersion?: number,
+  ) {
     // Get current version for optimistic locking
     if (expectedVersion) {
       const { data: current } = await this.supabase.client
@@ -100,7 +104,9 @@ export class ReservationsService {
         .single();
 
       if (!current || current.version !== expectedVersion) {
-        throw new Error(`Reservation has been modified by another user. Expected version ${expectedVersion}, but found ${current?.version || 'not found'}`);
+        throw new Error(
+          `Reservation has been modified by another user. Expected version ${expectedVersion}, but found ${current?.version || 'not found'}`,
+        );
       }
     }
 
@@ -149,11 +155,12 @@ export class ReservationsService {
 
   async transition(id: string, toStatus: string, reason?: string) {
     // Get current reservation
-    const { data: currentReservation, error: fetchError } = await this.supabase.client
-      .from('reservations')
-      .select('*')
-      .eq('id', id)
-      .single();
+    const { data: currentReservation, error: fetchError } =
+      await this.supabase.client
+        .from('reservations')
+        .select('*')
+        .eq('id', id)
+        .single();
 
     if (fetchError || !currentReservation) {
       throw new NotFoundException(`Reservation with ID ${id} not found`);
@@ -171,20 +178,20 @@ export class ReservationsService {
       .single();
 
     if (updateError) {
-      throw new Error(`Failed to update reservation status: ${updateError.message}`);
+      throw new Error(
+        `Failed to update reservation status: ${updateError.message}`,
+      );
     }
 
     // Record state transition
-    await this.supabase.client
-      .from('reservation_state_transitions')
-      .insert({
-        reservation_id: id,
-        from_status: currentReservation.status,
-        to_status: toStatus,
-        actor_type: 'system',
-        reason,
-        created_at: new Date().toISOString(),
-      });
+    await this.supabase.client.from('reservation_state_transitions').insert({
+      reservation_id: id,
+      from_status: currentReservation.status,
+      to_status: toStatus,
+      actor_type: 'system',
+      reason,
+      created_at: new Date().toISOString(),
+    });
 
     return {
       success: true,
