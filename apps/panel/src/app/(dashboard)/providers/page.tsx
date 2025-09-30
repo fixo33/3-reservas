@@ -9,11 +9,14 @@ import { ProvidersTable } from '@/components/providers/providers-table'
 import { useProvidersApi } from '@/lib/api/providers'
 
 export default function ProvidersPage() {
-  const { data: providersData, isLoading } = useProvidersApi({ page: 1, limit: 1 })
+  const { data: allProvidersData, isLoading: isLoadingAll } = useProvidersApi({ page: 1, limit: 1000 })
+  const { data: accommodationData, isLoading: isLoadingAccommodation } = useProvidersApi({ page: 1, limit: 1, type: 'accommodation' })
+  const { data: activityData, isLoading: isLoadingActivity } = useProvidersApi({ page: 1, limit: 1, type: 'activity' })
 
-  const totalProviders = providersData?.total || 0
-  const accommodationCount = 0 // TODO: Add filter counts
-  const activityCount = 0 // TODO: Add filter counts
+  const isLoading = isLoadingAll || isLoadingAccommodation || isLoadingActivity
+  const totalProviders = allProvidersData?.total || 0
+  const accommodationCount = accommodationData?.total || 0
+  const activityCount = activityData?.total || 0
 
   return (
     <div className="space-y-6">

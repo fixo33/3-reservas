@@ -133,6 +133,97 @@ export class CustomersService {
     };
   }
 
+  async getWithReservations(id: string) {
+    const { data: customer, error: customerError } = await this.supabase.client
+      .from('customers')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (customerError || !customer) {
+      throw new NotFoundException(`Customer with ID ${id} not found`);
+    }
+
+    const { data: reservations, error: reservationsError } =
+      await this.supabase.client
+        .from('reservations')
+        .select(
+          `
+          id,
+          date,
+          status,
+          total_amount_cents,
+          currency,
+          activities!inner(title)
+        `,
+        )
+        .eq('customer_id', id)
+        .order('date', { ascending: false });
+
+    if (reservationsError) {
+      throw new Error(
+        `Failed to fetch reservations: ${reservationsError.message}`,
+      );
+    }
+
+    return {
+      success: true,
+      data: {
+        ...customer,
+        reservations: (reservations || []).map((r: any) => ({
+          id: r.id,
+          activity_title: r.activities?.title || 'Unknown',
+          date: r.date,
+          status: r.status,
+          total_amount_cents: r.total_amount_cents,
+          currency: r.currency,
+        })),
+      },
+    };
+  }
+
+  async mergeCustomers(primaryId: string, duplicateId: string) {
+    // Get both customers
+    const { data: primary } = await this.findOne(primaryId);
+    const { data: duplicate } = await this.findOne(duplicateId);
+
+    if (!primary.data || !duplicate.data) {
+      throw new NotFoundException('One or both customers not found');
+    }
+
+    // Transfer all reservations from duplicate to primary
+    const { error: updateError } = await this.supabase.client
+      .from('reservations')
+      .update({ customer_id: primaryId })
+      .eq('customer_id', duplicateId);
+
+    if (updateError) {
+      throw new Error(
+        `Failed to transfer reservations: ${updateError.message}`,
+      );
+    }
+
+    // Delete the duplicate customer
+    const { error: deleteError } = await this.supabase.client
+      .from('customers')
+      .delete()
+      .eq('id', duplicateId);
+
+    if (deleteError) {
+      throw new Error(`Failed to delete duplicate: ${deleteError.message}`);
+    }
+
+    return {
+      success: true,
+      data: primary.data,
+      message: 'Customers merged successfully',
+    };
+  }
+
+  async generatePhoneHash(phoneE164: string): Promise<string> {
+    return crypto.createHash('sha256').update(phoneE164).digest('hex');
+  }
+
   // Legacy method for compatibility
   async upsertCustomer(dto: {
     phone_e164: string;

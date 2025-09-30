@@ -63,6 +63,33 @@ export class CustomersController {
     return this.customersService.update(id, updateCustomerDto);
   }
 
+  @Roles('admin', 'operator', 'viewer')
+  @Get(':id/reservations')
+  getWithReservations(@Param('id') id: string) {
+    return this.customersService.getWithReservations(id);
+  }
+
+  @Roles('admin', 'operator')
+  @Post(':id/merge')
+  mergeCustomers(
+    @Param('id') primaryId: string,
+    @Body() body: { duplicate_customer_id: string },
+  ) {
+    return this.customersService.mergeCustomers(
+      primaryId,
+      body.duplicate_customer_id,
+    );
+  }
+
+  @Roles('admin', 'operator')
+  @Post('phone-hash')
+  async generatePhoneHash(@Body() body: { phone_e164: string }) {
+    const hash = await this.customersService.generatePhoneHash(
+      body.phone_e164,
+    );
+    return { success: true, phone_hash: hash };
+  }
+
   @Roles('admin', 'operator')
   @Post('upsert')
   upsertCustomer(
