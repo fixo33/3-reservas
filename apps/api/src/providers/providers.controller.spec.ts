@@ -32,6 +32,9 @@ describe('ProvidersController', () => {
     checkDependencies: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
+    bulkDelete: jest.fn(),
+    bulkUpdate: jest.fn(),
+    exportToCsv: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -333,6 +336,119 @@ describe('ProvidersController', () => {
       await expect(
         controller.delete('01JBRS0000000000000000000'),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('bulkDelete', () => {
+    it('should bulk delete providers successfully', async () => {
+      const ids = ['01JBRS1111111111111111111', '01JBRS2222222222222222222'];
+      const result = {
+        success: true,
+        message: 'Successfully deleted 2 provider(s)',
+        deletedCount: 2,
+      };
+
+      mockProvidersService.bulkDelete.mockResolvedValue(result);
+
+      const response = await controller.bulkDelete({ ids });
+
+      expect(service.bulkDelete).toHaveBeenCalledWith(ids);
+      expect(response).toEqual(result);
+    });
+
+    it('should throw BadRequestException when no IDs provided', async () => {
+      mockProvidersService.bulkDelete.mockRejectedValue(
+        new BadRequestException('No provider IDs provided'),
+      );
+
+      await expect(controller.bulkDelete({ ids: [] })).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should throw BadRequestException when providers have dependencies', async () => {
+      mockProvidersService.bulkDelete.mockRejectedValue(
+        new BadRequestException('Cannot delete providers with activities'),
+      );
+
+      await expect(
+        controller.bulkDelete({
+          ids: ['01JBRS1111111111111111111', '01JBRS2222222222222222222'],
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('bulkUpdate', () => {
+    it('should bulk update providers successfully', async () => {
+      const ids = ['01JBRS1111111111111111111', '01JBRS2222222222222222222'];
+      const updates = { type: 'accommodation' as const };
+      const result = {
+        success: true,
+        message: 'Successfully updated 2 provider(s)',
+        updatedCount: 2,
+        data: [mockProvider, mockProvider],
+      };
+
+      mockProvidersService.bulkUpdate.mockResolvedValue(result);
+
+      const response = await controller.bulkUpdate({ ids, updates });
+
+      expect(service.bulkUpdate).toHaveBeenCalledWith(ids, updates);
+      expect(response).toEqual(result);
+    });
+
+    it('should throw BadRequestException when no IDs provided', async () => {
+      mockProvidersService.bulkUpdate.mockRejectedValue(
+        new BadRequestException('No provider IDs provided'),
+      );
+
+      await expect(
+        controller.bulkUpdate({ ids: [], updates: {} }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException when no updates provided', async () => {
+      mockProvidersService.bulkUpdate.mockRejectedValue(
+        new BadRequestException('No update data provided'),
+      );
+
+      await expect(
+        controller.bulkUpdate({
+          ids: ['01JBRS1111111111111111111'],
+          updates: {},
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('exportCsv', () => {
+    it('should export providers to CSV', async () => {
+      const csvData = 'id,name,type,contact_email,contact_phone,created_at\n';
+      mockProvidersService.exportToCsv.mockResolvedValue(csvData);
+
+      const mockResponse = {
+        send: jest.fn(),
+      };
+
+      await controller.exportCsv(undefined, mockResponse as any);
+
+      expect(service.exportToCsv).toHaveBeenCalledWith(undefined);
+      expect(mockResponse.send).toHaveBeenCalledWith(csvData);
+    });
+
+    it('should export filtered providers to CSV', async () => {
+      const csvData = 'id,name,type,contact_email,contact_phone,created_at\n';
+      mockProvidersService.exportToCsv.mockResolvedValue(csvData);
+
+      const mockResponse = {
+        send: jest.fn(),
+      };
+
+      await controller.exportCsv('activity', mockResponse as any);
+
+      expect(service.exportToCsv).toHaveBeenCalledWith('activity');
+      expect(mockResponse.send).toHaveBeenCalledWith(csvData);
     });
   });
 });

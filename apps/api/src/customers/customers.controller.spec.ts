@@ -28,6 +28,9 @@ describe('CustomersController', () => {
     mergeCustomers: jest.fn(),
     generatePhoneHash: jest.fn(),
     upsertCustomer: jest.fn(),
+    bulkDelete: jest.fn(),
+    bulkUpdate: jest.fn(),
+    exportToCsv: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -384,6 +387,126 @@ describe('CustomersController', () => {
 
       expect(result.data.name).toBe('Updated Name');
       expect(service.upsertCustomer).toHaveBeenCalledWith(dto);
+    });
+  });
+
+  describe('bulkDelete', () => {
+    it('should bulk delete customers successfully', async () => {
+      const ids = [
+        '01HZ8K9XMWQT7R2F4YKGB3N5S7',
+        '01HZ8K9XMWQT7R2F4YKGB3N5S8',
+      ];
+      const result = {
+        success: true,
+        message: 'Successfully deleted 2 customer(s)',
+        deletedCount: 2,
+      };
+
+      mockCustomersService.bulkDelete.mockResolvedValue(result);
+
+      const response = await controller.bulkDelete({ ids });
+
+      expect(service.bulkDelete).toHaveBeenCalledWith(ids);
+      expect(response).toEqual(result);
+    });
+
+    it('should throw error when no IDs provided', async () => {
+      mockCustomersService.bulkDelete.mockRejectedValue(
+        new Error('No customer IDs provided'),
+      );
+
+      await expect(controller.bulkDelete({ ids: [] })).rejects.toThrow(
+        'No customer IDs provided',
+      );
+    });
+
+    it('should throw error when customers have reservations', async () => {
+      mockCustomersService.bulkDelete.mockRejectedValue(
+        new Error('Cannot delete customers with existing reservations'),
+      );
+
+      await expect(
+        controller.bulkDelete({
+          ids: ['01HZ8K9XMWQT7R2F4YKGB3N5S7', '01HZ8K9XMWQT7R2F4YKGB3N5S8'],
+        }),
+      ).rejects.toThrow('Cannot delete customers with existing reservations');
+    });
+  });
+
+  describe('bulkUpdate', () => {
+    it('should bulk update customers successfully', async () => {
+      const ids = [
+        '01HZ8K9XMWQT7R2F4YKGB3N5S7',
+        '01HZ8K9XMWQT7R2F4YKGB3N5S8',
+      ];
+      const updates = { name: 'Updated Name' };
+      const result = {
+        success: true,
+        message: 'Successfully updated 2 customer(s)',
+        updatedCount: 2,
+        data: [mockCustomer, mockCustomer],
+      };
+
+      mockCustomersService.bulkUpdate.mockResolvedValue(result);
+
+      const response = await controller.bulkUpdate({ ids, updates });
+
+      expect(service.bulkUpdate).toHaveBeenCalledWith(ids, updates);
+      expect(response).toEqual(result);
+    });
+
+    it('should throw error when no IDs provided', async () => {
+      mockCustomersService.bulkUpdate.mockRejectedValue(
+        new Error('No customer IDs provided'),
+      );
+
+      await expect(
+        controller.bulkUpdate({ ids: [], updates: {} }),
+      ).rejects.toThrow('No customer IDs provided');
+    });
+
+    it('should throw error when no updates provided', async () => {
+      mockCustomersService.bulkUpdate.mockRejectedValue(
+        new Error('No update data provided'),
+      );
+
+      await expect(
+        controller.bulkUpdate({
+          ids: ['01HZ8K9XMWQT7R2F4YKGB3N5S7'],
+          updates: {},
+        }),
+      ).rejects.toThrow('No update data provided');
+    });
+  });
+
+  describe('exportCsv', () => {
+    it('should export customers to CSV with masked phone numbers', async () => {
+      const csvData =
+        'id,name,phone_masked,created_at\n01HZ8K9XMWQT7R2F4YKGB3N5S7,"Test Customer","XXXXXXXXX567",2025-09-01T00:00:00Z\n';
+      mockCustomersService.exportToCsv.mockResolvedValue(csvData);
+
+      const mockResponse = {
+        send: jest.fn(),
+      };
+
+      await controller.exportCsv(mockResponse as any);
+
+      expect(service.exportToCsv).toHaveBeenCalled();
+      expect(mockResponse.send).toHaveBeenCalledWith(csvData);
+    });
+
+    it('should export empty CSV when no customers exist', async () => {
+      const csvData = 'id,name,phone_masked,created_at\n';
+      mockCustomersService.exportToCsv.mockResolvedValue(csvData);
+
+      const mockResponse = {
+        send: jest.fn(),
+      };
+
+      await controller.exportCsv(mockResponse as any);
+
+      expect(service.exportToCsv).toHaveBeenCalled();
+      expect(mockResponse.send).toHaveBeenCalledWith(csvData);
     });
   });
 });

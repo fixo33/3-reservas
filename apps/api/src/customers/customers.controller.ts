@@ -7,8 +7,11 @@ import {
   Param,
   Query,
   ValidationPipe,
+  Res,
+  Header,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { Response } from 'express';
 import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
@@ -101,5 +104,32 @@ export class CustomersController {
     },
   ) {
     return this.customersService.upsertCustomer(dto);
+  }
+
+  @Roles('admin')
+  @Post('bulk-delete')
+  bulkDelete(@Body() body: { ids: string[] }) {
+    return this.customersService.bulkDelete(body.ids);
+  }
+
+  @Roles('admin', 'operator')
+  @Post('bulk-update')
+  bulkUpdate(
+    @Body()
+    body: {
+      ids: string[];
+      updates: Partial<UpdateCustomerDto>;
+    },
+  ) {
+    return this.customersService.bulkUpdate(body.ids, body.updates);
+  }
+
+  @Roles('admin', 'operator')
+  @Get('export/csv')
+  @Header('Content-Type', 'text/csv')
+  @Header('Content-Disposition', 'attachment; filename="customers.csv"')
+  async exportCsv(@Res() res?: Response) {
+    const csv = await this.customersService.exportToCsv();
+    return res.send(csv);
   }
 }

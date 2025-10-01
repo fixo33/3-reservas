@@ -8,8 +8,11 @@ import {
   Delete,
   Query,
   ValidationPipe,
+  Res,
+  Header,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { Response } from 'express';
 import { ProvidersService } from './providers.service';
 import { CreateProviderDto } from './dto/create-provider.dto';
 import { Roles } from '../auth/roles.decorator';
@@ -73,5 +76,35 @@ export class ProvidersController {
   @Delete(':id')
   delete(@Param('id') id: string) {
     return this.providersService.delete(id);
+  }
+
+  @Roles('admin')
+  @Post('bulk-delete')
+  bulkDelete(@Body() body: { ids: string[] }) {
+    return this.providersService.bulkDelete(body.ids);
+  }
+
+  @Roles('admin')
+  @Post('bulk-update')
+  bulkUpdate(
+    @Body()
+    body: {
+      ids: string[];
+      updates: Partial<CreateProviderDto>;
+    },
+  ) {
+    return this.providersService.bulkUpdate(body.ids, body.updates);
+  }
+
+  @Roles('admin', 'operator', 'viewer')
+  @Get('export/csv')
+  @Header('Content-Type', 'text/csv')
+  @Header('Content-Disposition', 'attachment; filename="providers.csv"')
+  async exportCsv(
+    @Query('type') type?: 'accommodation' | 'activity',
+    @Res() res?: Response,
+  ) {
+    const csv = await this.providersService.exportToCsv(type);
+    return res.send(csv);
   }
 }
