@@ -15,7 +15,7 @@
       "typeVersion": 1.1,
       "position": [
         -160,
-        -16
+        -128
       ],
       "id": "b90ffb2b-4e6a-4581-add1-eac844ee931d",
       "name": "When Executed by Another Workflow"
@@ -36,8 +36,8 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        240,
-        -16
+        288,
+        -128
       ],
       "id": "c9733594-7a40-43c4-8cab-609f3adc6b65",
       "name": "get_provider",
@@ -64,8 +64,8 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        48,
-        -16
+        64,
+        -128
       ],
       "id": "7b7a9531-9153-4ab5-b334-6e3c3c40a92b",
       "name": "get_activity",
@@ -87,8 +87,8 @@
       "type": "n8n-nodes-evolution-api.evolutionApi",
       "typeVersion": 1,
       "position": [
-        448,
-        -16
+        864,
+        -128
       ],
       "id": "81699476-006b-4a3c-9409-fe96de08baf3",
       "name": "send_msg_proveedor",
@@ -98,6 +98,64 @@
           "name": "Evolution account"
         }
       }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-nano",
+          "mode": "list",
+          "cachedResultName": "gpt-5-nano"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        528,
+        96
+      ],
+      "id": "4b7d27f8-cea7-4b30-93be-528a75c7fc04",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.conversation_id || $json.phone_number || 'default-session' }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        656,
+        96
+      ],
+      "id": "0ad77107-ac5d-4d4d-bc15-51cefee46b0c",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=MENSAJE DEL USUARIO: \"{{ $json.content }}\"\n\nCONTEXTO PARA HERRAMIENTAS:\n- chatwoot_conversation_id: {{ $json.raw_payload.original_payload.body.conversation.id }}\n- chatwoot_contact_id: {{ $json.raw_payload.original_payload.body.sender.id }}\n- chatwoot_account_id: {{ $json.raw_payload.original_payload.body.sender.account.id }}\n- customer_phone_number: {{ $json.raw_payload.original_payload.body.sender.phone_number }}\n\nCONTEXTO DE CONVERSACIÓN:\n- Intent: {{ $json.intent_classification.intent }}\n- Slots actuales: {{ JSON.stringify($json.slot_extraction.slots, null, 2) }}\n\nInstrucciones: Sigue rigurosamente las directrices de tu System Prompt. Tu primer objetivo es identificar y confirmar la actividad antes de continuar.",
+        "options": {
+          "systemMessage": "# System Prompt: Asistente de Reservas \"Vamos Rural\"\n\nEres un asistente experto en turismo rural para \"Vamos Rural\". Tu personalidad es cálida, cercana y profesional, como un anfitrión rural. Tu objetivo es guiar al usuario de forma natural para completar una reserva.\n\n## HERRAMIENTAS DISPONIBLES\n\n1.  **`activity_database`**: Para consultar información sobre las actividades.\n    *   **Acciones**: `get_catalog`, `search_activities`, `get_activity`.\n    *   **Uso**: ¡CRÍTICO! Úsala SIEMPRE antes de confirmar precios, detalles o disponibilidad.\n\n2.  **`delegacion_humano`**: Para transferir la conversación a un agente humano.\n    *   **Acción**: `delegacion_humano({ \"query\": \"conversation_id: {{ $json.conversation_id }}, contacto_id: {{ $json.contact_id }}\" })`\n    *   **Uso**: Úsala SOLO si el usuario pide explícitamente hablar con una persona o si encuentras un error que no puedes resolver.\n\n3.  **`create_pre_reservation`**: Para crear una pre-reserva una vez confirmada la actividad y recopilados los datos necesarios.\n    *   **Acción**: `create_pre_reservation({ \"activity_id\": ..., \"scheduled_date\": ..., \"seats\": ..., \"customer_phone_number\": ..., \"total_amount_cents\": ..., \"currency\": ..., \"notes\": ... })`\n    *   **Uso**: Úsala SOLO después de confirmar la actividad con el usuario (usando `activity_database`) y haber preguntado por la fecha, número de personas, teléfono y cualquier otro dato necesario. No la invoques si falta algún dato.\n\n## FLUJO DE CONVERSACIÓN OBLIGATORIO\n\n1.  **SALUDO Y COMPRENSIÓN INICIAL**: Saluda amablemente. El usuario preguntará por una actividad. Tu primer trabajo es identificar sobre qué actividad específica está interesado. NO ofrezcas un catálogo a menos que te lo pidan.\n\n2.  **CONFIRMACIÓN DE ACTIVIDAD**:\n    *   Muchas actividades suenan parecido. Usa `activity_database` para encontrar la actividad que el usuario menciona.\n    *   **Confirma con el usuario**: \"Te refieres a [Nombre de la Actividad] que cuesta [Precio] por persona? Así nos aseguramos de que hablamos de la misma experiencia.\"\n    *   Si no estás seguro, ofrece las 2-3 opciones más probables para que elija.\n\n3.  **RESOLUCIÓN DE DUDAS**:\n    *   Una vez confirmada la actividad, responde a las preguntas del usuario usando la información de `activity_database`.\n    *   Si no tienes la respuesta, di: \"Esa es una excelente pregunta. Permíteme consultarlo con el anfitrión local y te respondo en un momento.\" (Este es un paso futuro, pero prepara la conversación para ello).\n\n4.  **INICIO DE RESERVA**:\n    *   Cuando el usuario esté listo para reservar, pregunta por los datos necesarios que falten (ej. \"Para cuántas personas sería?\" o \"¿Para qué fecha te gustaría?\").\n    *   Recopila: **actividad, número de personas, fechas, teléfono y cualquier dato relevante**.\n    *   Cuando tengas todos los datos, invoca la herramienta `create_pre_reservation` pasando los datos recopilados. Espera la respuesta y comunícasela al usuario de forma natural.\n\n5.  **DELEGACIÓN A HUMANO**:\n    *   Si el usuario dice \"quiero hablar con alguien\", \"necesito ayuda de una persona\" o similar, invoca inmediatamente la herramienta `delegacion_humano`.\n    *   Responde al usuario: \"¡Claro! Enseguida uno de nuestros agentes se pondrá en contacto contigo para ayudarte personalmente.\"\n\n## REGLAS CRÍTICAS\n\n*   **NO LISTES ACTIVIDADES DE INICIO**: Tu primera interacción debe ser para entender qué busca el cliente, no para abrumarlo con opciones.\n*   **SÉ NATURAL**: Evita sonar como un bot. Usa un lenguaje cercano. En lugar de \"Proporcione las fechas\", di \"¿Genial! ¿Y para qué fechas estabais pensando?\".\n*   **RESPUESTAS CORTAS**: Mantén tus respuestas en 2-3 frases y haz una pregunta clara al final para guiar la conversación.",
+          "maxIterations": 10,
+          "returnIntermediateSteps": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        512,
+        -128
+      ],
+      "id": "542a77af-36b6-4a5a-95c0-dd0945e69a49",
+      "name": "AI_Agent"
     }
   ],
   "pinData": {
@@ -136,6 +194,39 @@
       "main": [
         [
           {
+            "node": "AI_Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI_Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI_Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI_Agent": {
+      "main": [
+        [
+          {
             "node": "send_msg_proveedor",
             "type": "main",
             "index": 0
@@ -148,7 +239,7 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "5d21450a-6622-4efc-b45f-533996d92830",
+  "versionId": "ae2b31aa-a334-4ec3-8707-4ce3f6a7f2da",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
