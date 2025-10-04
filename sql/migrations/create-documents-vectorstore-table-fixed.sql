@@ -20,16 +20,30 @@ CREATE TABLE IF NOT EXISTS documents (
 CREATE INDEX IF NOT EXISTS idx_documents_embedding 
 ON documents USING hnsw (embedding vector_cosine_ops);
 
--- Metadata-based indexes (safe to add)
+-- Metadata-based indexes (safe to add) - Fixed for proper JSON indexing
 CREATE INDEX IF NOT EXISTS idx_documents_activity_id 
-ON documents USING gin ((metadata->>'activity_id'));
+ON documents USING btree ((metadata->>'activity_id'));
 
 CREATE INDEX IF NOT EXISTS idx_documents_source 
-ON documents USING gin ((metadata->>'source'));
+ON documents USING btree ((metadata->>'source'));
 
 CREATE INDEX IF NOT EXISTS idx_documents_expires_at 
-ON documents ((metadata->>'expires_at')) 
+ON documents USING btree ((metadata->>'expires_at')) 
 WHERE metadata->>'expires_at' IS NOT NULL;
+
+-- GIN index for general JSONB operations (contains, etc.)
+CREATE INDEX IF NOT EXISTS idx_documents_metadata_gin 
+ON documents USING gin (metadata);
+
+-- Additional useful indexes for FAQ filtering
+CREATE INDEX IF NOT EXISTS idx_documents_faq_type 
+ON documents USING btree ((metadata->>'faq_type'));
+
+CREATE INDEX IF NOT EXISTS idx_documents_is_active 
+ON documents USING btree ((metadata->>'is_active'));
+
+CREATE INDEX IF NOT EXISTS idx_documents_category 
+ON documents USING btree ((metadata->>'category'));
 
 -- Create the standard LangChain function for similarity search
 CREATE OR REPLACE FUNCTION match_documents (
