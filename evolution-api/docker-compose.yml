@@ -7,8 +7,27 @@ services:
       - "8082:8080"
     env_file:
       - .env
+    depends_on:
+      - evolution-postgres
+      - evolution-redis
     volumes:
       - evolution_instances:/evolution/instances
+  evolution-postgres:
+    image: postgres:15-alpine
+    container_name: evolution_postgres
+    restart: always
+    env_file:
+      - .env
+    volumes:
+      - evolution_postgres_data:/var/lib/postgresql/data
+  evolution-redis:
+    image: redis:7-alpine
+    container_name: evolution_redis
+    restart: always
+    volumes:
+      - evolution_redis_data:/data
 
 volumes:
   evolution_instances:
+  evolution_postgres_data:
+  evolution_redis_data:
