@@ -11,7 +11,7 @@ services:
       - evolution-postgres
       - evolution-redis
     volumes:
-      - evolution_instances:/evolution/instances
+      - ./evolution_instances:/evolution/instances
   evolution-postgres:
     image: postgres:15-alpine
     container_name: evolution_postgres
@@ -19,13 +19,13 @@ services:
     env_file:
       - .env
     volumes:
-      - evolution_postgres_data:/var/lib/postgresql/data
+      - ./evolution_postgres_data:/var/lib/postgresql/data
   evolution-redis:
     image: redis:7-alpine
     container_name: evolution_redis
     restart: always
     volumes:
-      - evolution_redis_data:/data
+      - ./evolution_redis_data:/data
 
 volumes:
   evolution_instances:

@@ -95,4 +95,16 @@ credentials.json
 token.json
 *.credentials
 
+evolution_instances/
+evolution_postgres_data/
+evolution_redis_data/
+
+chatwoot/postgres_data/
+chatwoot/storage_data/
+chatwoot/redis_data/
+
+*.tar.gz
+
+frp_0.65.0_linux_amd64/
 supabase-project/volumes/storage/
+supabase-project/volumes/db/data/
