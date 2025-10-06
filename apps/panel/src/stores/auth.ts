@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { supabase } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
 import type { User, Session } from '@supabase/supabase-js'
 import type { UserProfile, UserRole, Permission } from '@reservas/shared-types'
 import { ROLE_PERMISSIONS } from '@reservas/shared-types'
@@ -100,6 +100,7 @@ export const useAuthStore = create<AuthState>()(
 
       signIn: async (email: string, password: string) => {
         try {
+          const supabase = createClient()
           const { data, error } = await supabase.auth.signInWithPassword({
             email,
             password,
@@ -175,6 +176,7 @@ export const useAuthStore = create<AuthState>()(
         // Cleanup session management
         sessionManager.cleanup()
 
+        const supabase = createClient()
         await supabase.auth.signOut()
         set({
           user: null,
@@ -192,6 +194,7 @@ export const useAuthStore = create<AuthState>()(
 
       initialize: async () => {
         try {
+          const supabase = createClient()
           const { data: { session } } = await supabase.auth.getSession()
 
           // Secure role validation during initialization
@@ -227,7 +230,7 @@ export const useAuthStore = create<AuthState>()(
           })
 
           // Listen for auth changes with secure role validation
-          supabase.auth.onAuthStateChange(async (event, session) => {
+          supabase.auth.onAuthStateChange(async (event: any, session: any) => {
             const userProfile = session?.user ? createUserProfile(session.user) : null
 
             // If user exists but role validation failed, sign them out
