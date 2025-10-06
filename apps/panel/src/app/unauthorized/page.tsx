@@ -30,7 +30,7 @@ export default function UnauthorizedPage() {
               <Link href="/">Volver al Inicio</Link>
             </Button>
             <Button variant="outline" asChild className="flex-1">
-              <Link href="/auth/login">Iniciar Sesión</Link>
+              <Link href="/login">Iniciar Sesión</Link>
             </Button>
           </div>
         </CardContent>

@@ -21,7 +21,7 @@ export function ProtectedRoute({
   requiredRole,
   requiredPermission,
   fallback = null,
-  redirectTo = '/auth/login'
+  redirectTo = '/login'
 }: ProtectedRouteProps) {
   const { isAuthenticated, loading, userProfile } = useAuth()
   const hasPermission = useHasPermission()

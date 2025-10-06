@@ -59,7 +59,7 @@ describe('Middleware Security', () => {
     })
 
     it('should allow access to auth routes without token', async () => {
-      const req = createMockRequest('/auth/login')
+      const req = createMockRequest('/login')
 
       const result = await middleware(req)
 
@@ -77,7 +77,7 @@ describe('Middleware Security', () => {
       const result = await middleware(req)
 
       expect(NextResponse.redirect).toHaveBeenCalledWith(
-        expect.stringContaining('/auth/login')
+        expect.stringContaining('/login')
       )
     })
 

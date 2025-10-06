@@ -8,7 +8,7 @@ export async function middleware(req: NextRequest) {
 
   // Define protected routes and their required roles
   const protectedRoutes = ['/dashboard', '/reservations', '/customers', '/users', '/reports', '/settings']
-  const authRoutes = ['/auth/login']
+  const authRoutes = ['/login']
   const adminOnlyRoutes = ['/users', '/settings']
 
   const isProtectedRoute = protectedRoutes.some(route =>
@@ -19,7 +19,7 @@ export async function middleware(req: NextRequest) {
 
   // Redirect to login if accessing protected route without auth token
   if (isProtectedRoute && !authToken) {
-    const redirectUrl = new URL('/auth/login', req.url)
+    const redirectUrl = new URL('/login', req.url)
     redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
     return NextResponse.redirect(redirectUrl)
   }
@@ -29,7 +29,7 @@ export async function middleware(req: NextRequest) {
     try {
       // Quick expiration check first for performance
       if (isJWTExpired(authToken)) {
-        const redirectUrl = new URL('/auth/login', req.url)
+        const redirectUrl = new URL('/login', req.url)
         redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
         redirectUrl.searchParams.set('error', 'session_expired')
         return NextResponse.redirect(redirectUrl)
@@ -43,14 +43,14 @@ export async function middleware(req: NextRequest) {
 
         // If token is expired, redirect with appropriate message
         if (verification.isExpired) {
-          const redirectUrl = new URL('/auth/login', req.url)
+          const redirectUrl = new URL('/login', req.url)
           redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
           redirectUrl.searchParams.set('error', 'session_expired')
           return NextResponse.redirect(redirectUrl)
         }
 
         // For other verification failures, redirect to login
-        const redirectUrl = new URL('/auth/login', req.url)
+        const redirectUrl = new URL('/login', req.url)
         redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
         redirectUrl.searchParams.set('error', 'invalid_token')
         return NextResponse.redirect(redirectUrl)
@@ -71,7 +71,7 @@ export async function middleware(req: NextRequest) {
       // Block access if no valid role is found
       if (!userRole) {
         console.error('No valid role found in JWT token')
-        const redirectUrl = new URL('/auth/login', req.url)
+        const redirectUrl = new URL('/login', req.url)
         redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
         redirectUrl.searchParams.set('error', 'invalid_role')
         return NextResponse.redirect(redirectUrl)
@@ -89,7 +89,7 @@ export async function middleware(req: NextRequest) {
       console.error('Middleware JWT verification error:', error)
 
       // On verification error, redirect to login
-      const redirectUrl = new URL('/auth/login', req.url)
+      const redirectUrl = new URL('/login', req.url)
       redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
       redirectUrl.searchParams.set('error', 'verification_failed')
       return NextResponse.redirect(redirectUrl)
