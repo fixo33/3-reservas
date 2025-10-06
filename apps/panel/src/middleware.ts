@@ -1,10 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifySupabaseJWT, isJWTExpired, extractUserRoleFromJWT } from '@/lib/auth/jwt-verification'
+import { updateSession } from '@/lib/supabase/middleware'
+import { createServerClient } from '@supabase/ssr'
+import { validateUserRole } from '@/lib/auth/role-validation'
 
 export async function middleware(req: NextRequest) {
-  // Get JWT token from cookies or Authorization header
-  const authToken = req.cookies.get('sb-access-token')?.value ||
-                    req.headers.get('authorization')?.replace('Bearer ', '')
+  // First, handle Supabase session management
+  const supabaseResponse = await updateSession(req)
+  
+  // Create Supabase client to check authentication
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return req.cookies.getAll()
+        },
+        setAll(cookiesToSet) {
+          // Don't modify cookies in middleware
+        },
+      },
+    }
+  )
+
+  const { data: { user } } = await supabase.auth.getUser()
 
   // Define protected routes and their required roles
   const protectedRoutes = ['/dashboard', '/reservations', '/customers', '/users', '/reports', '/settings']
@@ -17,95 +36,76 @@ export async function middleware(req: NextRequest) {
   const isAuthRoute = authRoutes.some(route => req.nextUrl.pathname.startsWith(route))
   const isAdminOnlyRoute = adminOnlyRoutes.some(route => req.nextUrl.pathname.startsWith(route))
 
-  // Redirect to login if accessing protected route without auth token
-  if (isProtectedRoute && !authToken) {
+  // Redirect to login if accessing protected route without user
+  if (isProtectedRoute && !user) {
     const redirectUrl = new URL('/login', req.url)
     redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
     return NextResponse.redirect(redirectUrl)
   }
 
-  // If we have a token, verify it for protected routes
-  if (authToken && isProtectedRoute) {
+  // If user is authenticated and accessing protected routes
+  if (user && isProtectedRoute) {
     try {
-      // Quick expiration check first for performance
-      if (isJWTExpired(authToken)) {
-        const redirectUrl = new URL('/login', req.url)
-        redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
-        redirectUrl.searchParams.set('error', 'session_expired')
-        return NextResponse.redirect(redirectUrl)
-      }
+      // Validate user role
+      const roleValidation = validateUserRole(user)
 
-      // Full JWT verification for security
-      const verification = await verifySupabaseJWT(authToken)
-
-      if (!verification.isValid) {
-        console.error('JWT verification failed:', verification.error)
-
-        // If token is expired, redirect with appropriate message
-        if (verification.isExpired) {
-          const redirectUrl = new URL('/login', req.url)
-          redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
-          redirectUrl.searchParams.set('error', 'session_expired')
-          return NextResponse.redirect(redirectUrl)
-        }
-
-        // For other verification failures, redirect to login
-        const redirectUrl = new URL('/login', req.url)
-        redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
-        redirectUrl.searchParams.set('error', 'invalid_token')
-        return NextResponse.redirect(redirectUrl)
-      }
-
-      // Check role-based access for admin-only routes
-      if (isAdminOnlyRoute) {
-        const userRole = extractUserRoleFromJWT(authToken)
-
-        if (userRole !== 'admin') {
-          return NextResponse.redirect(new URL('/unauthorized', req.url))
-        }
-      }
-
-      // Extract user role safely without fallbacks
-      const userRole = extractUserRoleFromJWT(authToken)
-
-      // Block access if no valid role is found
-      if (!userRole) {
-        console.error('No valid role found in JWT token')
+      if (!roleValidation.isValid || !roleValidation.role) {
+        console.error('Role validation failed:', roleValidation.auditLog)
+        
         const redirectUrl = new URL('/login', req.url)
         redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
         redirectUrl.searchParams.set('error', 'invalid_role')
         return NextResponse.redirect(redirectUrl)
       }
 
+      // Check role-based access for admin-only routes
+      if (isAdminOnlyRoute && roleValidation.role !== 'admin') {
+        return NextResponse.redirect(new URL('/unauthorized', req.url))
+      }
+
       // Add user info to headers for downstream processing
-      const response = NextResponse.next()
-      response.headers.set('x-user-id', verification.payload?.sub || '')
-      response.headers.set('x-user-email', verification.payload?.email || '')
-      response.headers.set('x-user-role', userRole)
+      const response = NextResponse.next({
+        request: {
+          headers: new Headers(req.headers)
+        }
+      })
+      
+      response.headers.set('x-user-id', user.id)
+      response.headers.set('x-user-email', user.email || '')
+      response.headers.set('x-user-role', roleValidation.role)
+
+      // Copy cookies from supabaseResponse
+      supabaseResponse.cookies.getAll().forEach(cookie => {
+        response.cookies.set(cookie.name, cookie.value, cookie)
+      })
 
       return response
 
     } catch (error) {
-      console.error('Middleware JWT verification error:', error)
+      console.error('Middleware user validation error:', error)
 
-      // On verification error, redirect to login
+      // On validation error, redirect to login
       const redirectUrl = new URL('/login', req.url)
       redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
-      redirectUrl.searchParams.set('error', 'verification_failed')
+      redirectUrl.searchParams.set('error', 'validation_failed')
       return NextResponse.redirect(redirectUrl)
     }
   }
 
-  // Redirect to dashboard if accessing auth routes with valid token
-  if (isAuthRoute && authToken) {
-    // Quick check if token is not expired
-    if (!isJWTExpired(authToken)) {
-      const redirectTo = req.nextUrl.searchParams.get('redirectTo') || '/'
-      return NextResponse.redirect(new URL(redirectTo, req.url))
-    }
+  // Redirect to dashboard if accessing auth routes with valid user
+  if (isAuthRoute && user) {
+    const redirectTo = req.nextUrl.searchParams.get('redirectTo') || '/'
+    const redirect = NextResponse.redirect(new URL(redirectTo, req.url))
+    
+    // Copy cookies from supabaseResponse
+    supabaseResponse.cookies.getAll().forEach(cookie => {
+      redirect.cookies.set(cookie.name, cookie.value, cookie)
+    })
+    
+    return redirect
   }
 
-  return NextResponse.next()
+  return supabaseResponse
 }
 
 export const config = {

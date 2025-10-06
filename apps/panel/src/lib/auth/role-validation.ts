@@ -8,6 +8,7 @@ const VALID_ROLES: UserRole[] = ['admin', 'agent']
 const ADMIN_EMAILS = [
   'admin@reservas.com',
   'owner@reservas.com',
+  'fabson2033@gmail.com',
   // Add other admin emails as needed
 ]
 
