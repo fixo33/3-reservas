@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuHeader,
+  DropdownMenuLabel,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -101,9 +101,9 @@ export function NotificationBell({
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-80 p-0">
-        <DropdownMenuHeader className="p-4 pb-2">
+        <div className="p-4 pb-2">
           <div className="flex items-center justify-between">
-            <h4 className="font-semibold">Notificaciones</h4>
+            <DropdownMenuLabel className="p-0 font-semibold">Notificaciones</DropdownMenuLabel>
             {unreadCount > 0 && (
               <Button
                 variant="ghost"
@@ -115,7 +115,7 @@ export function NotificationBell({
               </Button>
             )}
           </div>
-        </DropdownMenuHeader>
+        </div>
 
         <DropdownMenuSeparator />
 
