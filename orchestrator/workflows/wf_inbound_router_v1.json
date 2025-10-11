@@ -1275,17 +1275,50 @@
     },
     {
       "parameters": {
-        "description": "Busca respuestas similares en la base de conocimiento antes de contactar proveedores",
-        "jsCode": "// Semantic FAQ Search Function\n// Purpose: Search for semantically similar FAQs before contacting provider\n// Usage: Add as Function node in n8n workflow before provider notification\n\n// Get input data from previous node\nconst inputData = $input.all()[0].json;\n\n/**\n * Generate embedding for question using OpenAI API\n * @param {string} question - The question text\n * @param {Object} context - n8n execution context\n * @returns {Promise<Array>} - The embedding vector\n */\nasync function generateEmbedding(question, context) {\n  try {\n    const options = {\n      url: 'https://api.openai.com/v1/embeddings',\n      method: 'POST',\n      headers: {\n        'Content-Type': 'application/json'\n      },\n      body: {\n        input: question,\n        model: 'text-embedding-3-small',\n        encoding_format: 'float'\n      },\n      json: true\n    };\n\n    const response = await context.helpers.httpRequestWithAuthentication.call(\n      context,\n      'openAiApi', // Credential type name\n      options\n    );\n\n    return response.data[0].embedding;\n  } catch (error) {\n    console.error('Error generating embedding:', error);\n    return null;\n  }\n}\n\n/**\n * Search for similar FAQs in database\n * @param {string} activityId - The activity ID\n * @param {Array} embedding - The question embedding\n * @param {number} threshold - Similarity threshold (default 0.8)\n * @returns {Object} - Search results\n */\nfunction searchSimilarFAQs(activityId, embedding, threshold = 0.8) {\n  if (!embedding) {\n    return {\n      found: false,\n      error: 'No embedding available',\n      results: []\n    };\n  }\n\n  // This would be replaced with actual Supabase query in n8n\n  // Here we prepare the data structure for the next Supabase node\n  return {\n    found: null, // Will be determined by Supabase query\n    search_params: {\n      activity_id: activityId,\n      question_embedding: `[${embedding.join(',')}]`,\n      similarity_threshold: threshold,\n      limit: 3\n    },\n    embedding_generated: true,\n    timestamp: new Date().toISOString()\n  };\n}\n\n// Main execution\nasync function main() {\n  const {\n    activity_id,\n    customer_question,\n    similarity_threshold = 0.8\n  } = inputData;\n\n  if (!customer_question) {\n    return {\n      ...inputData,\n      faq_search: {\n        found: false,\n        error: 'No question provided',\n        should_contact_provider: true\n      }\n    };\n  }\n\n  // Generate embedding for the customer question\n  console.log(`Generating embedding for question: \"${customer_question}\"`);\n  const embedding = await generateEmbedding(customer_question, this);\n\n  // Prepare search parameters\n  const searchResult = searchSimilarFAQs(activity_id, embedding, similarity_threshold);\n\n  return {\n    ...inputData,\n    faq_search: searchResult,\n    customer_question_normalized: customer_question.trim().toLowerCase()\n  };\n}\n\n// Execute and return result\nreturn await main.call(this);"
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Busca respuestas similares en la base de conocimiento de FAQs antes de contactar a los proveedores. Utiliza búsqueda semántica para encontrar preguntas y respuestas relacionadas que ya han sido respondidas previamente.",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "topK": 10,
+        "options": {}
       },
-      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
       "typeVersion": 1.3,
       "position": [
-        3472,
-        144
+        3840,
+        496
       ],
-      "id": "5363188e-a7ff-4f09-afbd-1948311ea6af",
-      "name": "search_faq_semantically"
+      "id": "79bee4f3-4a9b-4a99-9321-47fb19b2705d",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        3840,
+        672
+      ],
+      "id": "d12c759a-1465-43b9-ada5-1f372731c2e1",
+      "name": "Embeddings OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "openAiApi"
+        }
+      }
     }
   ],
   "pinData": {
@@ -2044,12 +2077,23 @@
         ]
       ]
     },
-    "search_faq_semantically": {
+    "Supabase Vector Store": {
       "ai_tool": [
         [
           {
             "node": "24_AI_Agent_Reservas",
             "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
             "index": 0
           }
         ]
@@ -2064,7 +2108,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "386f46ea-ebb6-4bc9-9e4f-7558f61a98ea",
+  "versionId": "0554bfea-5900-4338-ad41-e73486dff70b",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
