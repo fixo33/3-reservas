@@ -7,6 +7,16 @@
           "values": [
             {
               "name": "activity_id"
+            },
+            {
+              "name": "action"
+            },
+            {
+              "name": "payload",
+              "type": "object"
+            },
+            {
+              "name": "reservation_id"
             }
           ]
         }
@@ -80,8 +90,8 @@
       "parameters": {
         "resource": "messages-api",
         "instanceName": "Agente_Whatsapp",
-        "remoteJid": "={{ $json.contact_info.phone }}",
-        "messageText": "=Consulta al proveedor",
+        "remoteJid": "={{ $('get_provider').all()[0].json.contact_info.phone }}",
+        "messageText": "={{ $json.output }}",
         "options_message": {}
       },
       "type": "n8n-nodes-evolution-api.evolutionApi",
@@ -120,7 +130,7 @@
       "credentials": {
         "openAiApi": {
           "id": "uCSYzCnjXUCBrPs7",
-          "name": "OpenAi account"
+          "name": "openAiApi"
         }
       }
     },
@@ -132,7 +142,7 @@
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
       "position": [
-        1344,
+        1392,
         96
       ],
       "id": "0ad77107-ac5d-4d4d-bc15-51cefee46b0c",
@@ -141,7 +151,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=MENSAJE DEL USUARIO: \"{{ $json.content }}\"\n\nCONTEXTO PARA HERRAMIENTAS:\n- chatwoot_conversation_id: {{ $json.raw_payload.original_payload.body.conversation.id }}\n- chatwoot_contact_id: {{ $json.raw_payload.original_payload.body.sender.id }}\n- chatwoot_account_id: {{ $json.raw_payload.original_payload.body.sender.account.id }}\n- customer_phone_number: {{ $json.raw_payload.original_payload.body.sender.phone_number }}\n\nCONTEXTO DE CONVERSACIÓN:\n- Intent: {{ $json.intent_classification.intent }}\n- Slots actuales: {{ JSON.stringify($json.slot_extraction.slots, null, 2) }}\n\nInstrucciones: Sigue rigurosamente las directrices de tu System Prompt. Tu primer objetivo es identificar y confirmar la actividad antes de continuar.",
+        "text": "=Acción: {{ $json.ai_prompt_data.action_description }}\nProveedor: {{ $json.ai_prompt_data.provider_name }}\nActividad: {{ $json.ai_prompt_data.activity_name }}  \nDetalles: {{ JSON.stringify($json.ai_prompt_data.details) }}\nToken: {{ $json.ai_prompt_data.ref_token }}\nEs crítico: {{ $json.ai_prompt_data.is_critical }}\n\nGenera un mensaje profesional para el proveedor incluyendo REF:{{ $json.ai_prompt_data.ref_token }}.",
         "options": {
           "systemMessage": "Eres un asistente que redacta mensajes cortos, claros y formales para proveedores en español. Recibirás una acción y un payload. Tu tarea es generar: 1) un `message_text` conciso, 2) incluir siempre `REF:{ref_token}` en el mensaje. Si la acción es crítica (cambio de precio), añade: 'Responde OK para confirmar.'",
           "maxIterations": 10,
@@ -186,7 +196,34 @@
     {
       "parameters": {
         "tableId": "provider_notifications",
-        "dataToSend": "={\n  \"provider_id\": \"={{ $json.id }}\",\n  \"provider_phone\": \"={{ $json.contact_info.phone }}\",\n  \"action\": \"={{ $json.action || 'general_inquiry' }}\",\n  \"payload\": \"={{ $json.payload || {} }}\",\n  \"ref_token\": \"={{ $json.ref_token }}\",\n  \"status\": \"pending\",\n  \"sent_at\": \"={{ new Date().toISOString() }}\"\n}"
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "provider_id",
+              "fieldValue": "={{ $('get_provider').all()[0].json.id }}"
+            },
+            {
+              "fieldId": "provider_phone",
+              "fieldValue": "={{ $('get_provider').all()[0].json.contact_info.phone }}"
+            },
+            {
+              "fieldId": "action",
+              "fieldValue": "={{ $json.message_context.action }}"
+            },
+            {
+              "fieldId": "payload",
+              "fieldValue": "={{ $json.message_context.payload }}"
+            },
+            {
+              "fieldId": "ref_token",
+              "fieldValue": "={{ $json.ref_token }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "pending"
+            }
+          ]
+        }
       },
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
@@ -196,6 +233,59 @@
       ],
       "id": "16170a4f-96b9-430c-9c23-3146e2db1b5e",
       "name": "insert_provider_notification",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "provider_notifications",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ref_token",
+              "condition": "eq",
+              "keyValue": "={{ $('generate_ref_token').all()[0].json.ref_token }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "message_id",
+              "fieldValue": "={{ $json.message.key.id }}"
+            },
+            {
+              "fieldId": "sent_at",
+              "fieldValue": "={{ new Date().toISOString() }}"
+            },
+            {
+              "fieldId": "payload",
+              "fieldValue": "={{ $json.message_context.payload }}"
+            },
+            {
+              "fieldId": "ref_token",
+              "fieldValue": "={{ $json.ref_token }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "sent"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        -128
+      ],
+      "id": "f2da267e-4937-46f6-8055-1fee046d277f",
+      "name": "update_notification_sent",
       "credentials": {
         "supabaseApi": {
           "id": "hbmJKvqzpdcycHZJ",
@@ -312,13 +402,24 @@
           }
         ]
       ]
+    },
+    "send_msg_proveedor": {
+      "main": [
+        [
+          {
+            "node": "update_notification_sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "1628492a-7d27-41a8-b442-46169db9f643",
+  "versionId": "1292cd80-881f-4fa2-8f6e-63add3bd23b5",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
