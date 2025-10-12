@@ -1,6 +1,7 @@
 # Escenarios de Comunicación con Proveedores - Resumen Completo
 
 **Fecha:** 11 de octubre de 2025  
+**Última actualización:** 11 de octubre de 2025 (migración `activity_faq` → `documents`)  
 **Basado en:** reunion-1.txt, PRDs, arquitectura, Historia 1.16
 
 ---
@@ -8,6 +9,8 @@
 ## 📋 RESUMEN EJECUTIVO
 
 El sistema debe consultar proveedores cuando la información **NO está disponible** en la base de datos o base vectorial (RAG). Los escenarios identificados son:
+
+**NOTA TÉCNICA:** El sistema utiliza la tabla `documents` (esquema estándar LangChain) en lugar de una tabla custom `activity_faq`. Esto garantiza compatibilidad nativa con n8n Supabase Vector Store y máxima interoperabilidad.
 
 ---
 
@@ -22,7 +25,12 @@ Customer → "¿Se permiten mascotas?"
     ↓
 AI Agent consulta:
     1. Base de datos activities (campo: description, metadata)
-    2. Base vectorial RAG (activity_faq) - búsqueda semántica
+    2. Base vectorial RAG (tabla documents) - búsqueda semántica
+       ↓
+       Usa nodo "Supabase Vector Store" con filtros:
+       - metadata.faq_type = 'structured'
+       - metadata.is_active = true
+       - metadata.expires_at > now()
     ↓
 SI encuentra respuesta → Responde directamente
 SI NO encuentra → Consulta al proveedor
@@ -32,10 +40,11 @@ SI NO encuentra → Consulta al proveedor
 > "Por ejemplo, el surf me pregunta si incluye neopreno. Entonces, si tú en la ficha no ves bien que incluye neopreno o no, tiene o sea, la idea tiene que preguntar al proveedor."
 
 **Características:**
-- ✅ Respuesta del proveedor se **guarda en `activity_faq`** (RAG)
-- ✅ Con **embedding vectorial** para búsquedas futuras
-- ✅ Con **fecha de expiración** (`expires_at`) para caducidad
-- ✅ Campos: `question`, `answer`, `question_embedding`, `source`, `confidence_score`, `expires_at`
+- ✅ Respuesta del proveedor se **guarda en tabla `documents`** (RAG compatible con n8n Vector Store)
+- ✅ Con **embedding vectorial** en campo `embedding` (vector 1536 dims - OpenAI)
+- ✅ Con **metadata JSONB** incluyendo `expires_at`, `activity_id`, `question`, `answer`
+- ✅ Búsqueda semántica nativa con función `search_faq_documents()`
+- ✅ Esquema estándar **LangChain** para máxima compatibilidad
 
 **Ejemplos de preguntas típicas:**
 - "¿Se permiten mascotas?"
@@ -231,7 +240,7 @@ Sistema ofrece alternativas (otras actividades similares)
 
 | Escenario | ¿Se guarda en RAG? | ¿Se actualiza BD? | ¿Requiere confirmación? | Tabla destino |
 |-----------|-------------------|-------------------|-------------------------|---------------|
-| Información específica (mascotas, material) | ✅ SÍ | ❌ NO | ❌ NO | `activity_faq` |
+| Información específica (mascotas, material) | ✅ SÍ | ❌ NO | ❌ NO | `documents` (RAG) |
 | Disponibilidad por fechas | ❌ NO | ⚠️ Opcional | ❌ NO | `provider_notifications` |
 | Notificación reserva | ❌ NO | ❌ NO | ❌ NO | `provider_notifications` |
 | Cambio de precio | ❌ NO | ✅ SÍ | ✅ SÍ | `activities`, `audit_log` |
@@ -239,6 +248,130 @@ Sistema ofrece alternativas (otras actividades similares)
 | Respuesta ambigua | ❌ NO | ❌ NO | ⚠️ Manual | `provider_notifications` |
 | Pregunta del proveedor | ❌ NO | ❌ NO | ❌ NO | `provider_notifications` |
 | Rechazo | ❌ NO | ❌ NO | ❌ NO | `provider_notifications` |
+
+---
+
+## 🔧 IMPLEMENTACIÓN TÉCNICA RAG
+
+### Tabla `documents` - Compatible con n8n Supabase Vector Store
+
+**Esquema LangChain estándar:**
+```sql
+CREATE TABLE documents (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  
+  -- Campos estándar LangChain/n8n (NO modificar)
+  content TEXT,              -- Full text: question + answer combinados
+  metadata JSONB,            -- Structured data (activity_id, question, answer, etc.)
+  embedding VECTOR(1536)     -- OpenAI text-embedding-3-small
+);
+```
+
+**Estructura de Metadata para FAQs:**
+```json
+{
+  "activity_id": "uuid-de-actividad",
+  "question": "¿Se permiten mascotas?",
+  "answer": "Sí, se permiten mascotas pequeñas con cargo adicional de 10€/día",
+  "source": "provider_response",
+  "confidence_score": 1.0,
+  "expires_at": "2025-06-11T00:00:00Z",
+  "is_active": true,
+  "faq_type": "structured",
+  "created_at": "2025-10-11T10:00:00Z"
+}
+```
+
+**Funciones SQL Helper Disponibles:**
+
+1. **`insert_faq_document()`** - Inserta FAQ con metadata estructurada
+   ```sql
+   SELECT insert_faq_document(
+     '¿Incluye neopreno?',
+     'Sí, incluimos neopreno completo en el precio',
+     'activity-uuid-here',
+     'provider_response',
+     1.0,
+     now() + interval '6 months'
+   );
+   ```
+
+2. **`search_faq_documents()`** - Búsqueda semántica con filtros
+   ```sql
+   SELECT * FROM search_faq_documents(
+     embedding_vector,
+     activity_id := 'uuid',
+     similarity_threshold := 0.8,
+     max_results := 5
+   );
+   ```
+
+3. **`match_documents()`** - Función estándar LangChain
+   ```sql
+   SELECT * FROM match_documents(
+     query_embedding := embedding_vector,
+     filter := '{"activity_id": "uuid", "is_active": true}'::jsonb
+   );
+   ```
+
+**Índices para Performance:**
+```sql
+-- Vector similarity (HNSW)
+CREATE INDEX idx_documents_embedding 
+ON documents USING hnsw (embedding vector_cosine_ops);
+
+-- Metadata filtering
+CREATE INDEX idx_documents_activity_id 
+ON documents USING btree ((metadata->>'activity_id'));
+
+CREATE INDEX idx_documents_expires_at 
+ON documents USING btree ((metadata->>'expires_at'));
+
+-- General JSONB queries
+CREATE INDEX idx_documents_metadata_gin 
+ON documents USING gin (metadata);
+```
+
+**Integración n8n:**
+- **Nodo:** "Supabase Vector Store" (modo `retrieve-as-tool`)
+- **Configuración:**
+  - Table name: `documents`
+  - Embedding dimensions: 1536
+  - Query name: `search_knowledge_base`
+  - Top K: 5
+  - Similarity threshold: 0.8
+- **Filtros automáticos en metadata:**
+  ```json
+  {
+    "faq_type": "structured",
+    "is_active": true
+  }
+  ```
+- **Compatible nativo** sin código custom
+- **Búsqueda híbrida:** Vector similarity + metadata filters
+
+**Ventajas vs tabla custom `activity_faq`:**
+- ✅ Estándar LangChain - máxima interoperabilidad
+- ✅ Compatible con todos los nodos n8n Vector Store
+- ✅ Menos código custom en workflows
+- ✅ Indexación HNSW optimizada out-of-the-box
+- ✅ Migración fácil a otros sistemas RAG si es necesario
+
+**Ejemplo de uso en workflow:**
+```
+Cliente pregunta: "¿Se permiten mascotas en la casa rural?"
+    ↓
+Nodo: Supabase Vector Store (retrieve-as-tool)
+    ↓
+Genera embedding de la pregunta
+    ↓
+Busca en documents con:
+    - similarity_threshold: 0.8
+    - filters: { faq_type: 'structured', is_active: true }
+    ↓
+SI similarity >= 0.8 → Devuelve metadata.answer
+SI similarity < 0.8 → Continúa a consulta proveedor
+```
 
 ---
 
@@ -286,7 +419,7 @@ CREATE TABLE public.provider_notifications (
    ├─ Sistema correlaciona con REF token
    ├─ AI Agent interpreta intent
    └─ Decide acción:
-       ├─ Información → Guarda en activity_faq (RAG)
+       ├─ Información → Guarda en documents (RAG)
        ├─ Cambio crítico → Solicita confirmación OK
        ├─ Cambio no crítico → Actualiza BD directamente
        ├─ Ambiguo → Delegación humana
@@ -295,7 +428,7 @@ CREATE TABLE public.provider_notifications (
 5. ACTUALIZACIÓN Y NOTIFICACIÓN
    ├─ Actualiza provider_notifications.status
    ├─ Si aplica: actualiza BD (activities, etc.)
-   ├─ Si aplica: guarda en RAG (activity_faq)
+   ├─ Si aplica: guarda en RAG (tabla documents)
    └─ Notifica al cliente con respuesta procesada
 ```
 
@@ -307,17 +440,19 @@ CREATE TABLE public.provider_notifications (
 > "Por ejemplo, sobre una actividad, ¿no? Por ejemplo, actividad del surf. Oye, se puede llevar más cotas. Pues al proveedor le llegara un mensaje. Hola, un cliente me está preguntando por esta actividad. Se pueden llevar más cotas. Si se podrían llevar más cotas, tienen que modular un poco el mensaje. ¿Qué pasa? Si el cliente pregunta otra vez, al proveedor no le puede llegar otra vez el mismo mensaje."
 
 **Implementación:**
-- ✅ Primero buscar en `activity_faq` (RAG) antes de preguntar al proveedor
+- ✅ Primero buscar en tabla `documents` (RAG) antes de preguntar al proveedor
 - ✅ Usar embeddings para búsqueda semántica de preguntas similares
 - ✅ Solo consultar proveedor si NO hay respuesta en caché
+- ✅ Integración nativa con nodo "Supabase Vector Store" de n8n
 
 ### Sobre caducidad de respuestas:
 > "Incluso como tenemos bases de datos, puede haber por cada actividad. Se pueden guardar las preguntas frecuentes que ya se han hecho para usarlas con otros clientes directamente. Es decir, una vez una persona pregunta si se pueden llevar más cotas, el proveedor dice que no. Pues la siguiente vez también va a ser que no. Entonces, ya puede usar directamente la respuesta que ya recibió en su momento. Ahora que ver cuando caducan. ¿Sabes? Para que no sea después de un año, que igual cambia la actividad."
 
 **Implementación:**
-- ✅ Campo `expires_at` en `activity_faq`
+- ✅ Campo `expires_at` en metadata JSONB de tabla `documents`
 - ✅ Política de caducidad: 6 meses por defecto
 - ✅ Admin puede actualizar manualmente si cambian políticas
+- ✅ Filtro automático en búsqueda: `expires_at > now()` o `expires_at IS NULL`
 
 ### Sobre lenguaje natural:
 > "Ahora mismo, a todo lo que necesitamos es que este es un lenguaje muy natural. Entonces, por ejemplo, la respuesta puede ser ahora mismo no tengo esa información, pero lo que voy a hacer es que lo comprebo con el anfitrión local y te digo algo."
@@ -341,7 +476,7 @@ CREATE TABLE public.provider_notifications (
 
 | Escenario | AI Agent Prompt Template | Requiere OK | Destino BD | Destino RAG |
 |-----------|-------------------------|-------------|------------|-------------|
-| Info específica | "Hola {provider}, cliente pregunta sobre {activity}: {question}" | ❌ | - | `activity_faq` |
+| Info específica | "Hola {provider}, cliente pregunta sobre {activity}: {question}" | ❌ | - | `documents` |
 | Disponibilidad | "Hola {provider}, ¿disponibilidad {activity} para {dates}?" | ❌ | - | - |
 | Reserva confirmada | "Nueva reserva {activity}: {details}" | ❌ | - | - |
 | Cambio precio | "Confirma cambio precio {activity} a {new_price}. Responde OK. REF:{token}" | ✅ | `activities` | - |
@@ -354,4 +489,8 @@ CREATE TABLE public.provider_notifications (
 
 **Última actualización:** 11 de octubre de 2025  
 **Autor:** James (Dev Agent)  
-**Basado en:** reunion-1.txt, PRDs, entities-mvp.md, Historia 1.16
+**Basado en:** reunion-1.txt, PRDs, entities-mvp.md, Historia 1.16  
+**Changelog:**
+- 2025-10-11: Migración de `activity_faq` a tabla `documents` (LangChain compatible)
+- 2025-10-11: Agregada sección de Implementación Técnica RAG
+- 2025-10-11: Documentadas funciones SQL helper y configuración n8n Vector Store
