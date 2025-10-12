@@ -15,8 +15,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -1248,
-        0
+        -592,
+        -208
       ],
       "id": "98e6a4c0-21d5-45e2-a7ba-dce1b1ecdb6b",
       "name": "50_Persist_Webhook_Event",
@@ -103,8 +103,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -1024,
-        0
+        -352,
+        -208
       ],
       "id": "7404a303-ad1b-45a9-bb34-881de65eda6b",
       "name": "60_PersistMessage",
@@ -114,64 +114,6 @@
           "name": "Supabase VPS"
         }
       }
-    },
-    {
-      "parameters": {
-        "promptType": "define",
-        "text": "=MENSAJE DEL USUARIO: \"{{ $json.content }}\"\n\nCONTEXTO PARA HERRAMIENTAS:\n- chatwoot_conversation_id: {{ $json.raw_payload.original_payload.body.conversation.id }}\n- chatwoot_contact_id: {{ $json.raw_payload.original_payload.body.sender.id }}\n- chatwoot_account_id: {{ $json.raw_payload.original_payload.body.sender.account.id }}\n- customer_phone_number: {{ $json.raw_payload.original_payload.body.sender.phone_number }}\n\nCONTEXTO DE CONVERSACIÓN:\n- Intent: {{ $json.intent_classification.intent }}\n- Slots actuales: {{ JSON.stringify($json.slot_extraction.slots, null, 2) }}\n\nInstrucciones: Sigue rigurosamente las directrices de tu System Prompt. Tu primer objetivo es identificar y confirmar la actividad antes de continuar.",
-        "options": {
-          "systemMessage": "# System Prompt: Asistente de Reservas \"Vamos Rural\"\n\nEres un asistente experto en turismo rural para \"Vamos Rural\". Tu personalidad es cálida, cercana y profesional, como un anfitrión rural. Tu objetivo es guiar al usuario de forma natural para completar una reserva.\n\n## HERRAMIENTAS DISPONIBLES\n\n1.  **`activity_database`**: Para consultar información sobre las actividades.\n    *   **Acciones**: `get_catalog`, `search_activities`, `get_activity`.\n    *   **Uso**: ¡CRÍTICO! Úsala SIEMPRE antes de confirmar precios, detalles o disponibilidad.\n\n2.  **`delegacion_humano`**: Para transferir la conversación a un agente humano.\n    *   **Acción**: `delegacion_humano({ \"query\": \"conversation_id: {{ $json.conversation_id }}, contacto_id: {{ $json.contact_id }}\" })`\n    *   **Uso**: Úsala SOLO si el usuario pide explícitamente hablar con una persona o si encuentras un error que no puedes resolver.\n\n3.  **`create_pre_reservation`**: Para crear una pre-reserva una vez confirmada la actividad y recopilados los datos necesarios.\n    *   **Acción**: `create_pre_reservation({ \"activity_id\": ..., \"scheduled_date\": ..., \"seats\": ..., \"customer_phone_number\": ..., \"total_amount_cents\": ..., \"currency\": ..., \"notes\": ... })`\n    *   **Uso**: Úsala SOLO después de confirmar la actividad con el usuario (usando `activity_database`) y haber preguntado por la fecha, número de personas, teléfono y cualquier otro dato necesario. No la invoques si falta algún dato.\n\n## FLUJO DE CONVERSACIÓN OBLIGATORIO\n\n1.  **SALUDO Y COMPRENSIÓN INICIAL**: Saluda amablemente. El usuario preguntará por una actividad. Tu primer trabajo es identificar sobre qué actividad específica está interesado. NO ofrezcas un catálogo a menos que te lo pidan.\n\n2.  **CONFIRMACIÓN DE ACTIVIDAD**:\n    *   Muchas actividades suenan parecido. Usa `activity_database` para encontrar la actividad que el usuario menciona.\n    *   **Confirma con el usuario**: \"Te refieres a [Nombre de la Actividad] que cuesta [Precio] por persona? Así nos aseguramos de que hablamos de la misma experiencia.\"\n    *   Si no estás seguro, ofrece las 2-3 opciones más probables para que elija.\n\n3.  **RESOLUCIÓN DE DUDAS**:\n    *   Una vez confirmada la actividad, responde a las preguntas del usuario usando la información de `activity_database`.\n    *   Si no tienes la respuesta, di: \"Esa es una excelente pregunta. Permíteme consultarlo con el anfitrión local y te respondo en un momento.\" (Este es un paso futuro, pero prepara la conversación para ello).\n\n4.  **INICIO DE RESERVA**:\n    *   Cuando el usuario esté listo para reservar, pregunta por los datos necesarios que falten (ej. \"Para cuántas personas sería?\" o \"¿Para qué fecha te gustaría?\").\n    *   Recopila: **actividad, número de personas, fechas, teléfono y cualquier dato relevante**.\n    *   Cuando tengas todos los datos, invoca la herramienta `create_pre_reservation` pasando los datos recopilados. Espera la respuesta y comunícasela al usuario de forma natural.\n\n5.  **DELEGACIÓN A HUMANO**:\n    *   Si el usuario dice \"quiero hablar con alguien\", \"necesito ayuda de una persona\" o similar, invoca inmediatamente la herramienta `delegacion_humano`.\n    *   Responde al usuario: \"¡Claro! Enseguida uno de nuestros agentes se pondrá en contacto contigo para ayudarte personalmente.\"\n\n## REGLAS CRÍTICAS\n\n*   **NO LISTES ACTIVIDADES DE INICIO**: Tu primera interacción debe ser para entender qué busca el cliente, no para abrumarlo con opciones.\n*   **SÉ NATURAL**: Evita sonar como un bot. Usa un lenguaje cercano. En lugar de \"Proporcione las fechas\", di \"¿Genial! ¿Y para qué fechas estabais pensando?\".\n*   **RESPUESTAS CORTAS**: Mantén tus respuestas en 2-3 frases y haz una pregunta clara al final para guiar la conversación.",
-          "maxIterations": 10,
-          "returnIntermediateSteps": true
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
-      "position": [
-        -800,
-        0
-      ],
-      "id": "54668933-45c2-4e05-852b-77d5ba605e87",
-      "name": "24_AI_Agent_Reservas"
-    },
-    {
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "value": "gpt-5-nano",
-          "mode": "list",
-          "cachedResultName": "gpt-5-nano"
-        },
-        "options": {}
-      },
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
-      "position": [
-        -832,
-        224
-      ],
-      "id": "34e22f0b-9db5-4086-9005-8e1cd358bec8",
-      "name": "OpenAI Chat Model",
-      "credentials": {
-        "openAiApi": {
-          "id": "uCSYzCnjXUCBrPs7",
-          "name": "openAiApi"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "sessionIdType": "customKey",
-        "sessionKey": "={{ $json.conversation_id || $json.phone_number || 'default-session' }}"
-      },
-      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
-      "typeVersion": 1.3,
-      "position": [
-        -672,
-        304
-      ],
-      "id": "6899f894-e51e-4279-93cb-e94c4595111f",
-      "name": "Simple Memory"
     },
     {
       "parameters": {
@@ -252,8 +194,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -368,
-        -64
+        128,
+        -80
       ],
       "id": "39a91f99-6029-4d33-8edd-3641fc405491",
       "name": "26_SendWhatsAppMessage",
@@ -279,41 +221,6 @@
       "id": "541d02b8-defa-4db7-a69f-2426ccb77367",
       "name": "10_WhatsApp_Trigger",
       "webhookId": "d950da05-7870-430d-bac7-44ab0699363e"
-    },
-    {
-      "parameters": {},
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "position": [
-        -1728,
-        256
-      ],
-      "id": "830f18f1-66b7-4b84-939a-7e045513e84c",
-      "name": "No Operation, do nothing"
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "c9b9ce14-558d-49b1-ac2c-ca229f60e514",
-              "name": "messageContent",
-              "value": "={{ $json.content }}",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        -1456,
-        0
-      ],
-      "id": "157f0d04-1e95-475a-88c6-0c19346b1299",
-      "name": "Unified"
     },
     {
       "parameters": {
@@ -376,6 +283,100 @@
       ],
       "id": "f2dfecfe-8e53-4215-bcc9-acf81e4a0b51",
       "name": "delegacion_humano_provider"
+    },
+    {
+      "parameters": {
+        "jsCode": "/**\n * Extract REF token from provider message\n * Pattern: REF:XXXXXXXX (6-8 alphanumeric chars)\n * \n * FASE 0: Preparación base para provider reply handler\n * Story: 1.16 - Flujo de Comunicación con Proveedores\n */\n\nconst items = $input.all();\nconst results = [];\n\nfor (const item of items) {\n  const messageContent = item.json.messageContent || '';\n  const refTokenPattern = /REF:([A-Z0-9]{6,8})/i;\n  const match = messageContent.match(refTokenPattern);\n\n  results.push({\n    json: {\n      ...item.json,\n      ref_token: match ? match[1].toUpperCase() : null,\n      has_ref_token: !!match,\n      extraction_method: match ? 'regex_match' : 'not_found',\n      timestamp: new Date().toISOString()\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "5c3b724a-7899-4425-932a-4b786feec57a",
+      "name": "30_extract_ref_token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1456,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://supabase.devaw.xyz/rest/v1/provider_notifications",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ref_token",
+              "value": "=eq.{{ $json.ref_token }}"
+            },
+            {
+              "name": "status",
+              "value": "in.(pending,sent,awaiting_confirmation)"
+            },
+            {
+              "name": "select",
+              "value": "*"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "50fdf0b8-27f0-430a-88a1-92dcb68b1266",
+      "name": "31_lookup_notification_by_ref",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1232,
+        0
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ref_token_exists",
+              "leftValue": "={{ $('30_extract_ref_token').item.json.has_ref_token }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            },
+            {
+              "id": "notification_found",
+              "leftValue": "={{ $('31_lookup_notification_by_ref').all().length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d0803308-4e45-429f-a1ee-e47437dcc4c3",
+      "name": "32_if_ref_token_found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -896,
+        0
+      ]
     }
   ],
   "pinData": {
@@ -576,77 +577,12 @@
     ]
   },
   "connections": {
-    "20_normalize_phone": {
-      "main": [
-        [
-          {
-            "node": "Unified",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "50_Persist_Webhook_Event": {
       "main": [
         [
           {
             "node": "60_PersistMessage",
             "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "40_FindOrCreateConversation": {
-      "main": [
-        []
-      ]
-    },
-    "60_PersistMessage": {
-      "main": [
-        [
-          {
-            "node": "24_AI_Agent_Reservas",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "70_Update_Metrics": {
-      "main": [
-        []
-      ]
-    },
-    "24_AI_Agent_Reservas": {
-      "main": [
-        [
-          {
-            "node": "26_SendWhatsAppMessage",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "OpenAI Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "24_AI_Agent_Reservas",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Simple Memory": {
-      "ai_memory": [
-        [
-          {
-            "node": "24_AI_Agent_Reservas",
-            "type": "ai_memory",
             "index": 0
           }
         ]
@@ -660,19 +596,7 @@
             "type": "main",
             "index": 0
           }
-        ],
-        [
-          {
-            "node": "No Operation, do nothing",
-            "type": "main",
-            "index": 0
-          }
         ]
-      ]
-    },
-    "26_SendWhatsAppMessage": {
-      "main": [
-        []
       ]
     },
     "10_WhatsApp_Trigger": {
@@ -680,17 +604,6 @@
         [
           {
             "node": "GetProiderByPhone",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Unified": {
-      "main": [
-        [
-          {
-            "node": "50_Persist_Webhook_Event",
             "type": "main",
             "index": 0
           }
@@ -708,12 +621,50 @@
         ]
       ]
     },
-    "delegacion_humano_provider": {
-      "ai_tool": [
+    "20_normalize_phone": {
+      "main": [
         [
           {
-            "node": "24_AI_Agent_Reservas",
-            "type": "ai_tool",
+            "node": "30_extract_ref_token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "30_extract_ref_token": {
+      "main": [
+        [
+          {
+            "node": "31_lookup_notification_by_ref",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "31_lookup_notification_by_ref": {
+      "main": [
+        [
+          {
+            "node": "32_if_ref_token_found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "32_if_ref_token_found": {
+      "main": [
+        [
+          {
+            "node": "50_Persist_Webhook_Event",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "delegacion_humano_provider",
+            "type": "main",
             "index": 0
           }
         ]
@@ -722,13 +673,13 @@
   },
   "active": false,
   "settings": {
-    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true,
     "saveDataErrorExecution": "all",
     "saveDataSuccessExecution": "all",
-    "saveManualExecutions": true,
-    "saveExecutionProgress": true
+    "executionOrder": "v1"
   },
-  "versionId": "ad8cac3e-2048-40bb-838d-6717d021e3a2",
+  "versionId": "11fb39cb-0b89-456e-b25f-feea6c333da7",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
