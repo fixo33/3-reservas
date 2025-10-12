@@ -334,50 +334,457 @@ GetProviderByPhone (validar que es un proveedor conocido)
 
 ---
 
-## 📝 PASOS DE IMPLEMENTACIÓN MANUAL
+## 📝 ESTRATEGIA DE IMPLEMENTACIÓN INCREMENTAL POR ESCENARIOS
 
-### Fase 1: Limpieza (15-20 min)
-1. Abrir `wf_provider_reply_handler_v1.json` en n8n
-2. Eliminar todos los nodos marcados con ❌ en la sección "NODOS A ELIMINAR"
-3. Guardar y verificar que no hay errores de conexiones rotas
+### 🎯 ORDEN RECOMENDADO
 
-### Fase 2: Adaptación de Nodos Existentes (20-30 min)
-4. Renombrar `GetProiderByPhone` → `GetProviderByPhone`
-5. Adaptar `20_normalize_phone`:
-   - Cambiar comentarios para indicar que es para proveedores
-   - Asegurar que extrae `phoneE164` correctamente
-6. Adaptar `60_PersistMessage`:
-   - Cambiar `role: "provider"` en lugar de `"user"`
-   - Ajustar `direction: "inbound_provider"`
-7. Adaptar `70_Update_Metrics`:
-   - Cambiar `workflow_name: 'wf_provider_reply_handler_v1'`
-   - Ajustar métricas específicas de proveedores
+1. **Escenario 1** - Info específica → RAG (`documents` table) ⭐ CRÍTICO BASE
+2. **Escenario 8** - Rechazo simple → Notificación cliente ⭐ MÁS SIMPLE
+3. **Escenario 7** - Pregunta proveedor → Consulta BD ⭐ BIDIRECCIONAL
+4. **Escenario 2** - Disponibilidad → Sin persistencia RAG
+5. **Escenario 3** - Notificación reserva → Solo envío
+6. **Escenario 4** - Cambio precio → Confirmación OK + BD ⭐ CRÍTICO
+7. **Escenario 5** - Cambio capacidad → Confirmación OK + BD ⭐ CRÍTICO
+8. **Escenario 6** - Ambiguos → Delegación humana
 
-### Fase 3: Agregar Nodos Nuevos - Core (45-60 min)
-8. Agregar `30_extract_ref_token` (Function)
-9. Agregar `31_lookup_notification_by_ref` (Supabase GET)
-10. Agregar `32_switch_ref_token_found` (Switch)
-11. Agregar `33_heuristic_notification_lookup` (Supabase GET)
-12. Conectar nodos según diagrama de flujo
+**Justificación:** Empezamos por el caso más común (info específica) que establece la base de RAG, luego los simples (rechazo, notificaciones), después los que requieren confirmación crítica.
 
-### Fase 4: AI Agent de Interpretación (30-45 min)
-13. Agregar `40_interpret_provider_response` (AI Agent)
-14. Configurar OpenAI Chat Model con prompt del sistema
-15. Agregar `44_update_notification_status` (Supabase UPDATE)
-16. Agregar `41_switch_intent` (Switch con 5 salidas)
+---
 
-### Fase 5: Lógica de Confirmación y Acciones (30-40 min)
-17. Agregar `42_check_needs_confirmation` (IF)
-18. Agregar `43_send_ok_confirmation_request` (Evolution API)
-19. Agregar `50_apply_db_changes` (Function + Supabase)
-20. Agregar `51_notify_client` (Execute Workflow)
-21. Agregar `52_update_final_status` (Supabase UPDATE)
+## 📦 FASE 0: PREPARACIÓN Y LIMPIEZA INICIAL (20-30 min)
 
-### Fase 6: Testing y Validación (30-45 min)
-22. Configurar pinData con mensaje de prueba que incluya REF token
-23. Ejecutar workflow en modo test
-24. Verificar cada rama del flujo
-25. Validar que se actualiza `provider_notifications` correctamente
+**Objetivo:** Tener un workflow limpio base para trabajar incrementalmente
+
+### Paso 0.1: Backup y limpieza
+```bash
+# 1. Hacer backup del workflow
+cp orchestrator/workflows/wf_provider_reply_handler_v1.json \
+   orchestrator/workflows/wf_provider_reply_handler_v1.backup.json
+
+# 2. Abrir workflow en n8n
+```
+
+### Paso 0.2: Eliminar nodos NO necesarios
+**Eliminar todos los nodos de la lista "NODOS A ELIMINAR"** (ver sección superior)
+
+### Paso 0.3: Renombrar y adaptar nodos base
+- ✅ Renombrar `GetProiderByPhone` → `GetProviderByPhone`
+- ✅ Adaptar `20_normalize_phone` (comentarios + lógica para proveedores)
+- ✅ Adaptar `60_PersistMessage` (role: "provider", direction: "inbound_provider")
+- ✅ Adaptar `70_Update_Metrics` (workflow_name: 'wf_provider_reply_handler_v1')
+
+### Paso 0.4: Agregar nodos CORE (usados por todos los escenarios)
+```
+30_extract_ref_token (Function)
+    ↓
+31_lookup_notification_by_ref (Supabase GET)
+    ↓
+32_switch_ref_token_found (Switch)
+    ├─ Output 1: REF Found
+    ├─ Output 2: No REF (heuristic)
+    └─ Output 3: Invalid REF
+```
+
+**Código `30_extract_ref_token`:**
+```javascript
+const messageContent = $json.messageContent || '';
+const refTokenPattern = /REF:([A-Z0-9]{6,8})/i;
+const match = messageContent.match(refTokenPattern);
+
+return {
+  ...$json,
+  ref_token: match ? match[1].toUpperCase() : null,
+  has_ref_token: !!match,
+  extraction_method: match ? 'regex_match' : 'not_found',
+  timestamp: new Date().toISOString()
+};
+```
+
+**Configuración `31_lookup_notification_by_ref`:**
+- Table: `provider_notifications`
+- Operation: Get
+- Filters: `ref_token = {{ $json.ref_token }}`
+- Additional conditions: `status IN ('pending', 'sent', 'awaiting_confirmation')`
+
+### Paso 0.5: Testing básico
+- ✅ Ejecutar con mensaje de prueba que incluya REF token
+- ✅ Verificar que extrae REF correctamente
+- ✅ Verificar que busca en `provider_notifications`
+
+**Criterio de éxito Fase 0:**
+- ✅ Workflow ejecuta sin errores hasta el switch de REF token
+- ✅ Extracción de REF funciona correctamente
+- ✅ Lookup en BD devuelve notificación (si existe)
+
+---
+
+## 📦 FASE 1: ESCENARIO 1 - INFORMACIÓN ESPECÍFICA → RAG (60-90 min)
+
+**Objetivo:** Implementar respuesta de proveedor sobre info específica (ej: mascotas, neopreno) que se guarda en `documents` table para RAG
+
+### Paso 1.1: Agregar AI Agent Intérprete
+```
+Nodo: 40_interpret_provider_response_E1 (AI Agent)
+Posición: Después de 31_lookup_notification_by_ref (rama REF Found)
+```
+
+**System Prompt Específico Escenario 1:**
+```
+Eres un asistente que interpreta respuestas de proveedores sobre información específica de actividades.
+
+Contexto:
+- Pregunta original: {{ $('31_lookup_notification_by_ref').json.payload.question }}
+- Actividad: {{ $('31_lookup_notification_by_ref').json.payload.activity_name }}
+
+Mensaje del proveedor: {{ $('20_normalize_phone').json.messageContent }}
+
+Debes devolver JSON:
+{
+  "intent": "info_response",
+  "answer_clean": "respuesta procesada y limpia",
+  "should_save_to_rag": true,
+  "confidence": 0.0-1.0,
+  "needs_clarification": false
+}
+
+REGLAS:
+- Si respuesta es clara → should_save_to_rag: true
+- Si respuesta es ambigua → needs_clarification: true
+- Limpia el texto: elimina saludos, refs, info redundante
+```
+
+### Paso 1.2: Agregar Switch de Clarificación
+```
+Nodo: 41_switch_needs_clarification_E1 (Switch)
+Salidas:
+  - "Clear Answer" → Guardar en RAG
+  - "Needs Clarification" → Delegación humana
+```
+
+### Paso 1.3: Agregar inserción en `documents` (RAG)
+```
+Nodo: 50_save_to_rag_E1 (Function + Supabase)
+Posición: Rama "Clear Answer"
+```
+
+**Código Function:**
+```javascript
+const notification = $('31_lookup_notification_by_ref').json;
+const interpretation = $('40_interpret_provider_response_E1').json;
+
+// Generar embedding para la pregunta (se hace después con OpenAI)
+return {
+  activity_id: notification.payload.activity_id,
+  question: notification.payload.question,
+  answer: interpretation.answer_clean,
+  source: 'provider_response',
+  confidence_score: interpretation.confidence,
+  expires_at: new Date(Date.now() + 6 * 30 * 24 * 60 * 60 * 1000).toISOString(), // 6 meses
+  is_active: true,
+  faq_type: 'structured',
+  notification_id: notification.id
+};
+```
+
+**Siguiente nodo:** Embeddings OpenAI (generar vector)
+```
+Nodo: 51_generate_embedding_E1 (OpenAI Embeddings)
+Input: {{ $json.question + ' ' + $json.answer }}
+Output: embedding vector (1536 dims)
+```
+
+**Siguiente nodo:** Insert en Supabase
+```
+Nodo: 52_insert_documents_E1 (Supabase INSERT)
+Table: documents
+Fields:
+  - content: "{{ $json.question }} {{ $json.answer }}"
+  - embedding: {{ $('51_generate_embedding_E1').json.data[0].embedding }}
+  - metadata: {
+      "activity_id": "{{ $json.activity_id }}",
+      "question": "{{ $json.question }}",
+      "answer": "{{ $json.answer }}",
+      "source": "provider_response",
+      "confidence_score": {{ $json.confidence_score }},
+      "expires_at": "{{ $json.expires_at }}",
+      "is_active": true,
+      "faq_type": "structured"
+    }
+```
+
+### Paso 1.4: Actualizar estado de notificación
+```
+Nodo: 53_update_notification_status_E1 (Supabase UPDATE)
+Table: provider_notifications
+Filter: id = {{ $('31_lookup_notification_by_ref').json.id }}
+Fields:
+  - status: 'confirmed'
+  - provider_response_raw: {{ JSON.stringify($('20_normalize_phone').json) }}
+  - provider_response_interpretation: {{ JSON.stringify($('40_interpret_provider_response_E1').json) }}
+  - updated_at: NOW()
+```
+
+### Paso 1.5: Notificar al cliente
+```
+Nodo: 54_notify_client_E1 (Evolution API Send Message)
+Phone: {{ obtener phone del cliente desde notification.linked_client_message_id }}
+Message: "{{ $('40_interpret_provider_response_E1').json.answer_clean }}"
+```
+
+### Paso 1.6: Testing Escenario 1
+**Casos de prueba:**
+1. Proveedor responde "Sí, se permiten mascotas pequeñas con cargo de 10€/día"
+2. Proveedor responde "No incluye neopreno, debe traer el suyo"
+3. Proveedor responde ambiguamente "Depende del día..."
+
+**Verificaciones:**
+- ✅ Se guarda en tabla `documents` con metadata correcta
+- ✅ Se genera embedding vectorial
+- ✅ Se actualiza `provider_notifications.status = 'confirmed'`
+- ✅ Se notifica al cliente con respuesta limpia
+- ✅ Respuestas ambiguas van a delegación humana
+
+**Criterio de éxito Fase 1:**
+- ✅ Escenario 1 completo y funcional
+- ✅ RAG operativo con tabla `documents`
+- ✅ Cliente recibe respuesta procesada
+
+---
+
+## 📦 FASE 2: ESCENARIO 8 - RECHAZO SIMPLE (30-45 min)
+
+**Objetivo:** Implementar manejo de rechazos (ej: "No hay disponibilidad", "No hacemos eso")
+
+### Paso 2.1: Extender AI Agent Intérprete
+**Modificar `40_interpret_provider_response_E1` → `40_interpret_provider_response`**
+
+Agregar al System Prompt:
+```
+Si el proveedor RECHAZA la solicitud:
+{
+  "intent": "reject",
+  "rejection_reason": "explicación del rechazo",
+  "suggest_alternatives": true/false
+}
+```
+
+### Paso 2.2: Agregar rama en Switch de Intent
+**Modificar `41_switch_needs_clarification_E1` → `41_switch_intent`**
+
+Agregar salida:
+- "Reject" → Notificar cliente con mensaje de rechazo
+
+### Paso 2.3: Nodo de notificación de rechazo
+```
+Nodo: 55_notify_client_rejection_E8 (Function + Evolution API)
+```
+
+**Código Function:**
+```javascript
+const interpretation = $('40_interpret_provider_response').json;
+const notification = $('31_lookup_notification_by_ref').json;
+
+const message = `Lo siento, ${notification.payload.activity_name} no está disponible. ${interpretation.rejection_reason}`;
+
+return {
+  phone: notification.linked_client_phone,
+  message: message,
+  suggest_alternatives: interpretation.suggest_alternatives
+};
+```
+
+### Paso 2.4: Testing Escenario 8
+**Casos de prueba:**
+1. "No, completamente lleno ese día"
+2. "No hacemos actividades para menores de 12 años"
+
+**Criterio de éxito Fase 2:**
+- ✅ Rechazos se detectan correctamente
+- ✅ Cliente recibe mensaje de rechazo claro
+- ✅ Se actualiza status a 'rejected'
+
+---
+
+## 📦 FASE 3: ESCENARIO 7 - PREGUNTA DEL PROVEEDOR (45-60 min)
+
+**Objetivo:** Proveedor inicia conversación preguntando algo al sistema
+
+### Paso 3.1: Modificar lookup heurístico
+**Agregar nodo para detectar si es pregunta del proveedor:**
+```
+Nodo: 35_detect_provider_query (Function)
+Posición: En rama "No REF Token"
+```
+
+**Código:**
+```javascript
+const message = $('20_normalize_phone').json.messageContent.toLowerCase();
+const queryPatterns = [
+  /cuántas reservas/,
+  /tengo pendiente/,
+  /pagos/,
+  /disponibilidad/,
+  /estado de/
+];
+
+const isQuery = queryPatterns.some(pattern => pattern.test(message));
+
+return {
+  ...$json,
+  is_provider_query: isQuery,
+  query_type: isQuery ? 'reservations_status' : null
+};
+```
+
+### Paso 3.2: AI Agent para responder queries
+```
+Nodo: 60_answer_provider_query_E7 (AI Agent con tools)
+Tools:
+  - get_provider_reservations (Supabase query)
+  - get_pending_payments (Supabase query)
+```
+
+### Paso 3.3: Testing Escenario 7
+**Casos de prueba:**
+1. "¿Cuántas reservas tengo confirmadas para diciembre?"
+2. "¿Hay pagos pendientes de verificar?"
+
+**Criterio de éxito Fase 3:**
+- ✅ Proveedor recibe respuesta con datos del sistema
+- ✅ Se registra en `provider_notifications` como 'provider_query'
+
+---
+
+## 📦 FASE 4: ESCENARIO 4 - CAMBIO DE PRECIO (CRÍTICO) (60-90 min)
+
+**Objetivo:** Implementar confirmación explícita OK para cambios de precio
+
+### Paso 4.1: Detectar cambio de precio en AI Agent
+**Extender prompt de `40_interpret_provider_response`:**
+```
+Si el proveedor menciona un CAMBIO DE PRECIO:
+{
+  "intent": "price_change",
+  "old_price": 80,
+  "new_price": 120,
+  "reason": "temporada navidad",
+  "needs_ok_confirmation": true,
+  "proposed_db_update": {
+    "table": "activities",
+    "field": "base_price_cents",
+    "value": 12000
+  }
+}
+```
+
+### Paso 4.2: Agregar verificación de confirmación
+```
+Nodo: 42_check_needs_confirmation (IF)
+Condición: {{ $json.needs_ok_confirmation === true }}
+```
+
+### Paso 4.3: Solicitar confirmación OK
+```
+Nodo: 43_send_ok_confirmation_request (Evolution API)
+Message: "Para confirmar el cambio de precio de {{ $json.old_price }}€ a {{ $json.new_price }}€, responde OK. REF:{{ $json.ref_token }}"
+```
+
+### Paso 4.4: Esperar respuesta OK
+**NOTA:** Esto requiere que el proveedor responda de nuevo, el workflow se ejecutará otra vez
+
+En la nueva ejecución:
+- Detectar "OK" en el mensaje
+- Verificar `provider_notifications.status = 'awaiting_confirmation'`
+- Aplicar cambio en BD
+
+### Paso 4.5: Aplicar cambio en BD
+```
+Nodo: 70_apply_price_change_E4 (Function + Supabase UPDATE)
+```
+
+**Código:**
+```javascript
+const interpretation = $('40_interpret_provider_response').json;
+const update = interpretation.proposed_db_update;
+
+return {
+  table: update.table,
+  activity_id: $('31_lookup_notification_by_ref').json.payload.activity_id,
+  field: update.field,
+  new_value: update.value,
+  old_value: $('31_lookup_notification_by_ref').json.payload.current_price_cents
+};
+```
+
+### Paso 4.6: Registrar en audit_log
+```
+Nodo: 71_audit_log_E4 (Supabase INSERT)
+Table: audit_log
+Fields:
+  - table_name: 'activities'
+  - record_id: {{ $json.activity_id }}
+  - action: 'price_change'
+  - old_value: {{ $json.old_value }}
+  - new_value: {{ $json.new_value }}
+  - changed_by: 'provider_notification_system'
+  - reason: {{ $('40_interpret_provider_response').json.reason }}
+```
+
+### Paso 4.7: Testing Escenario 4
+**Casos de prueba:**
+1. Proveedor dice "Precio navidad es 120€" → Sistema pide OK
+2. Proveedor responde "OK" → Sistema aplica cambio + audit log
+3. Verificar que cliente recibe notificación de confirmación
+
+**Criterio de éxito Fase 4:**
+- ✅ Cambios críticos requieren confirmación OK
+- ✅ Se registra en audit_log
+- ✅ Cliente es notificado tras confirmación
+
+---
+
+## 📦 FASE 5-8: RESTO DE ESCENARIOS (Similares)
+
+**Escenario 2 (Disponibilidad):** Similar a Escenario 1 pero SIN guardar en RAG  
+**Escenario 3 (Notificación reserva):** Solo envío, sin respuesta esperada  
+**Escenario 5 (Cambio capacidad):** Igual que Escenario 4 pero campo diferente  
+**Escenario 6 (Ambiguos):** Ya implementado con delegación humana
+
+---
+
+## ✅ CHECKLIST FINAL POR ESCENARIO
+
+### Escenario 1: Info Específica → RAG
+- [ ] AI Agent interpreta respuesta
+- [ ] Genera embedding OpenAI
+- [ ] Inserta en tabla `documents` con metadata
+- [ ] Actualiza `provider_notifications.status`
+- [ ] Notifica cliente con respuesta limpia
+- [ ] Testing: 3 casos (clara, ambigua, rechazada)
+
+### Escenario 8: Rechazo
+- [ ] AI Agent detecta intent: 'reject'
+- [ ] Notifica cliente con mensaje de rechazo
+- [ ] Actualiza status a 'rejected'
+- [ ] Testing: 2 casos
+
+### Escenario 7: Pregunta Proveedor
+- [ ] Detecta es pregunta del proveedor
+- [ ] AI Agent con tools consulta BD
+- [ ] Responde al proveedor
+- [ ] Registra como 'provider_query'
+- [ ] Testing: 2 casos
+
+### Escenario 4: Cambio Precio (CRÍTICO)
+- [ ] AI Agent detecta cambio crítico
+- [ ] Solicita confirmación OK
+- [ ] Espera segunda ejecución con "OK"
+- [ ] Aplica cambio en `activities` table
+- [ ] Registra en `audit_log`
+- [ ] Notifica cliente
+- [ ] Testing: flujo completo con confirmación
+
+### Escenario 2,3,5,6: (Implementar después de validar los anteriores)
 
 ---
 
