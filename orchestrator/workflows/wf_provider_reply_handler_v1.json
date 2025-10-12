@@ -15,8 +15,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        992,
-        16
+        -1248,
+        0
       ],
       "id": "98e6a4c0-21d5-45e2-a7ba-dce1b1ecdb6b",
       "name": "50_Persist_Webhook_Event",
@@ -54,8 +54,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        576,
-        -400
+        -1584,
+        -224
       ],
       "id": "0da0676c-bbf7-4493-aaa0-1e130180dadc",
       "name": "40_FindOrCreateConversation",
@@ -74,8 +74,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3584,
-        -112
+        -1024,
+        -416
       ],
       "id": "337f65b1-88cd-41db-86af-f6400a8d6889",
       "name": "70_Update_Metrics"
@@ -103,166 +103,11 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1216,
-        16
+        -1024,
+        0
       ],
       "id": "7404a303-ad1b-45a9-bb34-881de65eda6b",
       "name": "60_PersistMessage",
-      "credentials": {
-        "supabaseApi": {
-          "id": "XFQBfZHnjGLvXT1V",
-          "name": "Supabase VPS"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "// Story 1.2: Intent Classification & Slot Extraction\n// Node: 21_ClassifyIntent\n// Purpose: Classify message intent using deterministic rules + LLM fallback\n\n// Input expected: message object with content, conversation_id, etc.\nconst messageContent = $json.message?.content || $json.content || '';\nconst conversationId = $json.conversation?.id || $json.conversation_id || '';\n\n// Intent classification results\nlet classificationResult = {\n  intent: 'other',\n  confidence: 0.0,\n  method: 'unknown',\n  reasoning: '',\n  timestamp: new Date().toISOString()\n};\n\n// Keywords and patterns for deterministic classification\nconst intentRules = {\n  greeting: {\n    keywords: ['hola', 'hi', 'buenos días', 'buenas tardes', 'buenas noches', 'saludos', 'qué tal'],\n    patterns: [\n      /^(hola|hi|buenos?\\s+(días?|tardes?|noches?))/i,\n      /^(saludos?|qué\\s+tal)/i\n    ],\n    confidence: 0.95\n  },\n  \n  activity_inquiry: {\n    keywords: ['actividades', 'qué hacer', 'opciones', 'turismo', 'servicios', 'ofertas', 'paquetes'],\n    patterns: [\n      /qué\\s+(actividades|opciones|servicios)/i,\n      /(actividades|opciones|servicios)\\s+(tienen|hay|ofrecen)/i,\n      /qué\\s+se\\s+puede\\s+hacer/i,\n      /información\\s+sobre/i,\n      /qué\\s+incluye/i\n    ],\n    confidence: 0.90\n  },\n  \n  booking_request: {\n    keywords: ['reservar', 'reserva', 'disponibilidad', 'quiero', 'necesito'],\n    patterns: [\n      /(quiero|necesito|me\\s+gustaría)\\s+(reservar|hacer\\s+una\\s+reserva)/i,\n      /(hay|tienen)\\s+disponibilidad/i,\n      /reservar\\s+(casa|camping|senderismo)/i,\n      /para\\s+\\d+\\s+personas?/i,\n      /del?\\s+\\d+/i // fechas\n    ],\n    confidence: 0.92\n  },\n  \n  payment_info: {\n    keywords: ['precio', 'costo', 'cuánto', 'pagar', 'pago', 'tarjeta', 'efectivo', 'factura'],\n    patterns: [\n      /(cuánto|qué)\\s+(cuesta|precio)/i,\n      /(precios?|costos?)\\s+(manejan|tienen)/i,\n      /cómo\\s+(puedo\\s+)?pagar/i,\n      /(aceptan|reciben)\\s+(tarjeta|efectivo)/i,\n      /necesito\\s+factura/i\n    ],\n    confidence: 0.93\n  }\n};\n\n// Function to classify using deterministic rules\nfunction classifyWithRules(content) {\n  const lowerContent = content.toLowerCase().trim();\n  \n  for (const [intent, rules] of Object.entries(intentRules)) {\n    // Check patterns first (higher priority)\n    for (const pattern of rules.patterns) {\n      if (pattern.test(content)) {\n        return {\n          intent,\n          confidence: rules.confidence,\n          method: 'pattern_match',\n          reasoning: `Matched pattern: ${pattern.source}`\n        };\n      }\n    }\n    \n    // Check keywords\n    const keywordMatches = rules.keywords.filter(keyword => \n      lowerContent.includes(keyword.toLowerCase())\n    );\n    \n    if (keywordMatches.length > 0) {\n      // Calculate confidence based on keyword matches\n      const matchRatio = keywordMatches.length / rules.keywords.length;\n      const confidence = Math.min(rules.confidence * (0.7 + matchRatio * 0.3), 0.95);\n      \n      return {\n        intent,\n        confidence: parseFloat(confidence.toFixed(2)),\n        method: 'keyword_match',\n        reasoning: `Matched keywords: ${keywordMatches.join(', ')}`\n      };\n    }\n  }\n  \n  return null; // No rule match\n}\n\n// Main classification logic\ntry {\n  if (!messageContent || messageContent.trim().length === 0) {\n    classificationResult = {\n      intent: 'other',\n      confidence: 0.0,\n      method: 'empty_message',\n      reasoning: 'Empty or invalid message content',\n      timestamp: new Date().toISOString()\n    };\n  } else {\n    // Try deterministic classification first\n    const ruleResult = classifyWithRules(messageContent);\n    \n    // Always return the rule result, let IF node decide routing\n    if (ruleResult) {\n      classificationResult = {\n        ...ruleResult,\n        timestamp: new Date().toISOString()\n      };\n    } else {\n      // No rule match - set low confidence for IF node\n      classificationResult = {\n        intent: 'other',\n        confidence: 0.0,\n        method: 'no_rule_match',\n        reasoning: 'No deterministic rule matched',\n        timestamp: new Date().toISOString()\n      };\n    }\n  }\n  \n  // Add metadata for monitoring\n  classificationResult.message_length = messageContent.length;\n  classificationResult.conversation_id = conversationId;\n  classificationResult.processing_time_ms = Date.now() - new Date(classificationResult.timestamp).getTime();\n  \n} catch (error) {\n  classificationResult = {\n    intent: 'other',\n    confidence: 0.0,\n    method: 'error',\n    reasoning: `Classification error: ${error.message}`,\n    timestamp: new Date().toISOString(),\n    error: error.message\n  };\n}\n\n// Return the classification result\nreturn {\n  // Original message data\n  ...($json),\n  \n  // Classification results\n  intent_classification: classificationResult,\n  \n  // For metrics\n  intent_confidence_bucket: classificationResult.confidence >= 0.9 ? 'high' : \n                           classificationResult.confidence >= 0.7 ? 'medium' : 'low'\n};\n"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1440,
-        16
-      ],
-      "id": "1fd90d74-83dc-404d-8023-499eb67f49ae",
-      "name": "21_Classify_Intent"
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "e3cf34a9-22ea-417d-9286-080fa46c310c",
-              "leftValue": "={{ $json.intent_classification.confidence }}",
-              "rightValue": 0.7,
-              "operator": {
-                "type": "number",
-                "operation": "gte"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1584,
-        -96
-      ],
-      "id": "ccfe1485-402f-499c-a6cc-3cb009d0d9f1",
-      "name": "If"
-    },
-    {
-      "parameters": {
-        "modelId": {
-          "__rl": true,
-          "value": "gpt-5-nano",
-          "mode": "list",
-          "cachedResultName": "GPT-5-NANO"
-        },
-        "messages": {
-          "values": [
-            {
-              "content": "Clasifica la intención del mensaje de WhatsApp. Responde solo JSON: {\\\"intent\\\":\\\"booking_request|activity_inquiry|greeting|payment_info|other\\\",\\\"confidence\\\":0.85,\\\"reasoning\\\":\\\"explicación\\\"}",
-              "role": "system"
-            },
-            {
-              "content": "={{ $json.content }}"
-            }
-          ]
-        },
-        "jsonOutput": true,
-        "options": {
-          "n": 1,
-          "temperature": 1
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 1.8,
-      "position": [
-        1696,
-        96
-      ],
-      "id": "aed1e10d-8863-4271-8613-8433d23c2710",
-      "name": "21b_LLM_Fallback",
-      "credentials": {
-        "openAiApi": {
-          "id": "uCSYzCnjXUCBrPs7",
-          "name": "openAiApi"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "// Story 1.2: Intent Classification & Slot Extraction\n// Node: 21c_MergeLLMResult\n// Purpose: Merge LLM classification results with original message data\n\n// Input expected: Original message data + LLM response\nconst originalData = $('21_Classify_Intent').all()[0].json;\nconst llmResponse = $json;\n\n// Extract LLM classification from response\nlet llmClassification = {};\n\ntry {\n  // Handle OpenAI Message a Model response format\n  if (llmResponse.message && llmResponse.message.content) {\n    llmClassification = llmResponse.message.content;\n  } \n  // Fallback for other response formats\n  else if (llmResponse.choices && llmResponse.choices[0]) {\n    const content = llmResponse.choices[0].message.content;\n    llmClassification = typeof content === 'string' ? JSON.parse(content) : content;\n  }\n  else {\n    throw new Error('Unexpected LLM response format');\n  }\n\n  // Validate required fields\n  if (!llmClassification.intent || typeof llmClassification.confidence !== 'number') {\n    throw new Error('Invalid LLM classification structure');\n  }\n\n} catch (error) {\n  // Fallback classification on error\n  llmClassification = {\n    intent: 'other',\n    confidence: 0.0,\n    reasoning: `LLM parsing error: ${error.message}`,\n    error: true\n  };\n}\n\n// Create merged classification result\nconst mergedClassification = {\n  intent: llmClassification.intent,\n  confidence: parseFloat(llmClassification.confidence.toFixed(2)),\n  method: llmClassification.error ? 'llm_error' : 'llm_fallback',\n  reasoning: llmClassification.reasoning || 'LLM classification',\n  timestamp: new Date().toISOString(),\n  \n  // Metadata\n  message_length: originalData.intent_classification?.message_length || 0,\n  conversation_id: originalData.intent_classification?.conversation_id || '',\n  processing_time_ms: Date.now() - new Date(originalData.intent_classification?.timestamp || new Date()).getTime(),\n  \n  // LLM specific metadata\n  llm_used: true,\n  original_rule_confidence: originalData.intent_classification?.confidence || 0.0,\n  llm_improvement: llmClassification.confidence - (originalData.intent_classification?.confidence || 0.0)\n};\n\n// Calculate confidence bucket for metrics\nconst confidenceBucket = mergedClassification.confidence >= 0.9 ? 'high' : \n                        mergedClassification.confidence >= 0.7 ? 'medium' : 'low';\n\n// Return merged result\nreturn {\n  // Original message data (without old classification)\n  ...originalData,\n  \n  // Updated classification with LLM results\n  intent_classification: mergedClassification,\n  \n  // Update confidence bucket\n  intent_confidence_bucket: confidenceBucket,\n  \n  // Flags for next steps\n  classification_complete: true,\n  llm_processing_complete: true,\n  \n  // Debug info\n  llm_debug: {\n    original_response: llmResponse,\n    parsed_classification: llmClassification,\n    merge_timestamp: new Date().toISOString()\n  }\n};\n"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2048,
-        96
-      ],
-      "id": "cde8c997-6976-4bf4-babe-6fbbd553bec3",
-      "name": "21c_MergeLLMResult"
-    },
-    {
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "// Story 1.2: Intent Classification & Slot Extraction\n// Node: 22_ExtractSlots\n// Purpose: Extract structured slots (entities) from message content\n\n// Input expected: message data with intent classification results\nconst messageContent = $json.message?.content || $json.content || '';\nconst conversationId = $json.conversation?.id || $json.conversation_id || '';\nconst intentClassification = $json.intent_classification || {};\n\n// Slot extraction results\nlet extractionResult = {\n  slots: {},\n  extraction_method: 'regex_ner',\n  extraction_confidence: 0.0,\n  timestamp: new Date().toISOString(),\n  message_analyzed: messageContent\n};\n\n// Activity keywords mapping\nconst activityCatalog = {\n  'casa_rural': ['casa rural', 'casas rurales', 'alojamiento rural', 'hospedaje rural'],\n  'camping': ['camping', 'acampar', 'tienda', 'caravana', 'campamento'],\n  'senderismo': ['senderismo', 'caminar', 'hiking', 'trekking', 'rutas', 'senderos'],\n  'turismo_activo': ['turismo activo', 'aventura', 'deporte', 'actividades deportivas'],\n  'naturaleza': ['naturaleza', 'observación', 'flora', 'fauna', 'paisajes'],\n  'gastronomia': ['gastronomía', 'comida típica', 'restaurante', 'cocina local']\n};\n\n// Location keywords (Spanish geography focused)\nconst locationPatterns = {\n  'comunidades': ['andalucía', 'catalunya', 'valencia', 'galicia', 'castilla', 'aragón', 'asturias', 'cantabria', 'euskadi', 'navarra', 'murcia', 'extremadura', 'madrid', 'rioja'],\n  'provincias': ['sevilla', 'barcelona', 'valencia', 'madrid', 'bilbao', 'zaragoza', 'málaga', 'granada', 'córdoba'],\n  'rurales': ['sierra', 'montaña', 'costa', 'valle', 'aldea', 'pueblo', 'rural']\n};\n\n// Date patterns and extraction\nfunction extractDates(content) {\n  const dates = {};\n  const lowerContent = content.toLowerCase();\n  \n  // Relative dates\n  const relativeDates = {\n    'hoy': { offset: 0, type: 'relative' },\n    'mañana': { offset: 1, type: 'relative' },\n    'pasado mañana': { offset: 2, type: 'relative' },\n    'fin de semana': { type: 'weekend' },\n    'próximo fin de semana': { type: 'next_weekend' },\n    'este fin de semana': { type: 'this_weekend' },\n    'próxima semana': { type: 'next_week' },\n    'semana que viene': { type: 'next_week' }\n  };\n  \n  for (const [phrase, dateInfo] of Object.entries(relativeDates)) {\n    if (lowerContent.includes(phrase)) {\n      if (dateInfo.offset !== undefined) {\n        const targetDate = new Date();\n        targetDate.setDate(targetDate.getDate() + dateInfo.offset);\n        dates.check_in_date = targetDate.toISOString().split('T')[0];\n      } else {\n        dates.date_preference = dateInfo.type;\n      }\n      break;\n    }\n  }\n  \n  // Specific date patterns\n  const datePatterns = [\n    // DD/MM/YYYY or DD-MM-YYYY\n    /(\\d{1,2})[\\/\\-](\\d{1,2})[\\/\\-](\\d{4})/g,\n    // DD de MONTH or DD/MM\n    /(\\d{1,2})\\s+de\\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)/gi,\n    // del DD al DD\n    /del\\s+(\\d{1,2})\\s+al\\s+(\\d{1,2})/gi\n  ];\n  \n  for (const pattern of datePatterns) {\n    const matches = [...content.matchAll(pattern)];\n    if (matches.length > 0) {\n      const match = matches[0];\n      if (pattern.source.includes('del.*al')) {\n        dates.check_in_date = `2025-09-${match[1].padStart(2, '0')}`;\n        dates.check_out_date = `2025-09-${match[2].padStart(2, '0')}`;\n      } else if (match[3]) {\n        // Full date DD/MM/YYYY\n        dates.check_in_date = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;\n      }\n      break;\n    }\n  }\n  \n  return dates;\n}\n\n// Extract guest count\nfunction extractGuestCount(content) {\n  const guestPatterns = [\n    /(\\d+)\\s+personas?/gi,\n    /para\\s+(\\d+)/gi,\n    /somos\\s+(\\d+)/gi,\n    /(\\d+)\\s+adultos?/gi,\n    /grupo\\s+de\\s+(\\d+)/gi\n  ];\n  \n  for (const pattern of guestPatterns) {\n    const match = content.match(pattern);\n    if (match) {\n      const count = parseInt(match[1]);\n      if (count > 0 && count <= 20) { // Reasonable range\n        return count;\n      }\n    }\n  }\n  \n  return null;\n}\n\n// Extract activity type\nfunction extractActivity(content) {\n  const lowerContent = content.toLowerCase();\n  \n  for (const [activity, keywords] of Object.entries(activityCatalog)) {\n    for (const keyword of keywords) {\n      if (lowerContent.includes(keyword.toLowerCase())) {\n        return activity;\n      }\n    }\n  }\n  \n  return null;\n}\n\n// Extract location preference\nfunction extractLocation(content) {\n  const lowerContent = content.toLowerCase();\n  \n  // Check all location types\n  for (const [type, locations] of Object.entries(locationPatterns)) {\n    for (const location of locations) {\n      if (lowerContent.includes(location.toLowerCase())) {\n        return {\n          type: type,\n          value: location,\n          mentioned: location\n        };\n      }\n    }\n  }\n  \n  return null;\n}\n\n// Extract duration/nights\nfunction extractDuration(content) {\n  const durationPatterns = [\n    /(\\d+)\\s+noches?/gi,\n    /(\\d+)\\s+días?/gi,\n    /(\\d+)\\s+día\\s+y\\s+(\\d+)\\s+noche/gi\n  ];\n  \n  for (const pattern of durationPatterns) {\n    const match = content.match(pattern);\n    if (match) {\n      if (pattern.source.includes('noches')) {\n        return { nights: parseInt(match[1]) };\n      } else if (pattern.source.includes('días')) {\n        return { days: parseInt(match[1]) };\n      }\n    }\n  }\n  \n  return null;\n}\n\n// Main slot extraction logic\ntry {\n  if (!messageContent || messageContent.trim().length === 0) {\n    extractionResult = {\n      slots: {},\n      extraction_method: 'empty_message',\n      extraction_confidence: 0.0,\n      timestamp: new Date().toISOString(),\n      error: 'Empty message content'\n    };\n  } else {\n    const extractedSlots = {};\n    \n    // Extract different slot types\n    const dates = extractDates(messageContent);\n    const guestCount = extractGuestCount(messageContent);\n    const activity = extractActivity(messageContent);\n    const location = extractLocation(messageContent);\n    const duration = extractDuration(messageContent);\n    \n    // Populate slots if found\n    if (Object.keys(dates).length > 0) {\n      Object.assign(extractedSlots, dates);\n    }\n    \n    if (guestCount) {\n      extractedSlots.guest_count = guestCount;\n    }\n    \n    if (activity) {\n      extractedSlots.activity = activity;\n    }\n    \n    if (location) {\n      extractedSlots.location_preference = location.value;\n      extractedSlots.location_type = location.type;\n    }\n    \n    if (duration) {\n      Object.assign(extractedSlots, duration);\n    }\n    \n    // Calculate extraction confidence based on slots found\n    const slotsFound = Object.keys(extractedSlots).length;\n    const maxPossibleSlots = 6; // activity, dates, guest_count, location, duration\n    const extractionConfidence = Math.min(slotsFound / maxPossibleSlots, 1.0);\n    \n    extractionResult = {\n      slots: extractedSlots,\n      extraction_method: 'regex_ner',\n      extraction_confidence: parseFloat(extractionConfidence.toFixed(2)),\n      slots_found: slotsFound,\n      timestamp: new Date().toISOString(),\n      message_analyzed: messageContent\n    };\n  }\n  \n} catch (error) {\n  extractionResult = {\n    slots: {},\n    extraction_method: 'error',\n    extraction_confidence: 0.0,\n    timestamp: new Date().toISOString(),\n    error: error.message\n  };\n}\n\n// Return enriched data\nreturn {\n  // Original data\n  ...($json),\n  \n  // Slot extraction results\n  slot_extraction: extractionResult,\n  \n  // Combined context for database update\n  context_update: {\n    current_intent: intentClassification.intent || 'other',\n    intent_confidence: intentClassification.confidence || 0.0,\n    slots: extractionResult.slots,\n    classification_history: [{\n      intent: intentClassification.intent || 'other',\n      confidence: intentClassification.confidence || 0.0,\n      method: intentClassification.method || 'unknown',\n      timestamp: intentClassification.timestamp || new Date().toISOString()\n    }],\n    extraction_metadata: {\n      extraction_confidence: extractionResult.extraction_confidence,\n      slots_found: Object.keys(extractionResult.slots).length,\n      extraction_method: extractionResult.extraction_method\n    }\n  },\n  \n  // Flags for workflow routing\n  has_slots: Object.keys(extractionResult.slots).length > 0,\n  extraction_complete: true\n};\n"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2272,
-        16
-      ],
-      "id": "f0f6decc-2886-4cc7-9c9f-c90ee0c41ad4",
-      "name": "22_ExtractSlots"
-    },
-    {
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "// Story 1.2: Intent Classification & Slot Extraction\n// Node: 23_UpdateConversationContext\n// Purpose: Update conversation context in Supabase database\n\n// Input expected: message data with context_update prepared\nconst conversationId = $json.conversation?.id || $json.conversation_id || '';\nconst contextUpdate = $json.context_update || {};\n\n// Validate required data\nif (!conversationId) {\n  return {\n    error: 'Missing conversation_id',\n    success: false,\n    timestamp: new Date().toISOString()\n  };\n}\n\nif (!contextUpdate || Object.keys(contextUpdate).length === 0) {\n  return {\n    error: 'Missing context_update data',\n    success: false,\n    timestamp: new Date().toISOString()\n  };\n}\n\n// Prepare the payload for Supabase function call\nconst payload = {\n  conversation_id: conversationId,\n  new_context: contextUpdate\n};\n\n// Return the prepared data for HTTP Request node\nreturn {\n  // Original data passthrough\n  ...($json),\n  \n  // Prepared payload for Supabase\n  supabase_payload: payload,\n  \n  // Headers for the request\n  headers: {\n    'Content-Type': 'application/json',\n  },\n  \n  // Debug info\n  context_update_debug: {\n    conversation_id: conversationId,\n    context_keys: Object.keys(contextUpdate),\n    slots_count: Object.keys(contextUpdate.slots || {}).length,\n    intent: contextUpdate.current_intent,\n    confidence: contextUpdate.intent_confidence,\n    preparation_timestamp: new Date().toISOString()\n  }\n};\n"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2496,
-        16
-      ],
-      "id": "ebe47e88-fd32-4a22-af2e-265a10408635",
-      "name": "23a_PrepareContextUpdate"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://supabase.devaw.xyz/rest/v1/rpc/update_conversation_context",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "supabaseApi",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"conversation_id_param\": \"{{$json.supabase_payload.conversation_id}}\",\n  \"new_context_param\": {{ JSON.stringify($json.supabase_payload.new_context) }}\n}",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2416,
-        384
-      ],
-      "id": "fe771a85-de74-4731-9682-093a7b280bd2",
-      "name": "23_UpdateConversationContext",
       "credentials": {
         "supabaseApi": {
           "id": "XFQBfZHnjGLvXT1V",
@@ -283,8 +128,8 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        2928,
-        16
+        -800,
+        0
       ],
       "id": "54668933-45c2-4e05-852b-77d5ba605e87",
       "name": "24_AI_Agent_Reservas"
@@ -302,8 +147,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        2896,
-        208
+        -832,
+        224
       ],
       "id": "34e22f0b-9db5-4086-9005-8e1cd358bec8",
       "name": "OpenAI Chat Model",
@@ -322,34 +167,11 @@
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
       "position": [
-        3024,
+        -672,
         304
       ],
       "id": "6899f894-e51e-4279-93cb-e94c4595111f",
       "name": "Simple Memory"
-    },
-    {
-      "parameters": {
-        "toolDescription": "Consulta el catálogo de actividades de turismo rural, precios y disponibilidad desde Supabase. Usa esta herramienta SIEMPRE antes de mencionar actividades específicas o precios. Retorna datos en formato JSON con actividades, precios en euros, capacidad y detalles del proveedor",
-        "url": "https://supabase.devaw.xyz/rest/v1/activities",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "supabaseApi",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.httpRequestTool",
-      "typeVersion": 4.2,
-      "position": [
-        3296,
-        496
-      ],
-      "id": "d291e72b-308a-4a69-a44e-aee6040059f3",
-      "name": "activity_database",
-      "credentials": {
-        "supabaseApi": {
-          "id": "XFQBfZHnjGLvXT1V",
-          "name": "Supabase VPS"
-        }
-      }
     },
     {
       "parameters": {
@@ -408,44 +230,6 @@
     },
     {
       "parameters": {
-        "description": "Eres la herramienta encargada de trasnferir los datos del cliente que quiere hablar con un humano, recibe como entrada el id conversation, id contacto.",
-        "workflowId": {
-          "__rl": true,
-          "value": "kFcrgaGk5mH8P43r",
-          "mode": "list",
-          "cachedResultName": "delegacion_humano"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "query",
-              "displayName": "query",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string",
-              "removed": false
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
-      "typeVersion": 2.2,
-      "position": [
-        3488,
-        496
-      ],
-      "id": "f2dfecfe-8e53-4215-bcc9-acf81e4a0b51",
-      "name": "delegacion_humano"
-    },
-    {
-      "parameters": {
         "method": "=POST",
         "url": "=https://chatwoot.devaw.xyz/api/v1/accounts/{{ $('20_normalize_phone').item.json.chatwootData.accountId }}/conversations/{{ $('20_normalize_phone').item.json.chatwootData.conversationId }}/messages",
         "authentication": "genericCredentialType",
@@ -468,8 +252,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3264,
-        -160
+        -368,
+        -64
       ],
       "id": "39a91f99-6029-4d33-8edd-3641fc405491",
       "name": "26_SendWhatsAppMessage",
@@ -509,121 +293,6 @@
     },
     {
       "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.originalPayload.body.conversation.messages[0].attachments.length > 0 &&  $json.originalPayload.body.conversation.messages[0].attachments[0].file_type === 'audio' }}",
-                    "rightValue": "text",
-                    "operator": {
-                      "type": "boolean",
-                      "operation": "true",
-                      "singleValue": true
-                    },
-                    "id": "a1522173-8f0e-4e90-81c5-6b86c2d0349a"
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "Audio"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "a97e40f5-9a11-4c93-9c53-d2ae46ded0b2",
-                    "leftValue": "={{ $json.originalPayload.body.conversation.messages[0].attachments.length > 0 &&  $json.originalPayload.body.conversation.messages[0].attachments[0].file_type === 'image' }}",
-                    "rightValue": "",
-                    "operator": {
-                      "type": "boolean",
-                      "operation": "true",
-                      "singleValue": true
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "Image"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "972d2670-c7d5-40e0-bd92-9b3fc1f466f8",
-                    "leftValue": "={{ $json.originalPayload.body.conversation.messages[0].attachments }}",
-                    "rightValue": "",
-                    "operator": {
-                      "type": "array",
-                      "operation": "empty",
-                      "singleValue": true
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "Text"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        -1472,
-        -16
-      ],
-      "id": "9ba60615-18ae-4360-a85a-430e28f5cad7",
-      "name": "22_Switch_MediaType"
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
-              "name": "content",
-              "value": "={{ $json.messageContent }}",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        -608,
-        304
-      ],
-      "id": "7d279224-35ba-47f7-b614-8b17b9b73cf4",
-      "name": "25_Text_Content"
-    },
-    {
-      "parameters": {
         "assignments": {
           "assignments": [
             {
@@ -640,8 +309,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        304,
-        16
+        -1456,
+        0
       ],
       "id": "157f0d04-1e95-475a-88c6-0c19346b1299",
       "name": "Unified"
@@ -671,61 +340,42 @@
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "e53fea7f-0365-4a7d-8db5-e934587ff77f",
-              "name": "content",
-              "value": "",
-              "type": "string"
-            }
-          ]
+        "description": "Eres la herramienta encargada de trasnferir los datos del cliente que quiere hablar con un humano, recibe como entrada el id conversation, id contacto.",
+        "workflowId": {
+          "__rl": true,
+          "value": "kFcrgaGk5mH8P43r",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/kFcrgaGk5mH8P43r",
+          "cachedResultName": "delegacion_humano"
         },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        -352,
-        -448
-      ],
-      "id": "e220b5c6-f72c-4486-a784-a51992567742",
-      "name": "25_Audio_Content"
-    },
-    {
-      "parameters": {
-        "resource": "audio",
-        "operation": "transcribe",
-        "options": {}
-      },
-      "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 1.8,
-      "position": [
-        -576,
-        -448
-      ],
-      "id": "f49ab943-18d0-40e9-8b45-fdf26b63871e",
-      "name": "24_Transcribe_Audio",
-      "credentials": {
-        "openAiApi": {
-          "id": "uCSYzCnjXUCBrPs7",
-          "name": "openAiApi"
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
         }
-      }
-    },
-    {
-      "parameters": {
-        "url": "={{ $json.originalPayload.body.conversation.messages[0].attachments[0].data_url }}",
-        "options": {}
       },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
       "position": [
-        -800,
-        -448
+        -496,
+        304
       ],
-      "id": "c688ab23-8519-42ef-addf-867aa7e3b38f",
-      "name": "23_Get_Audio"
+      "id": "f2dfecfe-8e53-4215-bcc9-acf81e4a0b51",
+      "name": "delegacion_humano_provider"
     }
   ],
   "pinData": {
@@ -930,7 +580,7 @@
       "main": [
         [
           {
-            "node": "22_Switch_MediaType",
+            "node": "Unified",
             "type": "main",
             "index": 0
           }
@@ -957,7 +607,7 @@
       "main": [
         [
           {
-            "node": "21_Classify_Intent",
+            "node": "24_AI_Agent_Reservas",
             "type": "main",
             "index": 0
           }
@@ -965,89 +615,6 @@
       ]
     },
     "70_Update_Metrics": {
-      "main": [
-        []
-      ]
-    },
-    "21_Classify_Intent": {
-      "main": [
-        [
-          {
-            "node": "If",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "If": {
-      "main": [
-        [
-          {
-            "node": "22_ExtractSlots",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "21b_LLM_Fallback",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "21b_LLM_Fallback": {
-      "main": [
-        [
-          {
-            "node": "21c_MergeLLMResult",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "21c_MergeLLMResult": {
-      "main": [
-        [
-          {
-            "node": "22_ExtractSlots",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "22_ExtractSlots": {
-      "main": [
-        [
-          {
-            "node": "23a_PrepareContextUpdate",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "23a_PrepareContextUpdate": {
-      "main": [
-        [
-          {
-            "node": "24_AI_Agent_Reservas",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "23_UpdateConversationContext",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "23_UpdateConversationContext": {
       "main": [
         []
       ]
@@ -1085,17 +652,6 @@
         ]
       ]
     },
-    "activity_database": {
-      "ai_tool": [
-        [
-          {
-            "node": "24_AI_Agent_Reservas",
-            "type": "ai_tool",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "validated": {
       "main": [
         [
@@ -1114,17 +670,6 @@
         ]
       ]
     },
-    "delegacion_humano": {
-      "ai_tool": [
-        [
-          {
-            "node": "24_AI_Agent_Reservas",
-            "type": "ai_tool",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "26_SendWhatsAppMessage": {
       "main": [
         []
@@ -1135,36 +680,6 @@
         [
           {
             "node": "GetProiderByPhone",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "22_Switch_MediaType": {
-      "main": [
-        [
-          {
-            "node": "23_Get_Audio",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [],
-        [
-          {
-            "node": "25_Text_Content",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "25_Text_Content": {
-      "main": [
-        [
-          {
-            "node": "Unified",
             "type": "main",
             "index": 0
           }
@@ -1193,34 +708,12 @@
         ]
       ]
     },
-    "25_Audio_Content": {
-      "main": [
+    "delegacion_humano_provider": {
+      "ai_tool": [
         [
           {
-            "node": "Unified",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "24_Transcribe_Audio": {
-      "main": [
-        [
-          {
-            "node": "25_Audio_Content",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "23_Get_Audio": {
-      "main": [
-        [
-          {
-            "node": "24_Transcribe_Audio",
-            "type": "main",
+            "node": "24_AI_Agent_Reservas",
+            "type": "ai_tool",
             "index": 0
           }
         ]
@@ -1235,7 +728,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "204eaf70-8bae-4e83-8dde-099a6a9621f3",
+  "versionId": "ad8cac3e-2048-40bb-838d-6717d021e3a2",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
