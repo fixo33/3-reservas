@@ -351,7 +351,206 @@ GetProviderByPhone (validar que es un proveedor conocido)
 
 ---
 
-## 📦 FASE 0: PREPARACIÓN Y LIMPIEZA INICIAL (20-30 min)
+## � GESTIÓN DE MÚLTIPLES MENSAJES Y CORRELACIÓN
+
+### **Problemática: ¿Cómo saber a qué mensaje responde el proveedor?**
+
+#### **Sistema de Correlación por REF Token + Estado de Conversación**
+
+**Estrategia implementada:**
+1. **REF Token obligatorio** en todas las notificaciones enviadas
+2. **Estado de conversación** (`conversation_state`) en `provider_notifications`
+3. **Envío secuencial**: Solo 1 notificación a la vez en estado `sent`
+4. **Fallback inteligente**: Si no hay REF pero solo 1 pendiente → inferir
+5. **Aclaración automática**: Si 2+ pendientes sin REF → pedir aclaración
+
+#### **Migración SQL Requerida:**
+```sql
+-- Añadir columnas de estado conversacional
+ALTER TABLE provider_notifications 
+ADD COLUMN conversation_state TEXT DEFAULT 'pending' 
+  CHECK (conversation_state IN ('pending', 'sent', 'awaiting_confirmation', 
+                                 'answered', 'confirmed', 'timed_out', 'cancelled')),
+ADD COLUMN sent_at TIMESTAMPTZ,
+ADD COLUMN answered_at TIMESTAMPTZ,
+ADD COLUMN retry_count INTEGER DEFAULT 0,
+ADD COLUMN priority INTEGER DEFAULT 0;
+
+-- Índice para búsquedas eficientes
+CREATE INDEX idx_provider_notifications_state 
+ON provider_notifications(provider_id, conversation_state, sent_at);
+```
+
+#### **Modificaciones en `wf_notify_provider_whatsapp_v1`:**
+
+**Nuevo Nodo: `check_pending_before_send`** (después de `get_provider`)
+```javascript
+const providerId = $('get_provider').item.json.id;
+const supabaseUrl = 'https://supabase.devaw.xyz';
+const supabaseKey = '<anon-key>';
+
+// Buscar notificaciones en estado 'sent' (esperando respuesta)
+const response = await fetch(
+  `${supabaseUrl}/rest/v1/provider_notifications?provider_id=eq.${providerId}&conversation_state=eq.sent&select=*`,
+  { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }
+);
+
+const pendingNotifications = await response.json();
+
+if (pendingNotifications.length > 0) {
+  // HAY NOTIFICACIÓN ESPERANDO RESPUESTA
+  return {
+    should_send: false,
+    action: 'enqueue',
+    reason: 'waiting_for_provider_response',
+    blocking_notification: pendingNotifications[0],
+    message: `Esperando respuesta a REF:${pendingNotifications[0].ref_token}`
+  };
+}
+
+// OK para enviar
+return {
+  should_send: true,
+  pending_count: 0
+};
+```
+
+**Nuevo Switch después:** `should_send?`
+- **TRUE** → Continuar flujo normal
+- **FALSE** → Nodo `enqueue_notification` (guardar con priority incrementado)
+
+**Modificar `update_notification_sent`:**
+```javascript
+// ANTES: solo guardaba message_id
+// AHORA: también actualizar conversation_state
+{
+  "message_id": "={{ $json.message.key.id }}",
+  "sent_at": "={{ new Date().toISOString() }}",
+  "conversation_state": "sent", // ← NUEVO
+  "status": "sent"
+}
+```
+
+#### **Modificaciones en `wf_provider_reply_handler_v1`:**
+
+**Mejorar `30_extract_ref_token` con fallback:**
+```javascript
+const messageContent = $json.messageContent || '';
+const refTokenPattern = /REF:([A-Z0-9]{6,8})/i;
+const match = messageContent.match(refTokenPattern);
+
+let refToken = null;
+let hasRefToken = false;
+let extractionMethod = 'none';
+
+if (match) {
+  // CASO 1: REF explícito en el mensaje
+  refToken = match[1];
+  hasRefToken = true;
+  extractionMethod = 'explicit';
+  
+} else {
+  // CASO 2: No hay REF - Buscar pendientes
+  const providerId = $('GetProviderByPhone').item.json.id;
+  
+  const response = await fetch(
+    `https://supabase.devaw.xyz/rest/v1/provider_notifications?provider_id=eq.${providerId}&conversation_state=eq.sent&order=sent_at.desc&limit=5`,
+    { headers: { 'apikey': '<anon-key>' } }
+  );
+  
+  const pendingNotifs = await response.json();
+  
+  if (pendingNotifs.length === 1) {
+    // SOLO 1 PENDIENTE - Inferir que es esa
+    refToken = pendingNotifs[0].ref_token;
+    hasRefToken = true;
+    extractionMethod = 'inferred_single_pending';
+    
+    console.log('⚠️ No REF explícito, inferido:', refToken);
+    
+  } else if (pendingNotifs.length > 1) {
+    // MÚLTIPLES PENDIENTES - Ambiguo
+    extractionMethod = 'ambiguous_multiple_pending';
+    
+    console.log('❌ Ambiguo:', pendingNotifs.length, 'pendientes');
+    
+    return {
+      ...$json,
+      ref_token: null,
+      has_ref_token: false,
+      extraction_method: extractionMethod,
+      requires_clarification: true,
+      pending_notifications: pendingNotifs
+    };
+  }
+}
+
+return {
+  ...$json,
+  ref_token: refToken,
+  has_ref_token: hasRefToken,
+  extraction_method: extractionMethod,
+  requires_clarification: false
+};
+```
+
+**Nuevo Switch después de `30_extract_ref_token`: `requires_clarification?`**
+- **TRUE** → Rama `send_clarification_request`
+- **FALSE** → Continuar a `31_lookup_notification_by_ref`
+
+**Nuevo Nodo: `send_clarification_request`**
+```javascript
+const pendingNotifs = $json.pending_notifications || [];
+const providerPhone = $('20_normalize_phone').item.json.phoneE164;
+
+// Generar mensaje de aclaración
+const clarificationText = `
+⚠️ No pude identificar a qué consulta respondes.
+
+Tienes ${pendingNotifs.length} consultas pendientes:
+
+${pendingNotifs.map((n, i) => 
+  `${i+1}. ${n.payload.question || n.action} - *REF:${n.ref_token}*`
+).join('\n')}
+
+Por favor incluye el código REF en tu respuesta.
+
+Ejemplo:
+"Sí, disponible REF:${pendingNotifs[0].ref_token}"
+`.trim();
+
+// Enviar por Evolution API
+return {
+  phone: providerPhone,
+  message: clarificationText,
+  action: 'clarification_requested'
+};
+```
+
+#### **Workflow de Timeout (Opcional - FASE 5)**
+
+**Nuevo workflow: `wf_provider_notification_timeout_checker`**
+
+**Trigger:** Schedule (cada 30 minutos)
+
+**Nodo 1:** `get_timed_out_notifications`
+```sql
+SELECT * FROM provider_notifications
+WHERE conversation_state = 'sent'
+AND sent_at < NOW() - INTERVAL '4 hours'
+AND retry_count < 2
+ORDER BY priority DESC, sent_at ASC
+LIMIT 10;
+```
+
+**Nodo 2:** Loop sobre cada notificación
+- Incrementar `retry_count`
+- Reenviar con recordatorio: "⏰ Recordatorio: Esperamos tu respuesta sobre [X]. REF:{token}"
+- Si `retry_count >= 2` → `conversation_state = 'timed_out'` + delegación humana
+
+---
+
+## �📦 FASE 0: PREPARACIÓN Y LIMPIEZA INICIAL (20-30 min)
 
 **Objetivo:** Tener un workflow limpio base para trabajar incrementalmente
 
