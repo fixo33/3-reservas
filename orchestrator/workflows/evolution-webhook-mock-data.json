@@ -1,0 +1,32 @@
+{
+  "event": "MESSAGES_UPSERT",
+  "instance": "Reservas",
+  "data": {
+    "key": {
+      "remoteJid": "593963307960@s.whatsapp.net",
+      "fromMe": false,
+      "id": "3EB04873434CC82DC1FBD4EA1DC60D698BC26161"
+    },
+    "pushName": "Master",
+    "messageType": "conversation",
+    "message": {
+      "conversation": "Asesor",
+      "extendedTextMessage": {
+        "text": "Asesor",
+        "contextInfo": {
+          "quotedMessage": {
+            "key": {
+              "remoteJid": "593963307960@s.whatsapp.net",
+              "fromMe": true,
+              "id": "3EB04873434CC82DC1FBD4EA1DC60D698BC26161"
+            },
+            "conversation": "Nordico"
+          }
+        }
+      }
+    },
+    "messageTimestamp": 1760722365,
+    "instanceId": "e4ea0f61-846b-446d-b1d9-f40a122129ba",
+    "source": "android"
+  }
+}
