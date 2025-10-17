@@ -1,0 +1,84 @@
+{
+  "workflow_name": "Provider Response Handler with Quoted Messages",
+  "description": "Procesa respuestas de proveedores detectando si responden a preguntas específicas usando webhooks de Evolution API",
+  "recommended_approach": "Usar webhook de Evolution API en lugar del endpoint /chat/findMessages",
+  "advantages": [
+    "Los webhooks SÍ incluyen información completa de mensajes citados",
+    "Procesamiento en tiempo real sin polling",
+    "Información contextual disponible en contextInfo/quotedMessage",
+    "Mejor performance y menor latencia"
+  ],
+  "webhook_setup": {
+    "endpoint": "POST {{baseUrl}}/webhook/set/{{instance}}",
+    "config": {
+      "enabled": true,
+      "url": "{{n8nWebhookUrl}}/webhook/evolution-messages",
+      "webhook_by_events": false,
+      "events": ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "SEND_MESSAGE"]
+    }
+  },
+  "quoted_message_detection": {
+    "webhook_payload_structure": {
+      "message_with_quote": {
+        "extendedTextMessage": {
+          "text": "Respuesta del proveedor",
+          "contextInfo": {
+            "quotedMessage": {
+              "key": {
+                "id": "mensaje-original-id"
+              },
+              "conversation": "Texto del mensaje citado"
+            }
+          }
+        }
+      }
+    },
+    "detection_logic": "Verificar si existe message.extendedTextMessage.contextInfo.quotedMessage"
+  },
+  "implementation_steps": [
+    {
+      "step": 1,
+      "name": "Configurar webhook en Evolution API",
+      "description": "Usar endpoint /webhook/set para recibir eventos MESSAGES_UPSERT"
+    },
+    {
+      "step": 2,
+      "name": "Crear webhook receiver en n8n",
+      "description": "Nodo webhook que procese la estructura completa del mensaje"
+    },
+    {
+      "step": 3,
+      "name": "Detectar mensajes citados",
+      "description": "Code node que verifique si existe contextInfo.quotedMessage"
+    },
+    {
+      "step": 4,
+      "name": "Correlacionar con provider_notifications",
+      "description": "Buscar en BD si el mensaje citado corresponde a pregunta del sistema"
+    },
+    {
+      "step": 5,
+      "name": "Procesar con AI Agent",
+      "description": "Determinar tipo de respuesta y acción a tomar"
+    },
+    {
+      "step": 6,
+      "name": "Guardar en RAG si corresponde",
+      "description": "Solo información general, no disponibilidad ni precios"
+    }
+  ],
+  "alternative_approaches": {
+    "chatwoot_api": {
+      "feasible": true,
+      "complexity": "medium",
+      "pros": ["UI visual disponible", "Posible acceso a contexto"],
+      "cons": ["Configuración adicional", "Posible duplicación de datos"],
+      "recommendation": "Solo como complemento si Evolution API webhook no es suficiente"
+    },
+    "polling_evolution_api": {
+      "feasible": false,
+      "reason": "El endpoint /chat/findMessages NO incluye información de mensajes citados",
+      "recommendation": "No usar - data insuficiente"
+    }
+  }
+}

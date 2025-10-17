@@ -1,0 +1,313 @@
+{
+  "workflow_name": "Provider Response Handler with Quoted Messages",
+  "description": "Procesa respuestas de proveedores detectando si responden a preguntas específicas usando webhooks de Evolution API",
+  "nodes": [
+    {
+      "name": "Webhook Trigger",
+      "type": "Webhook",
+      "description": "Recibe webhooks de Evolution API con eventos MESSAGES_UPSERT",
+      "config": {
+        "httpMethod": "POST",
+        "path": "evolution-messages",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "name": "Filter Provider Messages",
+      "type": "If",
+      "description": "Filtra solo mensajes de proveedores (no fromMe)",
+      "config": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "{{ $json.data.key.fromMe }}",
+              "operation": "equal",
+              "value2": false
+            },
+            {
+              "value1": "{{ $json.data.key.remoteJid }}",
+              "operation": "contains",
+              "value2": "@s.whatsapp.net"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Check if Quoted Message",
+      "type": "Code",
+      "description": "Verifica si el mensaje incluye información de respuesta citada",
+      "javascript": `
+// Extraer datos del webhook
+const message = $json.data;
+const messageContent = message.message;
+
+// Verificar diferentes estructuras de respuesta citada
+let isQuotedReply = false;
+let quotedMessageId = null;
+let quotedMessageText = null;
+let currentMessageText = null;
+
+// Caso 1: extendedTextMessage con contextInfo
+if (messageContent.extendedTextMessage?.contextInfo?.quotedMessage) {
+  isQuotedReply = true;
+  quotedMessageId = messageContent.extendedTextMessage.contextInfo.quotedMessage.key?.id;
+  quotedMessageText = messageContent.extendedTextMessage.contextInfo.quotedMessage.conversation;
+  currentMessageText = messageContent.extendedTextMessage.text;
+}
+
+// Caso 2: conversation con contextInfo
+else if (messageContent.conversation && messageContent.contextInfo?.quotedMessage) {
+  isQuotedReply = true;
+  quotedMessageId = messageContent.contextInfo.quotedMessage.key?.id;
+  quotedMessageText = messageContent.contextInfo.quotedMessage.conversation;
+  currentMessageText = messageContent.conversation;
+}
+
+// Caso 3: mensaje directo sin quote
+else if (messageContent.conversation) {
+  currentMessageText = messageContent.conversation;
+}
+
+return {
+  originalMessage: message,
+  analysis: {
+    isQuotedReply,
+    quotedMessageId,
+    quotedMessageText,
+    currentMessageText,
+    providerPhone: message.key.remoteJid.replace('@s.whatsapp.net', ''),
+    messageTimestamp: message.messageTimestamp,
+    messageId: message.key.id
+  }
+};`
+    },
+    {
+      "name": "Route by Message Type",
+      "type": "Switch",
+      "description": "Enruta según si es respuesta citada o mensaje independiente",
+      "config": {
+        "dataPropertyName": "analysis.isQuotedReply",
+        "fallbackOutput": 2,
+        "rules": {
+          "rules": [
+            {
+              "operation": "equal",
+              "value": true,
+              "output": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Process Quoted Reply",
+      "type": "Code",
+      "description": "Procesa respuestas citadas para determinar si responden a preguntas del sistema",
+      "javascript": `
+const analysis = $json.analysis;
+
+// Buscar en provider_notifications si el mensaje citado corresponde a una pregunta del sistema
+const quotedMessageText = analysis.quotedMessageText;
+const providerResponse = analysis.currentMessageText;
+
+// Buscar en base de datos si la pregunta citada corresponde a una consulta del sistema
+// Esto se hará en el siguiente nodo de Supabase
+
+return {
+  messageType: 'quoted_reply',
+  quotedQuestion: quotedMessageText,
+  providerAnswer: providerResponse,
+  providerId: analysis.providerPhone,
+  messageId: analysis.messageId,
+  needsDatabaseLookup: true,
+  analysis
+};`
+    },
+    {
+      "name": "Process Independent Message",
+      "type": "Code",
+      "description": "Procesa mensajes independientes (posibles nuevas consultas del proveedor)",
+      "javascript": `
+const analysis = $json.analysis;
+
+return {
+  messageType: 'independent_message',
+  messageText: analysis.currentMessageText,
+  providerId: analysis.providerPhone,
+  messageId: analysis.messageId,
+  needsIntentAnalysis: true,
+  analysis
+};`
+    },
+    {
+      "name": "Query Provider Notifications",
+      "type": "Supabase",
+      "description": "Busca si el mensaje citado corresponde a una pregunta del sistema",
+      "config": {
+        "operation": "select",
+        "table": "provider_notifications",
+        "filterType": "manual",
+        "conditions": [
+          {
+            "field": "provider_phone",
+            "operator": "eq",
+            "value": "{{ $json.providerId }}"
+          },
+          {
+            "field": "status",
+            "operator": "in",
+            "value": "('pending', 'sent')"
+          }
+        ],
+        "orderBy": [
+          {
+            "field": "created_at",
+            "direction": "desc"
+          }
+        ],
+        "limit": 10
+      }
+    },
+    {
+      "name": "Match Question Context",
+      "type": "Code",
+      "description": "Correlaciona la pregunta citada con las notificaciones pendientes",
+      "javascript": `
+const quotedQuestion = $json.quotedQuestion;
+const providerAnswer = $json.providerAnswer;
+const notifications = $json.query || [];
+
+// Buscar coincidencia por similitud de texto o contexto temporal
+let matchedNotification = null;
+
+for (const notification of notifications) {
+  // Verificar si la pregunta citada coincide con el mensaje enviado
+  const sentMessage = notification.payload?.message || '';
+  
+  // Busqueda exacta o por palabras clave
+  if (sentMessage.includes(quotedQuestion) || 
+      quotedQuestion.includes(sentMessage.substring(0, 50))) {
+    matchedNotification = notification;
+    break;
+  }
+}
+
+return {
+  matched: !!matchedNotification,
+  notification: matchedNotification,
+  quotedQuestion,
+  providerAnswer,
+  shouldSaveToRAG: false, // Se determinará en el siguiente nodo
+  actionType: 'unknown'
+};`
+    },
+    {
+      "name": "AI Agent Analysis",
+      "type": "OpenAI",
+      "description": "Analiza la respuesta del proveedor para determinar la acción a tomar",
+      "config": {
+        "model": "gpt-4o-mini",
+        "temperature": 0.1,
+        "systemMessage": `Eres un agente especializado en analizar respuestas de proveedores de actividades turísticas.
+
+CONTEXTO:
+- El proveedor ha respondido a una pregunta específica
+- Debes determinar qué tipo de respuesta es y qué acción tomar
+
+TIPOS DE RESPUESTA:
+1. INFORMACIÓN_GENERAL: Respuesta sobre política, incluidos, restricciones (GUARDAR EN RAG)
+2. DISPONIBILIDAD: Respuesta sobre fechas específicas (NO GUARDAR EN RAG)
+3. CAMBIO_PRECIO: Cambio de precio (REQUIERE CONFIRMACIÓN)
+4. CAMBIO_CAPACIDAD: Cambio de capacidad/disponibilidad (REQUIERE CONFIRMACIÓN)
+5. RECHAZO: Rechazo de solicitud (NO GUARDAR)
+6. AMBIGUO: Respuesta poco clara (REVISIÓN MANUAL)
+
+Responde SOLO con JSON:
+{
+  "action_type": "INFORMACIÓN_GENERAL|DISPONIBILIDAD|CAMBIO_PRECIO|CAMBIO_CAPACIDAD|RECHAZO|AMBIGUO",
+  "save_to_rag": true|false,
+  "requires_confirmation": true|false,
+  "confidence": 0.0-1.0,
+  "extracted_info": {
+    "question": "pregunta original",
+    "answer": "respuesta del proveedor",
+    "activity_context": "contexto si se menciona actividad específica"
+  }
+}`
+        },
+        "userMessage": `PREGUNTA ORIGINAL: {{ $json.quotedQuestion }}
+
+RESPUESTA DEL PROVEEDOR: {{ $json.providerAnswer }}
+
+CONTEXTO DE LA NOTIFICACIÓN: {{ $json.notification.payload | json }}`
+      }
+    },
+    {
+      "name": "Save to RAG",
+      "type": "Supabase",
+      "description": "Guarda respuestas de información general en la tabla documents para RAG",
+      "config": {
+        "operation": "insert",
+        "table": "documents",
+        "data": {
+          "content": "Pregunta: {{ $json.extracted_info.question }} Respuesta: {{ $json.extracted_info.answer }}",
+          "metadata": {
+            "question": "{{ $json.extracted_info.question }}",
+            "answer": "{{ $json.extracted_info.answer }}",
+            "activity_id": "{{ $json.notification.payload.activity_id || null }}",
+            "source": "provider_response",
+            "confidence_score": "{{ $json.confidence }}",
+            "expires_at": "{{ $now.plus({months: 6}).toISO() }}",
+            "is_active": true,
+            "faq_type": "structured",
+            "created_at": "{{ $now.toISO() }}"
+          }
+        }
+      },
+      "executeIf": "{{ $json.save_to_rag === true }}"
+    },
+    {
+      "name": "Update Notification Status",
+      "type": "Supabase",
+      "description": "Actualiza el estado de la notificación como respondida",
+      "config": {
+        "operation": "update",
+        "table": "provider_notifications",
+        "updateKey": "id",
+        "id": "{{ $json.notification.id }}",
+        "data": {
+          "status": "responded",
+          "provider_response_raw": {
+            "message": "{{ $json.providerAnswer }}",
+            "timestamp": "{{ $now.toISO() }}",
+            "message_id": "{{ $json.messageId }}"
+          },
+          "provider_response_interpretation": {
+            "action_type": "{{ $json.action_type }}",
+            "confidence": "{{ $json.confidence }}",
+            "extracted_info": "{{ $json.extracted_info | json }}"
+          },
+          "updated_at": "{{ $now.toISO() }}"
+        }
+      },
+      "executeIf": "{{ $json.notification && $json.matched }}"
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": ["Filter Provider Messages"],
+    "Filter Provider Messages": {
+      "true": ["Check if Quoted Message"],
+      "false": ["No Output"]
+    },
+    "Check if Quoted Message": ["Route by Message Type"],
+    "Route by Message Type": {
+      "1": ["Process Quoted Reply"],
+      "2": ["Process Independent Message"]
+    },
+    "Process Quoted Reply": ["Query Provider Notifications"],
+    "Query Provider Notifications": ["Match Question Context"],
+    "Match Question Context": ["AI Agent Analysis"],
+    "AI Agent Analysis": ["Save to RAG", "Update Notification Status"]
+  }
+}

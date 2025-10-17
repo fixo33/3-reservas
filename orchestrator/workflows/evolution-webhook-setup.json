@@ -1,0 +1,30 @@
+{
+  "name": "Configure Evolution API Webhook for Provider Responses",
+  "description": "Configura webhook para recibir mensajes con información completa de contexto/respuestas citadas",
+  "method": "POST",
+  "url": "{{baseUrl}}/webhook/set/{{instance}}",
+  "headers": {
+    "Content-Type": "application/json",
+    "apikey": "{{apiKey}}"
+  },
+  "body": {
+    "enabled": true,
+    "url": "{{n8nWebhookUrl}}/webhook/evolution-messages",
+    "webhook_by_events": false,
+    "webhook_base64": false,
+    "events": [
+      "MESSAGES_UPSERT",
+      "MESSAGES_UPDATE",
+      "SEND_MESSAGE"
+    ]
+  },
+  "notes": {
+    "purpose": "Los webhooks incluyen información completa de mensajes citados que NO está disponible en /chat/findMessages",
+    "webhook_payload_includes": [
+      "contextInfo con quotedMessage",
+      "extendedTextMessage con información de respuesta",
+      "Metadata completa del mensaje original"
+    ],
+    "important": "El webhook será llamado en tiempo real cuando lleguen mensajes, incluyendo respuestas citadas"
+  }
+}

@@ -1,6 +1,6 @@
 ---
 description: "Activates the Full Stack Developer agent persona."
-tools: ['edit', 'search', 'runCommands', 'runTasks', 'usages', 'problems', 'changes', 'testFailure', 'fetch', 'githubRepo', 'context7', 'n8n-mcp']
+tools: ['edit', 'search', 'runCommands', 'runTasks', 'context7/*', 'n8n-mcp/*', 'usages', 'problems', 'changes', 'testFailure', 'fetch', 'githubRepo']
 ---
 
 <!-- Powered by BMAD™ Core -->

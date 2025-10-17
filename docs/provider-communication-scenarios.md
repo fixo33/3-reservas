@@ -470,6 +470,90 @@ CREATE TABLE public.provider_notifications (
 2. **wf_notify_provider_whatsapp_v1** ✅ (Ya implementado) - Envía consulta
 3. **wf_provider_reply_handler_v1** 🔄 (En desarrollo - Historia 1.16) - Procesa respuesta
 
+## 🔍 DETECCIÓN DE RESPUESTAS CITADAS
+
+### **Problema Identificado:**
+El endpoint `/chat/findMessages` de Evolution API **NO incluye información de mensajes citados (quoted messages)**. Los datos devueltos no contienen campos como `contextInfo.quotedMessage` que permitan identificar a qué mensaje específico está respondiendo el proveedor.
+
+### **Solución Recomendada: Webhooks de Evolution API**
+
+**✅ Los webhooks SÍ incluyen información completa de mensajes citados:**
+
+```json
+{
+  "event": "MESSAGES_UPSERT",
+  "data": {
+    "key": {
+      "remoteJid": "593963307960@s.whatsapp.net",
+      "fromMe": false,
+      "id": "mensaje-id"
+    },
+    "message": {
+      "extendedTextMessage": {
+        "text": "Asesor",
+        "contextInfo": {
+          "quotedMessage": {
+            "key": {
+              "id": "mensaje-nordico-id"
+            },
+            "conversation": "Nordico"
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+### **Configuración del Webhook:**
+
+```bash
+# Configurar webhook en Evolution API
+curl -X POST {{baseUrl}}/webhook/set/{{instance}} \
+  -H "Content-Type: application/json" \
+  -H "apikey: {{apiKey}}" \
+  -d '{
+    "enabled": true,
+    "url": "{{n8nWebhookUrl}}/webhook/evolution-messages",
+    "webhook_by_events": false,
+    "events": ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "SEND_MESSAGE"]
+  }'
+```
+
+### **Detección en n8n:**
+
+```javascript
+// Code Node en n8n para detectar respuestas citadas
+const message = $json.data;
+const messageContent = message.message;
+
+let isQuotedReply = false;
+let quotedMessageText = null;
+let currentResponse = null;
+
+// Verificar si es respuesta citada
+if (messageContent.extendedTextMessage?.contextInfo?.quotedMessage) {
+  isQuotedReply = true;
+  quotedMessageText = messageContent.extendedTextMessage.contextInfo.quotedMessage.conversation;
+  currentResponse = messageContent.extendedTextMessage.text;
+}
+
+return {
+  isQuotedReply,
+  originalQuestion: quotedMessageText,
+  providerAnswer: currentResponse,
+  providerPhone: message.key.remoteJid.replace('@s.whatsapp.net', '')
+};
+```
+
+### **Alternativas Evaluadas:**
+
+| Método | ✅ Ventajas | ❌ Desventajas | Recomendación |
+|--------|-------------|----------------|---------------|
+| **Evolution API Webhook** | • Info completa de quoted messages<br>• Tiempo real<br>• Integración directa | • Configuración inicial | 🏆 **RECOMENDADA** |
+| Evolution API `/chat/findMessages` | • Fácil implementación | • **NO incluye quoted messages**<br>• Polling | ❌ **No sirve** |
+| Chatwoot API | • UI visual disponible | • Configuración adicional<br>• Complejidad | 🔧 **Solo como complemento** |
+
 ---
 
 ## ✅ RESUMEN DE ACCIONES POR ESCENARIO
@@ -487,10 +571,13 @@ CREATE TABLE public.provider_notifications (
 
 ---
 
-**Última actualización:** 11 de octubre de 2025  
+**Última actualización:** 17 de octubre de 2025  
 **Autor:** James (Dev Agent)  
 **Basado en:** reunion-1.txt, PRDs, entities-mvp.md, Historia 1.16  
 **Changelog:**
+- 2025-10-17: **CRÍTICO:** Identificado que `/chat/findMessages` NO incluye info de quoted messages
+- 2025-10-17: Agregada solución con webhooks de Evolution API para detectar respuestas citadas
+- 2025-10-17: Documentada configuración de webhook y detección en n8n
 - 2025-10-11: Migración de `activity_faq` a tabla `documents` (LangChain compatible)
 - 2025-10-11: Agregada sección de Implementación Técnica RAG
 - 2025-10-11: Documentadas funciones SQL helper y configuración n8n Vector Store

@@ -1,0 +1,113 @@
+{
+  "integration_approach": "Dual Integration: Evolution API Webhook + Chatwoot",
+  "description": "Usar ambos sistemas simultáneamente para diferentes propósitos",
+  "architecture": {
+    "evolution_api": {
+      "role": "Message broker y API principal",
+      "responsibilities": [
+        "Recibir todos los mensajes de WhatsApp",
+        "Enviar webhook a n8n para lógica automatizada",
+        "Sincronizar con Chatwoot para interfaz visual"
+      ]
+    },
+    "n8n_webhook": {
+      "role": "Automatización y lógica de negocio",
+      "responsibilities": [
+        "Detectar mensajes citados de proveedores",
+        "Procesar respuestas con AI Agent",
+        "Guardar información en RAG",
+        "Actualizar provider_notifications"
+      ]
+    },
+    "chatwoot": {
+      "role": "Interfaz visual y gestión manual",
+      "responsibilities": [
+        "Mostrar conversaciones en UI amigable",
+        "Permitir respuestas manuales",
+        "Histórico visual de conversaciones",
+        "Gestión de agentes humanos"
+      ]
+    }
+  },
+  "configuration_steps": [
+    {
+      "step": 1,
+      "component": "Evolution API",
+      "action": "Configurar webhook para n8n",
+      "endpoint": "POST /webhook/set/{instance}",
+      "payload": {
+        "enabled": true,
+        "url": "https://tu-n8n.com/webhook/evolution-messages",
+        "webhook_by_events": false,
+        "events": ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "SEND_MESSAGE"]
+      }
+    },
+    {
+      "step": 2,
+      "component": "Evolution API",
+      "action": "Mantener integración Chatwoot",
+      "config_vars": [
+        "CHATWOOT_ENABLED=true",
+        "CHATWOOT_MESSAGE_READ=true",
+        "CHATWOOT_MESSAGE_DELETE=true"
+      ]
+    },
+    {
+      "step": 3,
+      "component": "n8n",
+      "action": "Crear workflow con webhook receiver",
+      "description": "Procesa mensajes para lógica automatizada"
+    },
+    {
+      "step": 4,
+      "component": "Chatwoot",
+      "action": "Configurar como canal adicional",
+      "description": "Para gestión visual y manual"
+    }
+  ],
+  "message_flow": {
+    "inbound_message": {
+      "source": "WhatsApp Customer → Evolution API",
+      "destinations": [
+        {
+          "target": "n8n Webhook",
+          "purpose": "Automated processing",
+          "data_includes": "Full message context including quoted messages"
+        },
+        {
+          "target": "Chatwoot",
+          "purpose": "Visual interface",
+          "data_includes": "Message content and basic metadata"
+        }
+      ]
+    },
+    "outbound_message": {
+      "from_n8n": {
+        "method": "Evolution API /message/sendText",
+        "sync_to_chatwoot": "Automatic",
+        "purpose": "Automated responses"
+      },
+      "from_chatwoot": {
+        "method": "Through Evolution API integration",
+        "visible_in_n8n": "Via webhook",
+        "purpose": "Manual agent responses"
+      }
+    }
+  },
+  "advantages": {
+    "best_of_both": [
+      "Automatización completa con n8n",
+      "Interfaz visual con Chatwoot",
+      "No duplicación de mensajes",
+      "Flexibilidad para intervención manual",
+      "Histórico completo en ambos sistemas"
+    ]
+  },
+  "data_flow": {
+    "quoted_messages": {
+      "n8n_webhook": "✅ Información completa de contextInfo.quotedMessage",
+      "chatwoot_ui": "✅ Visualización de respuestas citadas en interfaz",
+      "combined_benefit": "Automatización + Visualización"
+    }
+  }
+}
