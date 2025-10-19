@@ -1,7 +1,8 @@
 // Code Node para filtrar mensajes en n8n
 // Solo procesar mensajes de proveedores, no todos los mensajes
 
-const message = $json.data;
+const webhookData = $json.body; // El payload está en .body
+const message = webhookData.data;
 const fromPhone = message.key.remoteJid.replace('@s.whatsapp.net', '');
 
 // Verificar si es un proveedor en base de datos
@@ -9,7 +10,8 @@ const fromPhone = message.key.remoteJid.replace('@s.whatsapp.net', '');
 const isProviderMessage = !message.key.fromMe; // No es del sistema
 
 // Verificar si es respuesta citada de proveedor
-const isQuotedReply = message.message.extendedTextMessage?.contextInfo?.quotedMessage;
+// ESTRUCTURA CORREGIDA: contextInfo está al nivel del data, no dentro de extendedTextMessage
+const isQuotedReply = message.contextInfo?.quotedMessage;
 
 // Solo procesar si es mensaje de proveedor Y tiene contexto relevante
 if (isProviderMessage && (isQuotedReply || needsProviderCheck(message.message.conversation))) {
@@ -17,8 +19,25 @@ if (isProviderMessage && (isQuotedReply || needsProviderCheck(message.message.co
     processMessage: true,
     messageType: isQuotedReply ? 'quoted_reply' : 'independent',
     providerPhone: fromPhone,
+    
+    // Datos del mensaje actual
+    currentMessage: message.message.conversation,
+    
+    // Datos del mensaje citado (si existe)
+    quotedMessage: isQuotedReply ? message.contextInfo.quotedMessage.conversation : null,
+    
+    // Contexto completo
     messageContent: message.message,
-    fullContext: message
+    fullContext: message,
+    
+    // Datos adicionales útiles
+    messageTimestamp: message.messageTimestamp,
+    messageId: message.key.id,
+    chatwootData: {
+      messageId: message.chatwootMessageId,
+      conversationId: message.chatwootConversationId,
+      inboxId: message.chatwootInboxId
+    }
   };
 } else {
   // Mensaje normal, que Chatwoot lo maneje

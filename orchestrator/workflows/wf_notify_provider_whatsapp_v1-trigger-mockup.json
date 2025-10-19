@@ -1,0 +1,126 @@
+{
+  "comment": "Mockup de trigger para wf_notify_provider_whatsapp_v1 - Basado en provider-communication-scenarios.md",
+  "examples": [
+    {
+      "name": "Escenario 1: Consulta de Información Específica",
+      "description": "Cliente pregunta si se permiten mascotas",
+      "data": {
+        "activity_id": "ACT_381f9bea461d45be8c9d95fde2bfa12d",
+        "provider_id": "PROV_92847dhsd92874d",
+        "action": "information_inquiry",
+        "payload": {
+          "question": "¿Se permiten mascotas?",
+          "activity_name": "Casa Rural Ecológica",
+          "customer_name": "Juan García",
+          "customer_phone": "593961844528"
+        }
+      }
+    },
+    {
+      "name": "Escenario 2: Consulta de Disponibilidad",
+      "description": "Cliente pregunta disponibilidad para fechas específicas",
+      "data": {
+        "activity_id": "ACT_92847d92874d9287",
+        "provider_id": "PROV_92847dhsd92874d",
+        "action": "availability_check",
+        "payload": {
+          "check_in_date": "2025-12-20",
+          "check_out_date": "2025-12-25",
+          "num_guests": 4,
+          "activity_name": "Apartamento Centro Quito",
+          "customer_name": "María López",
+          "customer_phone": "593987654321"
+        }
+      }
+    },
+    {
+      "name": "Escenario 3: Notificación de Reserva Confirmada",
+      "description": "Nueva reserva confirmada - notificar al proveedor",
+      "data": {
+        "activity_id": "ACT_92847d92874d9287",
+        "provider_id": "PROV_92847dhsd92874d",
+        "action": "reservation_confirmed",
+        "payload": {
+          "reservation_id": "RES_2025_001234",
+          "activity_name": "Tour Amazonía 3 días",
+          "check_in_date": "2025-11-15",
+          "check_out_date": "2025-11-18",
+          "num_guests": 6,
+          "total_price_cents": 150000,
+          "customer_name": "Carlos Mendez",
+          "customer_phone": "593991234567",
+          "customer_email": "carlos@example.com",
+          "special_requests": "Vegetariano, alergias a frutos secos"
+        }
+      }
+    },
+    {
+      "name": "Escenario 4: Consulta de Cambio de Precio (Crítico)",
+      "description": "AI Agent detectó cambio de precio - requiere confirmación",
+      "data": {
+        "activity_id": "ACT_7s89d7s89d7s89d",
+        "provider_id": "PROV_92847dhsd92874d",
+        "action": "price_change",
+        "is_critical": true,
+        "payload": {
+          "question": "¿Precio para 4 personas del 20-25 de diciembre?",
+          "old_price_cents": 80000,
+          "new_price_cents": 120000,
+          "currency": "USD",
+          "price_reason": "Temporada alta - Navidad",
+          "activity_name": "Casa de Playa Salinas",
+          "requires_confirmation": true
+        }
+      }
+    },
+    {
+      "name": "Escenario 5: Modificación de Capacidad/Disponibilidad (Crítico)",
+      "description": "Proveedor reporta cierre temporal",
+      "data": {
+        "activity_id": "ACT_92847d92874d9287",
+        "provider_id": "PROV_92847dhsd92874d",
+        "action": "availability_modification",
+        "is_critical": true,
+        "payload": {
+          "modification_type": "temporary_closure",
+          "start_date": "2025-12-01",
+          "end_date": "2025-12-15",
+          "reason": "Renovaciones",
+          "activity_name": "Hotel Boutique Centro",
+          "affected_reservations_count": 2,
+          "requires_confirmation": true
+        }
+      }
+    },
+    {
+      "name": "Escenario 7: Pregunta del Proveedor al Sistema",
+      "description": "Proveedor consulta cuántas reservas tiene",
+      "data": {
+        "activity_id": "ACT_92847d92874d9287",
+        "provider_id": "PROV_92847dhsd92874d",
+        "action": "provider_query",
+        "payload": {
+          "query_type": "reservation_count",
+          "query_period": "december_2025",
+          "question": "¿Cuántas reservas tengo confirmadas para diciembre?",
+          "provider_name": "Operadora Aventura"
+        }
+      }
+    }
+  ],
+  "minimal_template": {
+    "activity_id": "ACT_381f9bea461d45be8c9d95fde2bfa12d",
+    "provider_id": "PROV_92847dhsd92874d",
+    "action": "information_inquiry",
+    "payload": {
+      "question": "¿Se permiten mascotas?"
+    }
+  },
+  "important_notes": [
+    "El ref_token se genera automáticamente en el nodo 'generate_ref_token'",
+    "Los campos 'activity_id' y 'provider_id' son REQUERIDOS en todos los escenarios",
+    "El campo 'is_critical' solo se usa en acciones que requieren confirmación (precio, disponibilidad)",
+    "El payload debe contener contexto suficiente para que el AI Agent genere un mensaje natural",
+    "Los valores de 'action' deben coincidir con los definidos en provider-communication-scenarios.md"
+  ]
+}

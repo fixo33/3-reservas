@@ -32,6 +32,52 @@
     },
     {
       "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/rpc/get_last_unanswered_notification",
+        "authentication": "genericCredentialType",
+        "genericCredentialType": {
+          "authentications": {
+            "headerAuth": {
+              "parameters": {
+                "values": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+                  },
+                  {
+                    "name": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              }
+            }
+          },
+          "typeOptions": {
+            "allowTokenExpired": false
+          },
+          "authentication": "headerAuth"
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "p_provider_id",
+              "value": "={{ $json.provider_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        64,
+        96
+      ],
+      "id": "a1f9c8d2-3e5d-4c6a-8b7f-9e2d1c5a7b3f",
+      "name": "get_last_unanswered_notification"
+    },
+    {
+      "parameters": {
         "operation": "get",
         "tableId": "providers",
         "filters": {
@@ -298,13 +344,32 @@
     "When Executed by Another Workflow": [
       {
         "json": {
-          "activity_id": "ACT_381f9bea461d45be8c9d95fde2bfa12d"
+          "activity_id": "ACT_381f9bea461d45be8c9d95fde2bfa12d",
+          "provider_id": "PROV_92847dhsd92874d",
+          "action": "information_inquiry",
+          "payload": {
+            "question": "¿Se permiten mascotas?",
+            "activity_name": "Casa Rural Ecológica",
+            "customer_name": "Juan García",
+            "customer_phone": "593961844528"
+          }
         }
       }
     ]
   },
   "connections": {
     "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "get_last_unanswered_notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_last_unanswered_notification": {
       "main": [
         [
           {

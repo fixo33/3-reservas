@@ -18,6 +18,7 @@ CREATE TABLE public.provider_notifications (
     linked_client_message_id text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
+    activity_id text,
 );
 
 CREATE UNIQUE INDEX provider_notifications_ref_token_key ON public.provider_notifications USING btree (ref_token);
