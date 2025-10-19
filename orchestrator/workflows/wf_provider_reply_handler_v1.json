@@ -15,10 +15,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -592,
-        -208
+        368,
+        272
       ],
-      "id": "98e6a4c0-21d5-45e2-a7ba-dce1b1ecdb6b",
+      "id": "84f0b7a0-37dd-4ef6-9efb-4ef81563b816",
       "name": "50_Persist_Webhook_Event",
       "credentials": {
         "supabaseApi": {
@@ -34,10 +34,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1680,
-        0
+        -720,
+        480
       ],
-      "id": "ee2f487c-0da3-4d68-9796-22d8c94265b1",
+      "id": "c01d50fd-9004-4b2e-8959-de2347ad1969",
       "name": "20_normalize_phone"
     },
     {
@@ -54,10 +54,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -1584,
-        -224
+        -624,
+        256
       ],
-      "id": "0da0676c-bbf7-4493-aaa0-1e130180dadc",
+      "id": "5f5a0c5b-b536-4be2-bdf1-a296413e3f88",
       "name": "40_FindOrCreateConversation",
       "credentials": {
         "supabaseApi": {
@@ -65,20 +65,6 @@
           "name": "Supabase VPS"
         }
       }
-    },
-    {
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "/**\n * Función de métricas para n8n - Provider Reply Handler\n * Nodo: 70_update_metrics  \n * Workflow: wf_provider_reply_handler_v1\n * Story: 1.16 - Flujo de Comunicación con Proveedores\n * \n * Propósito:\n * - Calcula tiempo de procesamiento total del workflow\n * - Genera métricas de respuestas de proveedores\n * - Monitorea performance de manejo de notificaciones\n * - Log estructurado para observabilidad\n */\n\n// Calcular métricas del workflow\nconst startTime = new Date($('20_normalize_phone').item.json.timestamp);\nconst endTime = new Date();\nconst processingTimeMs = endTime - startTime;\n\nconst metrics = {\n  workflow_name: 'wf_provider_reply_handler_v1',\n  correlation_id: $('20_normalize_phone').item.json.correlationId,\n  provider_phone: $('20_normalize_phone').item.json.phoneE164,\n  message_id: $('60_PersistMessage').item.json.id,\n  processing_time_ms: processingTimeMs,\n  status: 'success',\n  timestamp: endTime.toISOString(),\n  phone_hash_partial: $('20_normalize_phone').item.json.phoneHashSha256.substring(0, 8),\n  \n  // Provider response metrics (Story 1.16)\n  ref_token: $('30_extract_ref_token').item.json.ref_token || null,\n  has_ref_token: $('30_extract_ref_token').item.json.has_ref_token || false,\n  notification_found: $('31_lookup_notification_by_ref').all().length > 0,\n  \n  // Architecture validation\n  architecture_version: 'provider_reply_handler_v1.0',\n  fase_implemented: 'fase_0_base'\n};\n\n// Log estructurado para monitoring\nconsole.log('WORKFLOW_METRICS:', JSON.stringify(metrics));\n\n// Retornar métricas para el siguiente nodo\nreturn {\n  metrics: metrics,\n  summary: {\n    processed_successfully: true,\n    processing_time_ms: processingTimeMs,\n    provider_phone: $('20_normalize_phone').item.json.phoneE164,\n    ref_token_extracted: $('30_extract_ref_token').item.json.has_ref_token\n  }\n};"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        -1024,
-        -416
-      ],
-      "id": "337f65b1-88cd-41db-86af-f6400a8d6889",
-      "name": "70_Update_Metrics"
     },
     {
       "parameters": {
@@ -103,10 +89,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -352,
-        -208
+        608,
+        272
       ],
-      "id": "7404a303-ad1b-45a9-bb34-881de65eda6b",
+      "id": "36505558-6748-48a5-ac80-12e094b6e29c",
       "name": "60_PersistMessage",
       "credentials": {
         "supabaseApi": {
@@ -131,8 +117,7 @@
               "rightValue": "incoming",
               "operator": {
                 "type": "string",
-                "operation": "equals",
-                "name": "filter.operator.equals"
+                "operation": "equals"
               }
             },
             {
@@ -147,7 +132,7 @@
             },
             {
               "id": "bb9babec-ec19-4a32-94f0-8c837496a819",
-              "leftValue": "={{ $('GetProiderByPhone').item.json.id }}",
+              "leftValue": "={{ $('GetProviderByPhone').item.json.id }}",
               "rightValue": "",
               "operator": {
                 "type": "string",
@@ -163,10 +148,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        -1952,
-        16
+        -992,
+        496
       ],
-      "id": "82d1aaf0-dd1f-43d6-a7a9-4dc0ffeeca94",
+      "id": "0bdab5d8-75ea-4f1e-a3fd-3dd09ad958d6",
       "name": "validated",
       "alwaysOutputData": false
     },
@@ -194,10 +179,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        128,
-        -80
+        1088,
+        400
       ],
-      "id": "39a91f99-6029-4d33-8edd-3641fc405491",
+      "id": "5b1a8563-e3b2-48ae-959a-352ffc1c710a",
       "name": "26_SendWhatsAppMessage",
       "credentials": {
         "httpHeaderAuth": {
@@ -209,22 +194,22 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "d950da05-7870-430d-bac7-44ab0699363e",
+        "path": "9c61fd65-8641-4505-95cd-3496f51193d0",
         "options": {}
       },
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        -2432,
-        16
+        -1472,
+        496
       ],
-      "id": "541d02b8-defa-4db7-a69f-2426ccb77367",
+      "id": "ad27c955-06fb-472e-813e-f60b9eab46bf",
       "name": "10_WhatsApp_Trigger",
       "webhookId": "d950da05-7870-430d-bac7-44ab0699363e"
     },
     {
       "parameters": {
-        "url": "=https://supabase.devaw.xyz/rest/v1/providers?select=id,name&contact_info->>phone=eq.%2B{{ $json.body.conversation.contact_inbox.source_id }}",
+        "url": "=https://supabase.devaw.xyz/rest/v1/providers?select=id,name&contact_info->>phone=eq.%2B{{ $json.body.conversation.messages[0].sender.phone_number.slice(1) }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "supabaseApi",
         "options": {}
@@ -232,10 +217,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -2192,
-        16
+        -1232,
+        496
       ],
-      "id": "4c09cc31-cddd-4648-8a6b-7c432e3876d9",
+      "id": "f25b0565-9b72-43bc-9ac3-f462b8c573da",
       "name": "GetProviderByPhone",
       "alwaysOutputData": true,
       "credentials": {
@@ -278,23 +263,23 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        -496,
-        304
+        2304,
+        1072
       ],
-      "id": "f2dfecfe-8e53-4215-bcc9-acf81e4a0b51",
+      "id": "4e781a49-6464-467c-b893-174001cb8b48",
       "name": "delegacion_humano_provider"
     },
     {
       "parameters": {
         "jsCode": "/**\n * Extract REF token from provider message\n * Pattern: REF:XXXXXXXX (6-8 alphanumeric chars)\n * \n * FASE 0: Preparación base para provider reply handler\n * Story: 1.16 - Flujo de Comunicación con Proveedores\n */\n\nconst items = $input.all();\nconst results = [];\n\nfor (const item of items) {\n  const messageContent = item.json.messageContent || '';\n  const refTokenPattern = /REF:([A-Z0-9]{6,8})/i;\n  const match = messageContent.match(refTokenPattern);\n\n  results.push({\n    json: {\n      ...item.json,\n      ref_token: match ? match[1].toUpperCase() : null,\n      has_ref_token: !!match,\n      extraction_method: match ? 'regex_match' : 'not_found',\n      timestamp: new Date().toISOString()\n    }\n  });\n}\n\nreturn results;"
       },
-      "id": "5c3b724a-7899-4425-932a-4b786feec57a",
+      "id": "c524bc80-e6b9-4802-9ed6-1135536f45da",
       "name": "30_extract_ref_token",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1456,
-        0
+        -496,
+        480
       ]
     },
     {
@@ -321,13 +306,13 @@
         },
         "options": {}
       },
-      "id": "50fdf0b8-27f0-430a-88a1-92dcb68b1266",
+      "id": "3e4206ed-4d7e-46a8-9d1b-506942e6c44c",
       "name": "31_lookup_notification_by_ref",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -1232,
-        0
+        -272,
+        480
       ],
       "credentials": {
         "supabaseApi": {
@@ -369,14 +354,390 @@
         },
         "options": {}
       },
-      "id": "d0803308-4e45-429f-a1ee-e47437dcc4c3",
+      "id": "45e743a9-0868-481c-8de2-037762acd666",
       "name": "32_if_ref_token_found",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        -896,
-        0
+        64,
+        480
       ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=**Consulta Original:** {{ $json.notification.payload.question }}\n**Actividad:** {{ $json.notification.payload.activity_name }}\n**REF Token Esperado:** {{ $json.notification.ref_token }}\n**Respuesta del Proveedor:** {{ $json.provider_response }}\n**Validación Previa:** {{ JSON.stringify($json.validation) }}\n\n## INSTRUCCIONES:\n\n1. Analiza la respuesta del proveedor\n2. Verifica que responde a la pregunta original\n3. Clasifica el tipo de respuesta\n4. Extrae la información clave\n5. Calcula confianza\n6. Retorna JSON estructurado\n\nNO hagas preguntas, SOLO retorna el JSON.\n```\n\n**Input Expression:**\n```\n{\n  \"notification\": $json.notification,\n  \"provider_response\": $json.provider_response,\n  \"question\": $json.notification.payload.question,\n  \"validation\": $json.validation\n}\n```\n\n**Output esperado:**\n```json\n{\n  \"isValidReply\": true,\n  \"responseType\": \"information\",\n  \"confidence\": 0.95,\n  \"extractedAnswer\": \"Sí está permitido, no hay cargos adicionales\",\n  \"extractedPolicy\": \"Se permiten mascotas sin restricción durante la actividad, sin cargos adicionales\",\n  \"warnings\": [],\n  \"metadata\": {\n    \"activity_id\": \"ACT_CENA_RURAL_01\",\n    \"question\": \"¿Se permiten mascotas?\",\n    \"answer\": \"Sí está permitido, no hay cargos adicionales\",\n    \"source\": \"provider_response\",\n    \"confidence_score\": 0.95,\n    \"expires_at\": \"2026-04-18T00:00:00Z\",\n    \"is_active\": true,\n    \"faq_type\": \"structured\",\n    \"ref_token\": \"MGWTODIA\"\n  },\n  \"nextAction\": \"save_to_rag\"\n}\n```",
+        "options": {
+          "systemMessage": "Eres un analizador experto de respuestas de proveedores para un sistema de reservas de actividades de turismo rural para \"Vamos Rural\".\n\n## Tu trabajo:\n\n1. **VALIDAR CORRESPONDENCIA:** Verifica si esta respuesta responde a la consulta actual\n2. **CLASIFICAR:** Identifica el tipo de respuesta (information, rejection, ambiguous, critical_change, incomplete)\n3. **EXTRAER:** Limpia y estructura la información para guardar en base de datos\n4. **EVALUAR CONFIANZA:** Asigna un score de confianza (0-1)\n\n## Tipos de Respuesta:\n\n- **information**: Respuesta directa y clara con información útil\n  Ejemplo: \"Sí está permitido, no hay cargos adicionales\"\n  \n- **rejection**: El proveedor rechaza/niega\n  Ejemplo: \"No, completamente lleno para esas fechas\"\n  \n- **ambiguous**: Respuesta vaga, condicional, incompleta\n  Ejemplo: \"Depende de... si son menos de 6 puede ser...\"\n  \n- **critical_change**: Detecta cambio en precio, disponibilidad, política\n  Ejemplo: \"Ahora el precio es 200€ en temporada alta\"\n  \n- **incomplete**: Proveedor pide más información\n  Ejemplo: \"Necesito conocer la fecha exacta\"\n\n## Output SIEMPRE en JSON válido:\n\n```json\n{\n  \"isValidReply\": boolean,\n  \"responseType\": \"information|rejection|ambiguous|critical_change|incomplete\",\n  \"confidence\": number(0-1),\n  \"extractedAnswer\": \"string\",\n  \"extractedPolicy\": \"string\",\n  \"additionalInfo\": \"string\",\n  \"warnings\": [\"string\"],\n  \"metadata\": {\n    \"activity_id\": \"string\",\n    \"question\": \"string\",\n    \"answer\": \"string\",\n    \"source\": \"provider_response\",\n    \"confidence_score\": number(0-1),\n    \"expires_at\": \"ISO date string (6 months from now)\",\n    \"is_active\": boolean,\n    \"faq_type\": \"structured\",\n    \"ref_token\": \"string\"\n  },\n  \"nextAction\": \"save_to_rag|manual_review|require_confirmation|notify_alternatives|ignore\"\n}",
+          "maxIterations": 10,
+          "returnIntermediateSteps": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        736
+      ],
+      "id": "4eb9530d-9acd-4d66-8e33-b2bbf533f62e",
+      "name": "24_AI_Agent_Reservas"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-nano",
+          "mode": "list",
+          "cachedResultName": "gpt-5-nano"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        784,
+        928
+      ],
+      "id": "3afad0dc-1f1f-4fce-8c14-df89e242cf8c",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "openAiApi"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.conversation_id || $json.phone_number || 'default-session' }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        960,
+        960
+      ],
+      "id": "36777ed2-c66a-4fff-a4af-0495563272f2",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.extractedPolicy }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "activity_id",
+                "value": "={{ $json.metadata.activity_id }}"
+              },
+              {
+                "name": "question",
+                "value": "={{ $json.metadata.question }}"
+              },
+              {
+                "name": "answer",
+                "value": "={{ $json.metadata.answer }}"
+              },
+              {
+                "name": "source",
+                "value": "={{ $json.metadata.source }}"
+              },
+              {
+                "name": "confidence_score",
+                "value": "={{ $json.metadata.confidence_score }}"
+              },
+              {
+                "name": "expires_at",
+                "value": "={{ $json.metadata.expires_at }}"
+              },
+              {
+                "name": "is_active",
+                "value": "={{ $json.metadata.is_active }}"
+              },
+              {
+                "name": "faq_type",
+                "value": "={{ $json.metadata.faq_type }}"
+              },
+              {
+                "name": "ref_token",
+                "value": "{{ $json.metadata.ref_token }}"
+              },
+              {
+                "name": "created_at",
+                "value": "={{ (new Date).toISOString() }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "3a36de5a-0d81-46e6-82c9-bd64d92f1b06",
+      "name": "Document Section Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "position": [
+        1680,
+        912
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "chunkSize": 3000,
+        "chunkOverlap": 200,
+        "options": {
+          "splitCode": "markdown"
+        }
+      },
+      "id": "ce5f3e10-6bd4-43f2-9fd4-e533b2401433",
+      "name": "Document Chunker",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "position": [
+        1904,
+        1088
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "286283f3-9080-44af-b648-92a4b5298575",
+      "name": "OpenAI Embeddings Generator",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "position": [
+        1520,
+        960
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "openAiApi"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        1488,
+        736
+      ],
+      "id": "8cd70494-97d5-4170-a559-3979050c083a",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://chatwoot.devaw.xyz/api/v1/accounts/2/conversations/{{ $('10_WhatsApp_Trigger').item.json.body.conversation.id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -240,
+        736
+      ],
+      "id": "ff72b0c4-bf79-4d7a-92d9-723a9e201ae9",
+      "name": "GetMessages",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HArUkfVvbCbgf6LN",
+          "name": "Chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Obtener el primer item del array (meta + payload)\nconst conversation = $input.first().json;\nconst messages = conversation.payload;\n\n// Filtrar solo mensajes de conversación (excluir mensajes del sistema)\n// message_type: 0 = cliente, 1 = agente, 2 = sistema\nconst conversationMessages = messages.filter(msg => msg.content_type === 'text');\n\n// Ordenar por fecha descendente (más recientes primero)\nconst sortedMessages = conversationMessages.sort((a, b) => b.created_at - a.created_at);\n\n// Tomar los últimos 2 mensajes\nconst lastTwoMessages = sortedMessages.slice(0, 2);\n\n// Mapear a un formato más limpio\nconst result = lastTwoMessages.map(msg => ({\n  id: msg.id,\n  content: msg.content,\n  created_at: new Date(msg.created_at * 1000).toISOString(),\n  message_type: msg.message_type === 0 ? 'customer' : msg.message_type === 1 ? 'agent' : 'system',\n  sender_name: msg.sender?.name || 'Unknown',\n  inbox_id: msg.inbox_id\n}));\n\nreturn [{ json: { lastMessages: result } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -32,
+        736
+      ],
+      "id": "6ca8129d-b896-41e5-b323-75c9566adcb6",
+      "name": "GetLastMessages"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://supabase.devaw.xyz/rest/v1/rpc/get_last_unanswered_notification",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"p_provider_id\": \"{{ $('GetProviderByPhone').item.json.id }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        192,
+        736
+      ],
+      "id": "aac200de-83bf-425b-bc18-32797dd169ec",
+      "name": "get_last_unanswered_notification",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract and format messages from Chatwoot\nconst messages = $('GetLastMessages').first().json.lastMessages;\n\n// Get notification from previous node\nconst notification = $input.first().json;\n\nreturn {\n  notification,\n  last_messages: messages,\n  most_recent_message: messages[0],\n  provider_response: messages[0]?.content || null\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        736
+      ],
+      "id": "b921f5f1-a4bb-45b4-abb9-ca68b8014ed7",
+      "name": "format_messages"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst notification = input.notification;\nconst mostRecentMsg = input.most_recent_message;\nconst providerResponse = input.provider_response;\n\n// Validations\nconst isFromProvider = mostRecentMsg.message_type === 'customer';\nconst hasRefToken = providerResponse?.includes(notification.ref_token);\nconst isAfterSent = new Date(mostRecentMsg.created_at) > new Date(notification.sent_at);\nconst timeWithinWindow = (new Date(mostRecentMsg.created_at) - new Date(notification.sent_at)) / 1000 / 60 < 1440; // 24 horas\n\nreturn {\n  ...input,\n  validation: {\n    isFromProvider,\n    hasRefToken,\n    isAfterSent,\n    timeWithinWindow,\n    isValidReply: isFromProvider && isAfterSent && timeWithinWindow,\n    warnings: [\n      !isFromProvider ? \"El mensaje no es del proveedor\" : null,\n      !hasRefToken ? `No contiene REF token esperado: ${notification.ref_token}` : null,\n      !isAfterSent ? \"El mensaje es anterior a sent_at\" : null,\n      !timeWithinWindow ? \"El mensaje está fuera del rango de tiempo (>24h)\" : null\n    ].filter(Boolean)\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        736
+      ],
+      "id": "5b4e93f0-3e95-4608-aa82-91e51ce9cc63",
+      "name": "validate_correspondence"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"isValidReply\": true,\n  \"responseType\": \"information\",\n  \"confidence\": 0.95,\n  \"extractedAnswer\": \"Sí está permitido, no hay cargos adicionales\",\n  \"extractedPolicy\": \"Se permiten mascotas sin restricción durante la actividad, sin cargos adicionales\",\n  \"warnings\": [],\n  \"metadata\": {\n    \"activity_id\": \"ACT_CENA_RURAL_01\",\n    \"question\": \"¿Se permiten mascotas?\",\n    \"answer\": \"Sí está permitido, no hay cargos adicionales\",\n    \"source\": \"provider_response\",\n    \"confidence_score\": 0.95,\n    \"expires_at\": \"2026-04-18T00:00:00Z\",\n    \"is_active\": true,\n    \"faq_type\": \"structured\",\n    \"ref_token\": \"MGWTODIA\"\n  },\n  \"nextAction\": \"save_to_rag\"\n}",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        1040
+      ],
+      "id": "86b41afd-e020-4a22-908e-405974c4f151",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-nano",
+          "mode": "list",
+          "cachedResultName": "gpt-5-nano"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1056,
+        1248
+      ],
+      "id": "a0d59acf-52dc-4b11-85a9-70d8d370e5f5",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "openAiApi"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const aiOutput = $input.first().json;\n\nif (!aiOutput.isValidReply) {\n  return {\n    action: \"ignore\",\n    reason: \"No es una respuesta válida\",\n    shouldContinue: false\n  };\n}\n\nconst decision = {\n  action: aiOutput.nextAction,\n  confidence: aiOutput.confidence,\n  responseType: aiOutput.responseType,\n  shouldContinue: true,\n  metadata: aiOutput.metadata,\n  extractedPolicy: aiOutput.extractedPolicy,\n  warnings: aiOutput.warnings\n};\n\nswitch (aiOutput.responseType) {\n  case \"information\":\n    decision.nextNode = \"save_to_vector_store\";\n    break;\n  \n  case \"ambiguous\":\n    decision.nextNode = \"escalate_manual_review\";\n    decision.shouldContinue = false;\n    break;\n  \n  case \"critical_change\":\n    decision.nextNode = \"require_provider_confirmation\";\n    decision.shouldContinue = false;\n    break;\n  \n  case \"rejection\":\n    decision.nextNode = \"notify_client_alternatives\";\n    decision.shouldContinue = false;\n    break;\n  \n  default:\n    decision.nextNode = \"unknown_type\";\n    decision.shouldContinue = false;\n}\n\nreturn decision;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        736
+      ],
+      "id": "62faf39d-5f67-419a-9627-5353daf5e46a",
+      "name": "process_ai_output"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "provider_notifications",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('format_messages').item.json.notification.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "answered"
+            },
+            {
+              "fieldId": "answered_at",
+              "fieldValue": "={{ (new Date).toISOString() }}"
+            },
+            {
+              "fieldId": "conversation_state",
+              "fieldValue": "answered"
+            },
+            {
+              "fieldId": "provider_response_raw",
+              "fieldValue": "={{ raw_provider_message }}"
+            },
+            {
+              "fieldId": "provider_response_raw",
+              "fieldValue": "={\n  \"response_type\": \"{{ $json.responseType }}\",\n  \"confidence\": {{ $json.confidence }},\n  \"extracted_answer\": \"{{ $json.extractedAnswer }}\",\n  \"saved_to_rag\": true,\n  \"rag_document_id\": \"{{ $json.id }}\"\n}"
+            },
+            {
+              "fieldId": "retry_count",
+              "fieldValue": "0"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1840,
+        736
+      ],
+      "id": "c4f10c1e-4530-411a-a36c-a44737f2e735",
+      "name": "update_notification",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
     }
   ],
   "pinData": {
@@ -384,20 +745,20 @@
       {
         "json": {
           "headers": {
-            "connection": "upgrade",
             "host": "n8n2.devaw.xyz",
-            "content-length": "4004",
-            "x-forwarded-for": "45.87.43.49",
+            "user-agent": "rest-client/2.1.0 (linux-musl x86_64) ruby/3.4.4p34",
+            "content-length": "4564",
             "accept": "application/json",
             "accept-encoding": "gzip, br",
-            "content-type": "application/json",
-            "cf-ray": "983369205f15dfd3-AMS",
-            "user-agent": "rest-client/2.1.0 (linux-musl x86_64) ruby/3.4.4p34",
             "cdn-loop": "cloudflare; loops=1",
-            "cf-connecting-ip": "45.87.43.49",
-            "cf-ipcountry": "NL",
+            "cf-connecting-ip": "186.33.183.247",
+            "cf-ipcountry": "EC",
+            "cf-ray": "990bf82cbd835205-ATL",
             "cf-visitor": "{\"scheme\":\"https\"}",
-            "x-forwarded-proto": "https"
+            "content-type": "application/json",
+            "x-forwarded-for": "186.33.183.247, 127.0.0.1",
+            "x-forwarded-host": "n8n2.devaw.xyz",
+            "x-forwarded-proto": "http"
           },
           "params": {},
           "query": {},
@@ -407,79 +768,69 @@
               "name": "DevawSoftware"
             },
             "additional_attributes": {},
-            "content_attributes": {},
+            "content_attributes": {
+              "in_reply_to": 207,
+              "in_reply_to_external_id": "WAID:AC011F1866C760C1E8800245244B97EF"
+            },
             "content_type": "text",
-            "content": null,
+            "content": "Si está permitido, no hay cargos adicionales",
             "conversation": {
               "additional_attributes": {},
               "can_reply": true,
-              "channel": "Channel::Whatsapp",
+              "channel": "Channel::Api",
               "contact_inbox": {
-                "id": 1,
-                "contact_id": 1,
-                "inbox_id": 1,
-                "source_id": "593963307963",
-                "created_at": "2025-09-15T16:05:11.431Z",
-                "updated_at": "2025-09-15T16:05:11.431Z",
+                "id": 26,
+                "contact_id": 8,
+                "inbox_id": 4,
+                "source_id": "0fa6537e-03f9-4254-af86-59ebff34270c",
+                "created_at": "2025-10-17T17:28:35.823Z",
+                "updated_at": "2025-10-17T17:28:35.823Z",
                 "hmac_verified": false,
-                "pubsub_token": "1c6whvRjFHrs8f14tk9k9Daj"
+                "pubsub_token": "fJKcU53zg9cHXS5nkFRLuboD"
               },
-              "id": 3,
-              "inbox_id": 1,
+              "id": 18,
+              "inbox_id": 4,
               "messages": [
                 {
-                  "id": 68,
-                  "content": null,
+                  "id": 208,
+                  "content": "Si está permitido, no hay cargos adicionales",
                   "account_id": 2,
-                  "inbox_id": 1,
-                  "conversation_id": 3,
+                  "inbox_id": 4,
+                  "conversation_id": 18,
                   "message_type": 0,
-                  "created_at": 1758560972,
-                  "updated_at": "2025-09-22T17:09:32.285Z",
+                  "created_at": 1760831755,
+                  "updated_at": "2025-10-18T23:55:55.866Z",
                   "private": false,
                   "status": "sent",
-                  "source_id": "wamid.HBgMNTkzOTYzMzA3OTYzFQIAEhgWM0VCMEUyRTQ0NEQ3QkUyOEU4Q0M4RgA=",
+                  "source_id": "WAID:A53EA80282AA86974B2AFF51565A3CD2",
                   "content_type": "text",
-                  "content_attributes": {},
+                  "content_attributes": {
+                    "in_reply_to": 207,
+                    "in_reply_to_external_id": "WAID:AC011F1866C760C1E8800245244B97EF"
+                  },
                   "sender_type": "Contact",
-                  "sender_id": 1,
+                  "sender_id": 8,
                   "external_source_ids": {},
                   "additional_attributes": {},
-                  "processed_message_content": null,
+                  "processed_message_content": "Si está permitido, no hay cargos adicionales",
                   "sentiment": {},
                   "conversation": {
                     "assignee_id": 2,
-                    "unread_count": 2,
-                    "last_activity_at": 1758560972,
+                    "unread_count": 1,
+                    "last_activity_at": 1760831755,
                     "contact_inbox": {
-                      "source_id": "593963307963"
+                      "source_id": "0fa6537e-03f9-4254-af86-59ebff34270c"
                     }
                   },
-                  "attachments": [
-                    {
-                      "id": 7,
-                      "message_id": 68,
-                      "file_type": "image",
-                      "account_id": 2,
-                      "extension": null,
-                      "data_url": "https://chatwoot.devaw.xyz/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBFUT09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--96794003cf28a0b839dd366782e9c6eea116858e/File.jpg",
-                      "thumb_url": "https://chatwoot.devaw.xyz/rails/active_storage/representations/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBFUT09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--96794003cf28a0b839dd366782e9c6eea116858e/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaDdCem9MWm05eWJXRjBTU0lJYW5CbkJqb0dSVlE2RTNKbGMybDZaVjkwYjE5bWFXeHNXd2RwQWZvdyIsImV4cCI6bnVsbCwicHVyIjoidmFyaWF0aW9uIn19--cd724b02ef19a324f9214a3d79c2646713489dea/File.jpg",
-                      "file_size": 77089,
-                      "width": null,
-                      "height": null
-                    }
-                  ],
                   "sender": {
                     "additional_attributes": {},
-                    "custom_attributes": {
-                      "bot": false
-                    },
+                    "custom_attributes": {},
                     "email": null,
-                    "id": 1,
-                    "identifier": null,
-                    "name": "Fabian Silva",
-                    "phone_number": "+593963307963",
-                    "thumbnail": "",
+                    "id": 8,
+                    "identifier": "593963307960@s.whatsapp.net",
+                    "name": "Master",
+                    "phone_number": "+593963307960",
+                    "thumbnail": "https://chatwoot.devaw.xyz/rails/active_storage/representations/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBGdz09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--153a680f9f42ba9d566b56ba39d2b0c997d38be8/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaDdCem9MWm05eWJXRjBTU0lJYW5CbkJqb0dSVlE2RTNKbGMybDZaVjkwYjE5bWFXeHNXd2RwQWZvdyIsImV4cCI6bnVsbCwicHVyIjoidmFyaWF0aW9uIn19--cd724b02ef19a324f9214a3d79c2646713489dea/444527679_1170699487497945_2940537326117970790_n.jpg",
                     "blocked": false,
                     "type": "contact"
                   }
@@ -489,15 +840,13 @@
               "meta": {
                 "sender": {
                   "additional_attributes": {},
-                  "custom_attributes": {
-                    "bot": false
-                  },
+                  "custom_attributes": {},
                   "email": null,
-                  "id": 1,
-                  "identifier": null,
-                  "name": "Fabian Silva",
-                  "phone_number": "+593963307963",
-                  "thumbnail": "",
+                  "id": 8,
+                  "identifier": "593963307960@s.whatsapp.net",
+                  "name": "Master",
+                  "phone_number": "+593963307960",
+                  "thumbnail": "https://chatwoot.devaw.xyz/rails/active_storage/representations/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBGdz09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--153a680f9f42ba9d566b56ba39d2b0c997d38be8/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaDdCem9MWm05eWJXRjBTU0lJYW5CbkJqb0dSVlE2RTNKbGMybDZaVjkwYjE5bWFXeHNXd2RwQWZvdyIsImV4cCI6bnVsbCwicHVyIjoidmFyaWF0aW9uIn19--cd724b02ef19a324f9214a3d79c2646713489dea/444527679_1170699487497945_2940537326117970790_n.jpg",
                   "blocked": false,
                   "type": "contact"
                 },
@@ -507,7 +856,7 @@
                   "available_name": "Fabian",
                   "avatar_url": "",
                   "type": "user",
-                  "availability_status": "online",
+                  "availability_status": null,
                   "thumbnail": ""
                 },
                 "team": null,
@@ -516,22 +865,22 @@
               "status": "open",
               "custom_attributes": {},
               "snoozed_until": null,
-              "unread_count": 2,
-              "first_reply_created_at": "2025-09-17T19:37:06.204Z",
+              "unread_count": 1,
+              "first_reply_created_at": "2025-10-17T17:28:53.036Z",
               "priority": null,
-              "waiting_since": 1758559858,
-              "agent_last_seen_at": 1758538507,
+              "waiting_since": 1760831755,
+              "agent_last_seen_at": 1760831741,
               "contact_last_seen_at": 0,
-              "last_activity_at": 1758560972,
-              "timestamp": 1758560972,
-              "created_at": 1758137799,
-              "updated_at": 1758560972.291164
+              "last_activity_at": 1760831755,
+              "timestamp": 1760831755,
+              "created_at": 1760722115,
+              "updated_at": 1760831755.880478
             },
-            "created_at": "2025-09-22T17:09:32.285Z",
-            "id": 68,
+            "created_at": "2025-10-18T23:55:55.866Z",
+            "id": 208,
             "inbox": {
-              "id": 1,
-              "name": "DevAW"
+              "id": 4,
+              "name": "Reservas"
             },
             "message_type": "incoming",
             "private": false,
@@ -541,37 +890,21 @@
                 "name": "DevawSoftware"
               },
               "additional_attributes": {},
-              "avatar": "",
-              "custom_attributes": {
-                "bot": false
-              },
+              "avatar": "https://chatwoot.devaw.xyz/rails/active_storage/representations/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBGdz09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--153a680f9f42ba9d566b56ba39d2b0c997d38be8/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaDdCem9MWm05eWJXRjBTU0lJYW5CbkJqb0dSVlE2RTNKbGMybDZaVjkwYjE5bWFXeHNXd2RwQWZvdyIsImV4cCI6bnVsbCwicHVyIjoidmFyaWF0aW9uIn19--cd724b02ef19a324f9214a3d79c2646713489dea/444527679_1170699487497945_2940537326117970790_n.jpg",
+              "custom_attributes": {},
               "email": null,
-              "id": 1,
-              "identifier": null,
-              "name": "Fabian Silva",
-              "phone_number": "+593963307963",
-              "thumbnail": "",
+              "id": 8,
+              "identifier": "593963307960@s.whatsapp.net",
+              "name": "Master",
+              "phone_number": "+593963307960",
+              "thumbnail": "https://chatwoot.devaw.xyz/rails/active_storage/representations/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBGdz09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--153a680f9f42ba9d566b56ba39d2b0c997d38be8/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaDdCem9MWm05eWJXRjBTU0lJYW5CbkJqb0dSVlE2RTNKbGMybDZaVjkwYjE5bWFXeHNXd2RwQWZvdyIsImV4cCI6bnVsbCwicHVyIjoidmFyaWF0aW9uIn19--cd724b02ef19a324f9214a3d79c2646713489dea/444527679_1170699487497945_2940537326117970790_n.jpg",
               "blocked": false
             },
-            "source_id": "wamid.HBgMNTkzOTYzMzA3OTYzFQIAEhgWM0VCMEUyRTQ0NEQ3QkUyOEU4Q0M4RgA=",
-            "attachments": [
-              {
-                "id": 7,
-                "message_id": 68,
-                "file_type": "image",
-                "account_id": 2,
-                "extension": null,
-                "data_url": "https://chatwoot.devaw.xyz/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBFUT09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--96794003cf28a0b839dd366782e9c6eea116858e/File.jpg",
-                "thumb_url": "https://chatwoot.devaw.xyz/rails/active_storage/representations/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBFUT09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--96794003cf28a0b839dd366782e9c6eea116858e/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaDdCem9MWm05eWJXRjBTU0lJYW5CbkJqb0dSVlE2RTNKbGMybDZaVjkwYjE5bWFXeHNXd2RwQWZvdyIsImV4cCI6bnVsbCwicHVyIjoidmFyaWF0aW9uIn19--cd724b02ef19a324f9214a3d79c2646713489dea/File.jpg",
-                "file_size": 77089,
-                "width": null,
-                "height": null
-              }
-            ],
+            "source_id": "WAID:A53EA80282AA86974B2AFF51565A3CD2",
             "event": "message_created"
           },
-          "webhookUrl": "https://n8n2.devaw.xyz/webhook/9c61fd65-8641-4505-95cd-3496f51193d0",
-          "executionMode": "production"
+          "webhookUrl": "https://n8n2.devaw.xyz/webhook-test/9c61fd65-8641-4505-95cd-3496f51193d0",
+          "executionMode": "test"
         }
       }
     ]
@@ -603,23 +936,7 @@
       "main": [
         [
           {
-            "node": "GetProiderByPhone",
-            "type": "main",
-            "index": 0
-          },
-          {
             "node": "GetProviderByPhone",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "GetProiderByPhone": {
-      "main": [
-        [
-          {
-            "node": "validated",
             "type": "main",
             "index": 0
           }
@@ -666,11 +983,6 @@
             "node": "50_Persist_Webhook_Event",
             "type": "main",
             "index": 0
-          },
-          {
-            "node": "delegacion_humano_provider",
-            "type": "main",
-            "index": 0
           }
         ]
       ]
@@ -682,6 +994,170 @@
             "node": "validated",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "GetMessages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "24_AI_Agent_Reservas",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "24_AI_Agent_Reservas",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document Section Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document Chunker": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Document Section Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Embeddings Generator": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetMessages": {
+      "main": [
+        [
+          {
+            "node": "GetLastMessages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetLastMessages": {
+      "main": [
+        [
+          {
+            "node": "get_last_unanswered_notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_last_unanswered_notification": {
+      "main": [
+        [
+          {
+            "node": "format_messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "format_messages": {
+      "main": [
+        [
+          {
+            "node": "validate_correspondence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "validate_correspondence": {
+      "main": [
+        [
+          {
+            "node": "24_AI_Agent_Reservas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "24_AI_Agent_Reservas": {
+      "main": [
+        [
+          {
+            "node": "process_ai_output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        []
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "process_ai_output": {
+      "main": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store": {
+      "main": [
+        [
+          {
+            "node": "update_notification",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -689,17 +1165,13 @@
   },
   "active": false,
   "settings": {
-    "saveExecutionProgress": true,
-    "saveManualExecutions": true,
-    "saveDataErrorExecution": "all",
-    "saveDataSuccessExecution": "all",
     "executionOrder": "v1"
   },
-  "versionId": "d8b6892a-9ca9-48c2-b978-c8f19ad3a280",
+  "versionId": "007d7d22-cc0e-4b64-ac42-d0be885ac14e",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
   },
-  "id": "CzZO7ZGO9vF4EFLJ",
+  "id": "2Tzu4p4JkPQWJJiS",
   "tags": []
 }
