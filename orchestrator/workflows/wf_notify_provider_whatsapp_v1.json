@@ -32,52 +32,6 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "={{ $env.SUPABASE_URL }}/rest/v1/rpc/get_last_unanswered_notification",
-        "authentication": "genericCredentialType",
-        "genericCredentialType": {
-          "authentications": {
-            "headerAuth": {
-              "parameters": {
-                "values": [
-                  {
-                    "name": "Authorization",
-                    "value": "Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-                  },
-                  {
-                    "name": "Content-Type",
-                    "value": "application/json"
-                  }
-                ]
-              }
-            }
-          },
-          "typeOptions": {
-            "allowTokenExpired": false
-          },
-          "authentication": "headerAuth"
-        },
-        "sendBody": true,
-        "bodyParameters": {
-          "parameters": [
-            {
-              "name": "p_provider_id",
-              "value": "={{ $json.provider_id }}"
-            }
-          ]
-        }
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        64,
-        96
-      ],
-      "id": "a1f9c8d2-3e5d-4c6a-8b7f-9e2d1c5a7b3f",
-      "name": "get_last_unanswered_notification"
-    },
-    {
-      "parameters": {
         "operation": "get",
         "tableId": "providers",
         "filters": {
@@ -135,7 +89,7 @@
     {
       "parameters": {
         "resource": "messages-api",
-        "instanceName": "Agente_Whatsapp",
+        "instanceName": "Reservas",
         "remoteJid": "={{ $('get_provider').all()[0].json.contact_info.phone }}",
         "messageText": "={{ $json.output }}",
         "options_message": {}
@@ -197,7 +151,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Acción: {{ $json.ai_prompt_data.action_description }}\nProveedor: {{ $json.ai_prompt_data.provider_name }}\nActividad: {{ $json.ai_prompt_data.activity_name }}  \nDetalles: {{ JSON.stringify($json.ai_prompt_data.details) }}\nToken: {{ $json.ai_prompt_data.ref_token }}\nEs crítico: {{ $json.ai_prompt_data.is_critical }}\n\nGenera un mensaje profesional para el proveedor incluyendo REF:{{ $json.ai_prompt_data.ref_token }}.",
+        "text": "=Acción: {{ $('prepare_message_context').item.json.ai_prompt_data.action }}\nProveedor: {{ $('prepare_message_context').item.json.ai_prompt_data.provider_name }}\nActividad: {{ $('prepare_message_context').item.json.ai_prompt_data.activity_name }}  \nDetalles: {{ JSON.stringify($('prepare_message_context').item.json.ai_prompt_data.details) }}\nToken: {{ $('prepare_message_context').item.json.ai_prompt_data.ref_token }}\nEs crítico: {{ $('prepare_message_context').item.json.ai_prompt_data.is_critical }}\n\nGenera un mensaje profesional para el proveedor incluyendo REF:{{ $('prepare_message_context').item.json.ai_prompt_data.ref_token }}.",
         "options": {
           "systemMessage": "Eres un asistente que redacta mensajes cortos, claros y formales para proveedores en español. Recibirás una acción y un payload. Tu tarea es generar: 1) un `message_text` conciso, 2) incluir siempre `REF:{ref_token}` en el mensaje. Si la acción es crítica (cambio de precio), añade: 'Responde OK para confirmar.'",
           "maxIterations": 10,
@@ -228,7 +182,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Provider Message Generator Function\n// Purpose: Prepare structured data for AI agent to generate provider notification message\n// Usage: Add as Function node before AI Agent in provider notification workflow\n\n// Get input data from previous nodes\nconst inputData = $input.all()[0].json;\n\n/**\n * Prepare context for AI agent to generate provider message\n * @param {Object} data - Input data containing activity, provider, and notification details\n * @returns {Object} - Structured data for AI agent\n */\nfunction prepareProviderMessageContext(data) {\n  const {\n    activity_id,\n    provider_id,\n    action = 'consultation',\n    payload = {},\n    ref_token,\n    activity = {},\n    provider = {}\n  } = data;\n\n  // Determine if action is critical (requires explicit confirmation)\n  const criticalActions = ['price_change', 'availability_change', 'booking_modification', 'cancellation'];\n  const isCritical = criticalActions.includes(action);\n\n  // Build context for AI agent\n  const context = {\n    action,\n    activity_name: activity.name || 'Actividad no especificada',\n    activity_description: activity.description || '',\n    provider_name: provider.name || 'Proveedor',\n    provider_business_name: provider.business_name || provider.name || 'Proveedor',\n    payload,\n    ref_token,\n    is_critical: isCritical,\n    requires_confirmation: isCritical\n  };\n\n  // Build the prompt for AI agent based on action type\n  let actionDescription = '';\n  switch (action) {\n    case 'availability_check':\n      actionDescription = 'Consulta sobre disponibilidad para fechas específicas';\n      break;\n    case 'price_inquiry':\n      actionDescription = 'Consulta sobre precios o tarifas';\n      break;\n    case 'booking_confirmation':\n      actionDescription = 'Confirmación requerida para una reserva';\n      break;\n    case 'modification_request':\n      actionDescription = 'Solicitud de modificación de reserva existente';\n      break;\n    case 'general_inquiry':\n      actionDescription = 'Consulta general sobre la actividad';\n      break;\n    default:\n      actionDescription = 'Consulta al proveedor';\n  }\n\n  return {\n    ...inputData,\n    message_context: context,\n    action_description: actionDescription,\n    ai_prompt_data: {\n      action,\n      provider_name: context.provider_business_name,\n      activity_name: context.activity_name,\n      details: payload,\n      ref_token,\n      is_critical: isCritical,\n      action_description: actionDescription\n    }\n  };\n}\n\n// Process the input data\nconst result = prepareProviderMessageContext(inputData);\n\n// Return structured data for AI agent\nreturn result;"
+        "jsCode": "// Provider Message Generator Function\n// Purpose: Prepare structured data for AI agent to generate provider notification message\n// Usage: Add as Function node before AI Agent in provider notification workflow\n\n// Get input data from previous nodes\nconst inputData = $input.all()[0].json;\nconst activity = $('get_activity').first().json;\nconst provider = $('get_provider').first().json;\nconst payload = $('When Executed by Another Workflow').first().json.payload;\n/**\n * Prepare context for AI agent to generate provider message\n * @param {Object} data - Input data containing activity, provider, and notification details\n * @returns {Object} - Structured data for AI agent\n */\nfunction prepareProviderMessageContext(data) {\n  const {\n    activity_id,\n    provider_id,\n    action = 'consultation',\n    ref_token,\n  } = data;\n\n  // Determine if action is critical (requires explicit confirmation)\n  const criticalActions = ['price_change', 'availability_change', 'booking_modification', 'cancellation'];\n  const isCritical = criticalActions.includes(action);\n\n  // Build context for AI agent\n  const context = {\n    action,\n    activity_name: activity.title || 'Actividad no especificada',\n    activity_description: activity.description || '',\n    provider_name: provider.name || 'Proveedor',\n    provider_business_name: provider.business_name || provider.name || 'Proveedor',\n    payload,\n    ref_token,\n    is_critical: isCritical,\n    requires_confirmation: isCritical\n  };\n\n  // Build the prompt for AI agent based on action type\n  let actionDescription = '';\n  switch (action) {\n    case 'availability_check':\n      actionDescription = 'Consulta sobre disponibilidad para fechas específicas';\n      break;\n    case 'price_inquiry':\n      actionDescription = 'Consulta sobre precios o tarifas';\n      break;\n    case 'booking_confirmation':\n      actionDescription = 'Confirmación requerida para una reserva';\n      break;\n    case 'modification_request':\n      actionDescription = 'Solicitud de modificación de reserva existente';\n      break;\n    case 'general_inquiry':\n      actionDescription = 'Consulta general sobre la actividad';\n      break;\n    default:\n      actionDescription = 'Consulta al proveedor';\n  }\n\n  return {\n    ...inputData,\n    message_context: context,\n    action_description: actionDescription,\n    ai_prompt_data: {\n      action,\n      provider_name: context.provider_business_name,\n      activity_name: context.activity_name,\n      details: payload,\n      ref_token,\n      is_critical: isCritical,\n      action_description: actionDescription\n    }\n  };\n}\n\n// Process the input data\nconst result = prepareProviderMessageContext(inputData);\n\n// Return structured data for AI agent\nreturn result;"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -267,6 +221,18 @@
             {
               "fieldId": "status",
               "fieldValue": "pending"
+            },
+            {
+              "fieldId": "conversation_state",
+              "fieldValue": "pending"
+            },
+            {
+              "fieldId": "retry_count",
+              "fieldValue": "0"
+            },
+            {
+              "fieldId": "priority",
+              "fieldValue": "={{ $json.ai_prompt_data.is_critical ? 10 : 0 }}"
             }
           ]
         }
@@ -311,15 +277,23 @@
             },
             {
               "fieldId": "payload",
-              "fieldValue": "={{ $json.message_context.payload }}"
+              "fieldValue": "={{ $('insert_provider_notification').item.json.payload }}"
             },
             {
               "fieldId": "ref_token",
-              "fieldValue": "={{ $json.ref_token }}"
+              "fieldValue": "={{ $('insert_provider_notification').item.json.ref_token }}"
             },
             {
               "fieldId": "status",
               "fieldValue": "sent"
+            },
+            {
+              "fieldId": "conversation_state",
+              "fieldValue": "sent"
+            },
+            {
+              "fieldId": "retry_count",
+              "fieldValue": "0"
             }
           ]
         }
@@ -338,20 +312,33 @@
           "name": "Supabase VPS Anon"
         }
       }
+    },
+    {
+      "parameters": {
+        "content": "## Agregar verificador \nVerificar que se envie un mensaje a la vez por proveedor"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1648,
+        -368
+      ],
+      "typeVersion": 1,
+      "id": "77dc477b-866e-487e-942b-f04dcacd0553",
+      "name": "Sticky Note"
     }
   ],
   "pinData": {
     "When Executed by Another Workflow": [
       {
         "json": {
-          "activity_id": "ACT_381f9bea461d45be8c9d95fde2bfa12d",
-          "provider_id": "PROV_92847dhsd92874d",
+          "activity_id": "ACT_CENA_RURAL_01",
+          "provider_id": "01PROVIDER001",
           "action": "information_inquiry",
           "payload": {
             "question": "¿Se permiten mascotas?",
             "activity_name": "Casa Rural Ecológica",
-            "customer_name": "Juan García",
-            "customer_phone": "593961844528"
+            "customer_name": "Fabian Silva",
+            "customer_phone": "593963307960"
           }
         }
       }
@@ -359,17 +346,6 @@
   },
   "connections": {
     "When Executed by Another Workflow": {
-      "main": [
-        [
-          {
-            "node": "get_last_unanswered_notification",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "get_last_unanswered_notification": {
       "main": [
         [
           {
@@ -484,7 +460,7 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "1292cd80-881f-4fa2-8f6e-63add3bd23b5",
+  "versionId": "01703c50-5233-4d41-a615-a38406da74c4",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
