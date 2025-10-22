@@ -751,7 +751,7 @@
       "parameters": {
         "resource": "messages-api",
         "instanceName": "Agente_Whatsapp",
-        "remoteJid": "={{ $('validate_correspondence').item.json.notification.payload.customer_phone }}",
+        "remoteJid": "={{ $('validate_correspondence').item.json.notification?.customer_phone }}",
         "messageText": "={{ $('process_ai_output').item.json.clientMessage }}",
         "options_message": {
           "linkPreview": true
@@ -1206,7 +1206,7 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "d7934121-fb7d-4730-96bc-1efd26a23c94",
+  "versionId": "882768e5-3d8a-4f1b-8a36-22956d9f9f5f",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"

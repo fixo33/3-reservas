@@ -453,6 +453,7 @@
           "__rl": true,
           "value": "kFcrgaGk5mH8P43r",
           "mode": "list",
+          "cachedResultUrl": "/workflow/kFcrgaGk5mH8P43r",
           "cachedResultName": "delegacion_humano"
         },
         "workflowInputs": {
@@ -2108,7 +2109,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "0554bfea-5900-4338-ad41-e73486dff70b",
+  "versionId": "25fc3807-5f1d-43a7-96c4-91b2b077730a",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
