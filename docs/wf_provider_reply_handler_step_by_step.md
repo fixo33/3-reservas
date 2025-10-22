@@ -25,6 +25,10 @@
       "customer_phone": "593963307960"
     },
     "activity_id": "ACT_CENA_RURAL_01",
+    "customer_id": "CUST_FABIAN_001",
+    "customer_phone": "+593963307960",
+    "customer_name": "Fabian Silva",
+    "reservation_id": "RES_20251018_001",
     "sent_at": "2025-10-18T23:21:58.098+00:00",
     "status": "sent",
     "conversation_state": "sent",
@@ -494,16 +498,33 @@ return decision;
 **Método:** POST  
 **Endpoint:** Send WhatsApp Message
 
-**Mensaje:**
+**Configuración:**
+- **remoteJid:** `{{ $json.notification.customer_phone }}`
+- **messageText:** `{{ $json.clientMessage }}`
+
+**Mensaje generado por AI:**
 ```
-Gracias por tu paciencia. 
-
-Hemos confirmado con la Casa Rural Ecológica la siguiente información:
-
-{{ $json.extractedPolicy }}
-
-¿Hay algo más que necesites saber?
+{{ $json.clientMessage }}
 ```
+
+**Ejemplo de respuesta:**
+```
+¡Perfecto! La Casa Rural Ecológica confirma que se permiten mascotas sin cargo adicional. 
+
+¿Hay algo más que necesites saber sobre la actividad?
+```
+
+---
+
+## 📌 NOTA IMPORTANTE: Flujo de Cliente
+
+Para que este nodo funcione correctamente, `customer_phone` debe estar disponible en `$json.notification`, que viene del RPC `get_last_unanswered_notification`. 
+
+**Upstream (en `wf_notify_provider_whatsapp_v1`):**
+1. El workflow que inicia debe pasar `customer_phone`, `customer_name`, `customer_id`, `reservation_id`
+2. Se guardan en `provider_notifications` al crear la notificación
+3. El RPC devuelve estos campos
+4. Aquí se usan para responder al cliente correcto
 
 ---
 

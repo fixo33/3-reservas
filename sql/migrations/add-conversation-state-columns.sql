@@ -125,3 +125,14 @@ BEGIN
     RAISE NOTICE '=== ESTRUCTURA FINAL provider_notifications ===';
     RAISE NOTICE 'Verificar manualmente con: \d provider_notifications';
 END $$;
+
+
+ALTER TABLE provider_notifications 
+ADD COLUMN IF NOT EXISTS customer_id TEXT,
+ADD COLUMN IF NOT EXISTS customer_phone TEXT,
+ADD COLUMN IF NOT EXISTS customer_name TEXT,
+ADD COLUMN IF NOT EXISTS reservation_id TEXT;
+
+-- Index para búsquedas rápidas
+CREATE INDEX IF NOT EXISTS idx_provider_notifications_customer 
+ON provider_notifications(customer_id, customer_phone);

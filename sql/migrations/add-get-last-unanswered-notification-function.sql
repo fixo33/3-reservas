@@ -26,7 +26,11 @@ RETURNS TABLE (
     answered_at timestamp with time zone,
     retry_count integer,
     priority integer,
-    activity_id text
+    activity_id text,
+    customer_id text,
+    customer_phone text,
+    customer_name text,
+    reservation_id text
 ) 
 LANGUAGE sql
 STABLE
@@ -50,7 +54,11 @@ AS $$
         pn.answered_at,
         pn.retry_count,
         pn.priority,
-        pn.activity_id::text
+        pn.activity_id::text,
+        pn.customer_id,
+        pn.customer_phone,
+        pn.customer_name,
+        pn.reservation_id
     FROM public.provider_notifications pn
     WHERE 
         pn.provider_id = p_provider_id
@@ -62,4 +70,5 @@ AS $$
 $$;
 
 -- Comentario para documentación
-COMMENT ON FUNCTION public.get_last_unanswered_notification(text) IS 'Obtiene la última notificación de proveedor que fue enviada pero aún no ha sido respondida. Filtra por: status=sent, sin respuesta del proveedor, sin answered_at. Retorna solo 1 registro ordenado por sent_at DESC.';
+COMMENT ON FUNCTION public.get_last_unanswered_notification(text) IS 'Obtiene la última notificación de proveedor que fue enviada pero aún no ha sido respondida. Filtra por: status=sent, sin respuesta del proveedor, sin answered_at. Retorna solo 1 registro ordenado por sent_at DESC. Incluye datos del cliente (customer_id, customer_phone, customer_name, reservation_id) para identificar a quién responder.';
+
