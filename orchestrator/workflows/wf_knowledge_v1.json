@@ -1,0 +1,241 @@
+{
+  "name": "wf_knowledge_v1",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "activity_id"
+            },
+            {
+              "name": "provider_id"
+            },
+            {
+              "name": "question"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        1008,
+        -128
+      ],
+      "id": "ee8d8b35-f03e-4a4b-ba79-2400f2bb3183",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-nano",
+          "mode": "list",
+          "cachedResultName": "gpt-5-nano"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1216,
+        96
+      ],
+      "id": "5fd0bffc-c63d-468b-843a-1d8dfa21ae9a",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "openAiApi"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.conversation_id || $json.phone_number || 'default-session' }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1392,
+        96
+      ],
+      "id": "e6595052-8439-4b6e-8274-1f972ba70c5a",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Busca respuestas similares en la base de conocimiento de FAQs antes de contactar a los proveedores. Utiliza búsqueda semántica para encontrar preguntas y respuestas relacionadas que ya han sido respondidas previamente.\n\npregunta a buscar: {{ $json.question }}",
+        "options": {
+          "systemMessage": "Eres un asistente que redacta mensajes cortos, claros y formales para proveedores en español. Recibirás una acción y un payload. Tu tarea es generar: 1) un `message_text` conciso, 2) incluir siempre `REF:{ref_token}` en el mensaje. Si la acción es crítica (cambio de precio), añade: 'Responde OK para confirmar.'",
+          "maxIterations": 10,
+          "returnIntermediateSteps": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1216,
+        -128
+      ],
+      "id": "28b1f5a6-f08d-494b-a03a-a3525954bc81",
+      "name": "AI_Agent"
+    },
+    {
+      "parameters": {
+        "content": "## Agregar verificador \nVerificar que se envie un mensaje a la vez por proveedor"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1648,
+        -368
+      ],
+      "typeVersion": 1,
+      "id": "c8e74364-e2cc-4845-a0eb-c36a3e4345e9",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Busca respuestas similares en la base de conocimiento de FAQs antes de contactar a los proveedores. Utiliza búsqueda semántica para encontrar preguntas y respuestas relacionadas que ya han sido respondidas previamente.",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "topK": 10,
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "activity_id",
+                "value": "={{ $json.activity_id }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        1536,
+        96
+      ],
+      "id": "ba0e77c8-55e5-4dd0-8862-b8063f29fe49",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1664,
+        272
+      ],
+      "id": "6346bd0a-884d-4264-b831-2e36a0418c7c",
+      "name": "Embeddings OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "openAiApi"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "activity_id": "ACT_CENA_RURAL_01",
+          "provider_id": "01PROVIDER001",
+          "question": "Se permiten perros?"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "AI_Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI_Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI_Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI_Agent": {
+      "main": [
+        []
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI_Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "6834801d-2470-42a4-bc72-7b58bb5603c7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
+  },
+  "id": "wvR0p5pr8hZf8Hir",
+  "tags": []
+}
