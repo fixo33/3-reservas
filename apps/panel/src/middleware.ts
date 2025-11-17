@@ -6,7 +6,7 @@ import { validateUserRole } from '@/lib/auth/role-validation'
 export async function middleware(req: NextRequest) {
   // First, handle Supabase session management
   const supabaseResponse = await updateSession(req)
-  
+
   // Create Supabase client to check authentication
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -36,6 +36,24 @@ export async function middleware(req: NextRequest) {
   const isAuthRoute = authRoutes.some(route => req.nextUrl.pathname.startsWith(route))
   const isAdminOnlyRoute = adminOnlyRoutes.some(route => req.nextUrl.pathname.startsWith(route))
 
+  // Redirect to dashboard if accessing auth routes with valid user
+  if (isAuthRoute && user) {
+    const redirectTo = req.nextUrl.searchParams.get('redirectTo') || '/'
+    const redirect = NextResponse.redirect(new URL(redirectTo, req.url))
+
+    // Copy cookies from supabaseResponse
+    supabaseResponse.cookies.getAll().forEach(cookie => {
+      redirect.cookies.set(cookie.name, cookie.value, cookie)
+    })
+
+    return redirect
+  }
+
+  // Allow auth routes to pass through without authentication
+  if (isAuthRoute && !user) {
+    return supabaseResponse
+  }
+
   // Redirect to login if accessing protected route without user
   if (isProtectedRoute && !user) {
     const redirectUrl = new URL('/login', req.url)
@@ -60,7 +78,10 @@ export async function middleware(req: NextRequest) {
 
       // Check role-based access for admin-only routes
       if (isAdminOnlyRoute && roleValidation.role !== 'admin') {
-        return NextResponse.redirect(new URL('/unauthorized', req.url))
+        const redirectUrl = new URL('/login', req.url)
+        redirectUrl.searchParams.set('redirectTo', req.nextUrl.pathname)
+        redirectUrl.searchParams.set('error', 'insufficient_permissions')
+        return NextResponse.redirect(redirectUrl)
       }
 
       // Add user info to headers for downstream processing
@@ -90,19 +111,6 @@ export async function middleware(req: NextRequest) {
       redirectUrl.searchParams.set('error', 'validation_failed')
       return NextResponse.redirect(redirectUrl)
     }
-  }
-
-  // Redirect to dashboard if accessing auth routes with valid user
-  if (isAuthRoute && user) {
-    const redirectTo = req.nextUrl.searchParams.get('redirectTo') || '/'
-    const redirect = NextResponse.redirect(new URL(redirectTo, req.url))
-    
-    // Copy cookies from supabaseResponse
-    supabaseResponse.cookies.getAll().forEach(cookie => {
-      redirect.cookies.set(cookie.name, cookie.value, cookie)
-    })
-    
-    return redirect
   }
 
   return supabaseResponse
