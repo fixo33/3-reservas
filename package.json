@@ -16,17 +16,15 @@
     "clean": "npm run clean --workspaces",
     "api:dev": "npm run start:dev --workspace=apps/api",
     "api:build": "npm run build --workspace=apps/api",
-    "types:build": "npm run build --workspace=packages/shared-types"
+    "types:build": "npm run build --workspace=packages/shared-types",
+    "dev:web": "npm run dev --workspace=apps/panel",
+    "dev:api": "npm run start:dev --workspace=apps/api"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "typescript": "^5.0.0",
-    "eslint": "^8.0.0",
-    "prettier": "^3.0.0"
   },
   "engines": {
-    "node": ">=18.0.0",
-    "npm": ">=9.0.0"
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
   },
   "author": "Reservas Team",
   "license": "MIT",

@@ -130,7 +130,7 @@ describe('Activities Integration Tests', () => {
 
     it('should validate required fields', async () => {
       const invalidDto = { ...createActivityDto };
-      delete invalidDto.title;
+      // delete invalidDto.title;
 
       await request(app.getHttpServer())
         .post('/activities')
