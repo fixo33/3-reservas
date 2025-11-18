@@ -11,7 +11,7 @@ import {
   Header,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
@@ -23,13 +23,13 @@ import { Roles } from '../auth/roles.decorator';
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Post()
   create(@Body(ValidationPipe) createCustomerDto: CreateCustomerDto) {
     return this.customersService.create(createCustomerDto);
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get()
   findAll(
     @Query('page') page?: string,
@@ -45,19 +45,19 @@ export class CustomersController {
     });
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.customersService.findOne(id);
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get('phone/:phoneHash')
   findByPhoneHash(@Param('phoneHash') phoneHash: string) {
     return this.customersService.findByPhoneHash(phoneHash);
   }
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Patch(':id')
   update(
     @Param('id') id: string,
@@ -66,13 +66,13 @@ export class CustomersController {
     return this.customersService.update(id, updateCustomerDto);
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get(':id/reservations')
   getWithReservations(@Param('id') id: string) {
     return this.customersService.getWithReservations(id);
   }
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Post(':id/merge')
   mergeCustomers(
     @Param('id') primaryId: string,
@@ -84,7 +84,7 @@ export class CustomersController {
     );
   }
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Post('phone-hash')
   async generatePhoneHash(@Body() body: { phone_e164: string }) {
     const hash = await this.customersService.generatePhoneHash(
@@ -93,7 +93,7 @@ export class CustomersController {
     return { success: true, phone_hash: hash };
   }
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Post('upsert')
   upsertCustomer(
     @Body()
@@ -112,7 +112,7 @@ export class CustomersController {
     return this.customersService.bulkDelete(body.ids);
   }
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Post('bulk-update')
   bulkUpdate(
     @Body()
@@ -124,12 +124,15 @@ export class CustomersController {
     return this.customersService.bulkUpdate(body.ids, body.updates);
   }
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Get('export/csv')
   @Header('Content-Type', 'text/csv')
   @Header('Content-Disposition', 'attachment; filename="customers.csv"')
   async exportCsv(@Res() res?: Response) {
     const csv = await this.customersService.exportToCsv();
+    if (!res) {
+      throw new Error('Response object is undefined');
+    }
     return res.send(csv);
   }
 }

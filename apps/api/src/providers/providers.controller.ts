@@ -12,7 +12,7 @@ import {
   Header,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { ProvidersService } from './providers.service';
 import { CreateProviderDto } from './dto/create-provider.dto';
 import { Roles } from '../auth/roles.decorator';
@@ -29,7 +29,7 @@ export class ProvidersController {
     return this.providersService.create(createProviderDto);
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get()
   findAll(
     @Query('page') page?: string,
@@ -51,13 +51,13 @@ export class ProvidersController {
     });
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.providersService.findOne(id);
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get(':id/dependencies')
   checkDependencies(@Param('id') id: string) {
     return this.providersService.checkDependencies(id);
@@ -96,7 +96,7 @@ export class ProvidersController {
     return this.providersService.bulkUpdate(body.ids, body.updates);
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get('export/csv')
   @Header('Content-Type', 'text/csv')
   @Header('Content-Disposition', 'attachment; filename="providers.csv"')
@@ -105,6 +105,9 @@ export class ProvidersController {
     @Res() res?: Response,
   ) {
     const csv = await this.providersService.exportToCsv(type);
+    if (!res) {
+      throw new Error('Response object is undefined');
+    }
     return res.send(csv);
   }
 }

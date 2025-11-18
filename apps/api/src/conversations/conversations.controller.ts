@@ -19,7 +19,7 @@ import { Roles } from '../auth/roles.decorator';
 export class ConversationsController {
   constructor(private readonly conversationsService: ConversationsService) {}
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Post('inbound')
   async createInboundConversation(
     @Body() dto: CreateConversationDto,

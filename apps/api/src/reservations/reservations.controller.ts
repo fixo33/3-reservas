@@ -28,13 +28,13 @@ import { Roles } from '../auth/roles.decorator';
 export class ReservationsController {
   constructor(private readonly reservationsService: ReservationsService) {}
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Post()
   create(@Body(ValidationPipe) createReservationDto: CreateReservationDto) {
     return this.reservationsService.create(createReservationDto);
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get()
   findAll(
     @Query('page') page?: string,
@@ -52,13 +52,13 @@ export class ReservationsController {
     });
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.reservationsService.findOne(id);
   }
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Patch(':id')
   update(
     @Param('id') id: string,
@@ -73,7 +73,7 @@ export class ReservationsController {
     return this.reservationsService.remove(id);
   }
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Post(':id/transition')
   transition(
     @Param('id') id: string,

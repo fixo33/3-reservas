@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
+import request from 'supertest';
 import { ActivitiesModule } from '../activities.module';
 import { ActivitiesService } from '../activities.service';
 import { CreateActivityDto } from '../dto/create-activity.dto';

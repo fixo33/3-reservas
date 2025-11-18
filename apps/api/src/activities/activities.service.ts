@@ -79,7 +79,8 @@ export class ActivitiesService {
 
     // Aplicar ordenamiento
     const ascending = sortOrder === 'asc';
-    switch (sortBy) {
+    const sortByColumn = sortBy || 'created_at';
+    switch (sortByColumn) {
       case 'provider':
         query = query.order('provider.name', {
           ascending,
@@ -87,13 +88,15 @@ export class ActivitiesService {
         });
         break;
       default:
-        query = query.order(sortBy, { ascending });
+        query = query.order(sortByColumn, { ascending });
         break;
     }
 
     // Aplicar paginación
-    const offset = (page - 1) * limit;
-    query = query.range(offset, offset + limit - 1);
+    const pageNum = page || 1;
+    const limitNum = limit || 10;
+    const offset = (pageNum - 1) * limitNum;
+    query = query.range(offset, offset + limitNum - 1);
 
     const { data, error, count } = await query;
 
@@ -101,7 +104,7 @@ export class ActivitiesService {
       throw new Error(`Failed to fetch activities: ${error.message}`);
     }
 
-    const totalPages = Math.ceil((count || 0) / limit);
+    const totalPages = Math.ceil((count || 0) / limitNum);
 
     return {
       success: true,

@@ -5,15 +5,20 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { UserRole as SharedUserRole } from '../../../../packages/shared-types/src/auth.types';
 
-export type UserRole = 'admin' | 'agent' | 'service';
+// Re-export for use in decorators
+export type UserRole = SharedUserRole;
+
+// Extended role type for API including service-to-service auth
+export type ExtendedUserRole = UserRole | 'service';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(
+    const requiredRoles = this.reflector.getAllAndOverride<ExtendedUserRole[]>(
       'roles',
       [context.getHandler(), context.getClass()],
     );

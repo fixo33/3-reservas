@@ -3,7 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './filters/http-exception.filter';
-import * as helmet from 'helmet';
+import helmet from 'helmet';
 import * as dotenv from 'dotenv';
 
 // Load environment variables

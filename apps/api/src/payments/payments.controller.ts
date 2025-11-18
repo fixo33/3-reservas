@@ -20,13 +20,13 @@ import { Roles } from '../auth/roles.decorator';
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Post()
   create(@Body(ValidationPipe) createPaymentDto: CreatePaymentDto) {
     return this.paymentsService.create(createPaymentDto);
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get()
   findAll(
     @Query('page') page?: string,
@@ -44,13 +44,13 @@ export class PaymentsController {
     });
   }
 
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'agent')
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.paymentsService.findOne(id);
   }
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Patch(':id')
   update(
     @Param('id') id: string,
@@ -59,7 +59,7 @@ export class PaymentsController {
     return this.paymentsService.update(id, updatePaymentDto);
   }
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'agent')
   @Post(':id/proof')
   uploadProof(
     @Param('id') id: string,
