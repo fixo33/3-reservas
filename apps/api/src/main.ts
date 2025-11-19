@@ -71,12 +71,12 @@ async function bootstrap() {
     .addTag('conversations', 'Gestión de conversaciones')
     .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document, {
-    swaggerOptions: {
-      persistAuthorization: true,
-    },
-  });
+  // const document = SwaggerModule.createDocument(app, config);
+  // SwaggerModule.setup('api/docs', app, document, {
+  //   swaggerOptions: {
+  //     persistAuthorization: true,
+  //   },
+  // });
 
   const port = process.env.PORT || 3000;
   await app.listen(port);
