@@ -121,10 +121,13 @@ export interface ReservationStateTransition {
   reservation_id: string;
   from_status: string;
   to_status: string;
-  actor: string;
+  actor_type?: 'system' | 'admin' | 'user' | 'provider';
+  actor_id?: string;
+  actor?: string; // Deprecated - mantener para compatibilidad
   reason?: string;
   metadata?: Record<string, any>;
   created_at: string;
+  updated_at?: string;
 }
 
 // Detailed reservation interface for full page view
