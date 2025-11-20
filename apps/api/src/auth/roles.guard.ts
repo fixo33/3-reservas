@@ -5,7 +5,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { UserRole as SharedUserRole } from '../../../../packages/shared-types/src/auth.types';
+import type { UserRole as SharedUserRole } from '@shared/auth.types';
 
 // Re-export for use in decorators
 export type UserRole = SharedUserRole;

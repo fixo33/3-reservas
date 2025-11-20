@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { getAuthHeaders } from './auth-client'
 import type { AdminNotification } from '@/types/reservations'
 
 // Base API configuration
@@ -15,11 +16,13 @@ class NotificationsApiClient {
     options: RequestInit = {}
   ): Promise<T> {
     const correlationId = this.generateCorrelationId()
+    const authHeaders = await getAuthHeaders()
 
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       headers: {
         'Content-Type': 'application/json',
         'X-Correlation-ID': correlationId,
+        ...authHeaders,
         ...options.headers,
       },
       ...options,

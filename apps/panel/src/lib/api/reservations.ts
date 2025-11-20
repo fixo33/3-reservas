@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query'
 import { PerformanceMonitor } from '@/lib/performance/monitor'
+import { getAuthHeaders } from './auth-client'
 import type {
   Reservation,
   DetailedReservation,
@@ -47,15 +48,6 @@ class ReservationsApiClient {
     return `panel-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
   }
 
-  private async getAuthHeaders(): Promise<Record<string, string>> {
-    // This would integrate with your auth system
-    const token = typeof window !== 'undefined'
-      ? localStorage.getItem('supabase.auth.token')
-      : null
-
-    return token ? { Authorization: `Bearer ${token}` } : {}
-  }
-
   private async retryRequest<T>(
     fn: () => Promise<T>,
     maxRetries: number = 3,
@@ -97,7 +89,7 @@ class ReservationsApiClient {
 
     const makeRequest = async (): Promise<T> => {
       try {
-        const authHeaders = await this.getAuthHeaders()
+        const authHeaders = await getAuthHeaders()
 
         const response = await fetch(`${API_BASE_URL}${endpoint}`, {
           headers: {

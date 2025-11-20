@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { getAuthToken } from './auth-client'
 import {
   Provider,
   CreateProvider,
@@ -15,17 +16,8 @@ import {
 class ProvidersApiClient {
   private baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
 
-  private async getAuthToken(): Promise<string | null> {
-    // Get JWT token from Supabase auth or localStorage
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('supabase.auth.token')
-      return token ? JSON.parse(token).access_token : null
-    }
-    return null
-  }
-
   private async request(endpoint: string, options: RequestInit = {}): Promise<any> {
-    const token = await this.getAuthToken()
+    const token = await getAuthToken()
 
     const config: RequestInit = {
       ...options,
@@ -195,7 +187,12 @@ export function useUpdateProvider() {
 export function useProvidersList() {
   return useQuery({
     queryKey: ['providers-list'],
-    queryFn: () => providersApi.getProviders({ page: 1, limit: 100 }),
+    queryFn: () => providersApi.getProviders({ 
+      page: 1, 
+      limit: 100,
+      sortBy: 'name',
+      sortOrder: 'asc'
+    }),
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 10 * 60 * 1000, // 10 minutes
     select: (data) => data.data.map(provider => ({

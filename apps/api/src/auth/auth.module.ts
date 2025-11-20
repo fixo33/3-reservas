@@ -7,6 +7,8 @@ import { SharedModule } from '../shared/shared.module';
 @Module({
   imports: [SharedModule],
   providers: [
+    JwtAuthGuard,
+    RolesGuard,
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
