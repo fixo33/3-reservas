@@ -9,7 +9,8 @@ import { ProvidersTable } from '@/components/providers/providers-table'
 import { useProvidersApi } from '@/lib/api/providers'
 
 export default function ProvidersPage() {
-  const { data: allProvidersData, isLoading: isLoadingAll } = useProvidersApi({ page: 1, limit: 1000 })
+  // Usar limit: 1 para obtener solo los totales, no los datos completos
+  const { data: allProvidersData, isLoading: isLoadingAll } = useProvidersApi({ page: 1, limit: 1 })
   const { data: accommodationData, isLoading: isLoadingAccommodation } = useProvidersApi({ page: 1, limit: 1, type: 'accommodation' })
   const { data: activityData, isLoading: isLoadingActivity } = useProvidersApi({ page: 1, limit: 1, type: 'activity' })
 

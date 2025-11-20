@@ -58,7 +58,7 @@ export const ProvidersQuerySchema = z.object({
   sortBy: z.enum(['name', 'type', 'created_at']).default('name'),
   sortOrder: z.enum(['asc', 'desc']).default('asc'),
   page: z.number().min(1).default(1),
-  limit: z.number().min(1).max(100).default(10)
+  limit: z.number().min(1).max(1000).default(10) // Aumentado a 1000 para permitir cargar todos los proveedores
 })
 
 export const ProvidersResponseSchema = z.object({
