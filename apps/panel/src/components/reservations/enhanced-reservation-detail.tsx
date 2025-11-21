@@ -606,7 +606,7 @@ const EnhancedReservationDetail = React.memo(function EnhancedReservationDetail(
       )}
     </div>
   )
-}
+})
 
 // Sub-components
 function StateTransitionTimeline({
@@ -756,6 +756,6 @@ function ReservationDetailSkeleton() {
       </Card>
     </div>
   )
-})
+}
 
 export { EnhancedReservationDetail }
