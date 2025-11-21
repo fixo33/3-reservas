@@ -148,12 +148,19 @@ async function authenticateBasic(config: ChatwootEnvironmentConfig): Promise<voi
       method: 'GET',
       headers: {
         'Authorization': `Bearer ${config.accessToken}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
       },
-      signal: AbortSignal.timeout(config.timeout)
+      signal: AbortSignal.timeout(config.timeout),
+      credentials: 'include'
     })
 
     if (!response.ok) {
+      console.error('Chatwoot auth response:', response.status, response.statusText)
+      // Si el error es 401 o 403, intenta con el token en el header
+      if (response.status === 401 || response.status === 403) {
+        throw new Error(`Error de autenticación: Token inválido o expirado (${response.status})`)
+      }
       throw new Error(`Error de autenticación: ${response.status} ${response.statusText}`)
     }
 
@@ -162,10 +169,14 @@ async function authenticateBasic(config: ChatwootEnvironmentConfig): Promise<voi
       sessionStorage.setItem('chatwoot_session', JSON.stringify({
         authenticated: true,
         method: 'basic',
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        token: config.accessToken
       }))
     }
   } catch (error) {
+    if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
+      throw new Error('No se pudo conectar con Chatwoot. Verifica que la URL sea correcta y accesible.')
+    }
     if (error instanceof Error) {
       throw error
     }

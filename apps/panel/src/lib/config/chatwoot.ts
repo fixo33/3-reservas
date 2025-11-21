@@ -20,7 +20,7 @@ export function isChatwootConfigured(): boolean {
 export function getChatwootConfig(): ChatwootEnvironmentConfig {
   const baseUrl = process.env.NEXT_PUBLIC_CHATWOOT_URL
   const accountId = process.env.NEXT_PUBLIC_CHATWOOT_ACCOUNT_ID
-  const accessToken = process.env.CHATWOOT_ACCESS_TOKEN
+  const accessToken = process.env.NEXT_PUBLIC_CHATWOOT_ACCESS_TOKEN || process.env.CHATWOOT_ACCESS_TOKEN
 
   if (!baseUrl) {
     throw new Error('NEXT_PUBLIC_CHATWOOT_URL environment variable is required')
@@ -36,7 +36,7 @@ export function getChatwootConfig(): ChatwootEnvironmentConfig {
     accessToken,
     enablePostMessage: process.env.NEXT_PUBLIC_CHATWOOT_ENABLE_POSTMESSAGE === 'true',
     allowedOrigins: process.env.NEXT_PUBLIC_CHATWOOT_ALLOWED_ORIGINS?.split(',') || [baseUrl],
-    authMethod: (process.env.CHATWOOT_AUTH_METHOD as 'basic' | 'oauth' | 'saml') || 'basic',
+    authMethod: (process.env.CHATWOOT_AUTH_METHOD || process.env.NEXT_PUBLIC_CHATWOOT_AUTH_METHOD || 'basic') as 'basic' | 'oauth' | 'saml',
     timeout: parseInt(process.env.CHATWOOT_TIMEOUT || '30000', 10)
   }
 }
