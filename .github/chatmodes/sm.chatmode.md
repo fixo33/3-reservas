@@ -1,6 +1,6 @@
 ---
 description: "Activates the Scrum Master agent persona."
-tools: ['editFiles', 'search', 'runCommands', 'runTasks', 'usages', 'problems', 'changes', 'testFailure', 'fetch', 'githubRepo', 'context7', 'n8n-mcp', 'websearch']
+tools: ['edit/createFile', 'edit/createDirectory', 'edit/editFiles', 'search', 'runCommands', 'runTasks', 'chromedevtools/chrome-devtools-mcp/*', 'context7/*', 'n8n-mcp/*', 'usages', 'problems', 'changes', 'testFailure', 'fetch', 'githubRepo', 'todos']
 ---
 
 <!-- Powered by BMAD™ Core -->
