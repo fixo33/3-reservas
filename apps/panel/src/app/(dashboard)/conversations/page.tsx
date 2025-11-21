@@ -15,7 +15,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
-import { getChatwootConfig, buildChatwootUrl, validateChatwootConfig } from '@/lib/config/chatwoot'
+import { getChatwootConfig, buildChatwootUrl, validateChatwootConfig, isChatwootConfigured } from '@/lib/config/chatwoot'
 import { ChatwootAuthProvider, ChatwootAuthGuard, useChatwootAuth } from '@/components/integrations/chatwoot-auth'
 
 function ConversationsErrorFallback({ error, retry }: { error: Error; retry: () => void }) {
@@ -57,7 +57,7 @@ function ConversationsErrorFallback({ error, retry }: { error: Error; retry: () 
           <div className="text-sm text-muted-foreground">
             <p>Para resolver este problema:</p>
             <ul className="list-disc list-inside mt-2 space-y-1">
-              <li>Verifique que las variables de entorno de Chatwoot estén configuradas</li>
+              <li>Configure las variables de entorno NEXT_PUBLIC_CHATWOOT_URL y NEXT_PUBLIC_CHATWOOT_ACCOUNT_ID</li>
               <li>Confirme que la instancia de Chatwoot esté accesible</li>
               <li>Revise la configuración de CORS en Chatwoot</li>
             </ul>
@@ -86,6 +86,11 @@ function ConversationsContent() {
 
   React.useEffect(() => {
     try {
+      if (!isChatwootConfigured()) {
+        setConfigError('Chatwoot no está configurado. Configure las variables de entorno NEXT_PUBLIC_CHATWOOT_URL y NEXT_PUBLIC_CHATWOOT_ACCOUNT_ID')
+        return
+      }
+
       const config = getChatwootConfig()
       const validation = validateChatwootConfig(config)
 

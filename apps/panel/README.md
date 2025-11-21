@@ -1,36 +1,144 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Panel de Administración - Sistema de Reservas
 
-## Getting Started
+Panel de administración web construido con Next.js 15, React 19, TypeScript y Tailwind CSS.
 
-First, run the development server:
+## 🚀 Inicio Rápido
+
+### Requisitos Previos
+
+- Node.js 18+ 
+- npm, yarn, pnpm o bun
+- Instancia de Supabase corriendo (ver `/supabase-project`)
+
+### Configuración
+
+1. **Copiar variables de entorno:**
+
+```bash
+cp .env.local.example .env.local
+```
+
+2. **Configurar variables requeridas en `.env.local`:**
+
+```env
+# Supabase (Requerido)
+NEXT_PUBLIC_SUPABASE_URL=http://localhost:8000
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+
+# API (Requerido)
+NEXT_PUBLIC_API_URL=http://localhost:3001
+```
+
+3. **Instalar dependencias:**
+
+```bash
+npm install
+```
+
+4. **Iniciar servidor de desarrollo:**
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+El panel estará disponible en [http://localhost:3002](http://localhost:3002)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## ⚙️ Configuración Opcional
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Integración con Chatwoot
 
-## Learn More
+Para habilitar la funcionalidad de conversaciones, configura las siguientes variables:
 
-To learn more about Next.js, take a look at the following resources:
+```env
+NEXT_PUBLIC_CHATWOOT_URL=https://your-chatwoot-instance.com
+NEXT_PUBLIC_CHATWOOT_ACCOUNT_ID=1
+CHATWOOT_ACCESS_TOKEN=your-access-token
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Si estas variables no están configuradas, la página de conversaciones mostrará un mensaje informativo pero el resto del panel funcionará normalmente.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 📦 Scripts Disponibles
 
-## Deploy on Vercel
+- `npm run dev` - Inicia el servidor de desarrollo con Turbopack
+- `npm run build` - Construye la aplicación para producción
+- `npm run start` - Inicia el servidor de producción
+- `npm run lint` - Ejecuta el linter
+- `npm test` - Ejecuta los tests en modo watch
+- `npm run test:run` - Ejecuta los tests una vez
+- `npm run test:coverage` - Genera reporte de cobertura
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 🏗️ Arquitectura
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Stack Tecnológico
+
+- **Framework:** Next.js 15 (App Router)
+- **UI Library:** React 19
+- **Styling:** Tailwind CSS 4
+- **Componentes:** shadcn/ui + Radix UI
+- **Forms:** React Hook Form + Zod
+- **State:** Zustand
+- **Data Fetching:** TanStack Query
+- **Auth:** Supabase Auth
+
+### Estructura de Directorios
+
+```
+src/
+├── app/              # App Router (rutas y páginas)
+├── components/       # Componentes React
+│   ├── ui/          # Componentes base (shadcn/ui)
+│   ├── activities/  # Componentes de actividades
+│   ├── providers/   # Componentes de proveedores
+│   └── ...
+├── lib/             # Utilidades y configuración
+│   ├── config/      # Configuración (Chatwoot, etc.)
+│   ├── schemas/     # Esquemas Zod
+│   └── utils.ts     # Funciones utilitarias
+└── hooks/           # Custom React hooks
+```
+
+## 🔧 Solución de Problemas
+
+### Error: "NEXT_PUBLIC_CHATWOOT_URL environment variable is required"
+
+**Causa:** Las variables de Chatwoot no están configuradas.
+
+**Solución:** 
+1. Si deseas usar Chatwoot, configura las variables en `.env.local`
+2. Si no necesitas Chatwoot, ignora el error - solo afectará la página de conversaciones
+
+### Error: "Can't resolve '@/components/ui/tabs'"
+
+**Causa:** Falta instalar dependencias de Radix UI.
+
+**Solución:**
+```bash
+npm install @radix-ui/react-tabs
+```
+
+## 🧪 Testing
+
+Los tests están configurados con Vitest y React Testing Library:
+
+```bash
+# Modo watch
+npm test
+
+# Run once
+npm run test:run
+
+# Con cobertura
+npm run test:coverage
+```
+
+## 📚 Más Información
+
+- [Documentación de Next.js](https://nextjs.org/docs)
+- [Documentación de Supabase](https://supabase.com/docs)
+- [shadcn/ui](https://ui.shadcn.com)
+- [Radix UI](https://www.radix-ui.com)
+
+## 🚀 Despliegue
+
+Ver [documentación de despliegue de Next.js](https://nextjs.org/docs/app/building-your-application/deploying) para más detalles.
+

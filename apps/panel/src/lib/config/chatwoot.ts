@@ -10,6 +10,13 @@ export interface ChatwootEnvironmentConfig {
   timeout: number
 }
 
+export function isChatwootConfigured(): boolean {
+  return !!(
+    process.env.NEXT_PUBLIC_CHATWOOT_URL &&
+    process.env.NEXT_PUBLIC_CHATWOOT_ACCOUNT_ID
+  )
+}
+
 export function getChatwootConfig(): ChatwootEnvironmentConfig {
   const baseUrl = process.env.NEXT_PUBLIC_CHATWOOT_URL
   const accountId = process.env.NEXT_PUBLIC_CHATWOOT_ACCOUNT_ID
@@ -90,19 +97,40 @@ function isValidUrl(string: string): boolean {
 }
 
 // Security headers configuration for iframe
-export const chatwootSecurityHeaders = {
-  'Content-Security-Policy': `
-    default-src 'self';
-    frame-src 'self' ${getChatwootConfig().baseUrl};
-    script-src 'self' 'unsafe-inline' 'unsafe-eval';
-    style-src 'self' 'unsafe-inline';
-    img-src 'self' data: blob: ${getChatwootConfig().baseUrl};
-    connect-src 'self' ${getChatwootConfig().baseUrl};
-    font-src 'self' data:;
-  `.replace(/\s+/g, ' ').trim(),
-  'X-Frame-Options': 'SAMEORIGIN',
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'strict-origin-when-cross-origin'
+export function getChatwootSecurityHeaders() {
+  if (!isChatwootConfigured()) {
+    return {
+      'Content-Security-Policy': `
+        default-src 'self';
+        frame-src 'self';
+        script-src 'self' 'unsafe-inline' 'unsafe-eval';
+        style-src 'self' 'unsafe-inline';
+        img-src 'self' data: blob:;
+        connect-src 'self';
+        font-src 'self' data:;
+      `.replace(/\s+/g, ' ').trim(),
+      'X-Frame-Options': 'SAMEORIGIN',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin'
+    }
+  }
+
+  const config = getChatwootConfig()
+  
+  return {
+    'Content-Security-Policy': `
+      default-src 'self';
+      frame-src 'self' ${config.baseUrl};
+      script-src 'self' 'unsafe-inline' 'unsafe-eval';
+      style-src 'self' 'unsafe-inline';
+      img-src 'self' data: blob: ${config.baseUrl};
+      connect-src 'self' ${config.baseUrl};
+      font-src 'self' data:;
+    `.replace(/\s+/g, ' ').trim(),
+    'X-Frame-Options': 'SAMEORIGIN',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin'
+  }
 }
 
 // Default configuration for development
