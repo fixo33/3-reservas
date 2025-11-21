@@ -356,7 +356,7 @@ const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
   } = useNotificationIntegration()
 
   // Filter states
-  const [providerFilter, setProviderFilter] = React.useState('')
+  const [providerFilter, setProviderFilter] = React.useState('all')
   const [dateFrom, setDateFrom] = React.useState('')
   const [dateTo, setDateTo] = React.useState('')
   const [amountMin, setAmountMin] = React.useState('')
@@ -379,7 +379,7 @@ const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
   const filters: PaymentProofFilters = React.useMemo(() => {
     const apiFilters: PaymentProofFilters = {}
 
-    if (providerFilter) apiFilters.provider_id = providerFilter
+    if (providerFilter && providerFilter !== 'all') apiFilters.provider_id = providerFilter
     if (dateFrom) apiFilters.created_after = dateFrom
     if (dateTo) apiFilters.created_before = dateTo
     if (amountMin && !isNaN(Number(amountMin))) apiFilters.amount_min = Number(amountMin) * 100
@@ -740,7 +740,7 @@ const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
                 <SelectValue placeholder="Proveedor" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Todos los proveedores</SelectItem>
+                <SelectItem value="all">Todos los proveedores</SelectItem>
                 {providerOptions.map((provider) => (
                   <SelectItem key={provider.id} value={provider.id}>
                     {provider.name}

@@ -465,12 +465,12 @@ export function ActivityForm({ activity, mode, onSuccess, onCancel }: ActivityFo
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {isLoadingProviders ? (
-                              <SelectItem value="" disabled>
-                                Cargando proveedores...
-                              </SelectItem>
+                              {isLoadingProviders ? (
+                                <SelectItem value="loading" disabled>
+                                  Cargando proveedores...
+                                </SelectItem>
                             ) : providersError ? (
-                              <SelectItem value="" disabled>
+                              <SelectItem value="error" disabled>
                                 Error al cargar proveedores
                               </SelectItem>
                             ) : providers && providers.length > 0 ? (
@@ -484,11 +484,11 @@ export function ActivityForm({ activity, mode, onSuccess, onCancel }: ActivityFo
                                     </Badge>
                                   </div>
                                 </SelectItem>
-                              ))
-                            ) : (
-                              <SelectItem value="" disabled>
-                                No hay proveedores disponibles
-                              </SelectItem>
+                                ))
+                              ) : (
+                                <SelectItem value="empty" disabled>
+                                  No hay proveedores disponibles
+                                </SelectItem>
                             )}
                           </SelectContent>
                         </Select>

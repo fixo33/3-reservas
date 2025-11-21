@@ -154,7 +154,7 @@ export function ActivitiesTable() {
             <SelectContent>
               <SelectItem value="all">Todos los proveedores</SelectItem>
               {isLoadingProviders ? (
-                <SelectItem value="" disabled>
+                <SelectItem value="loading" disabled>
                   Cargando proveedores...
                 </SelectItem>
               ) : providers && providers.length > 0 ? (
@@ -164,7 +164,7 @@ export function ActivitiesTable() {
                   </SelectItem>
                 ))
               ) : (
-                <SelectItem value="" disabled>
+                <SelectItem value="empty" disabled>
                   No hay proveedores disponibles
                 </SelectItem>
               )}
