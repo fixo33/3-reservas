@@ -35,7 +35,9 @@ const mockStatistics: PaymentStatistics = {
   failed: 10,
   refunded: 5,
   totalAmount: 1500000, // 15,000.00 EUR in cents
-  pendingProofs: 8,
+  pendingAmount: 625000,
+  paidAmount: 900000,
+  pendingProofsCount: 8,
 }
 
 const mockRecentPayments: Payment[] = [
