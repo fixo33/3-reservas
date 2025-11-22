@@ -84,7 +84,7 @@ export default function PaymentsPage() {
       </div>
 
       <ConditionalRender
-        requiredPermission={{ resource: 'payments', action: 'read' }}
+        requiredPermission={{ resource: 'reservations', action: 'read' }}
         fallback={
           <Card>
             <CardHeader>
