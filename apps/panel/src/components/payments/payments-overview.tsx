@@ -14,8 +14,8 @@ import {
   RefreshCw,
   Loader2,
 } from 'lucide-react'
-import { usePaymentStatistics, useRecentPayments } from '@/lib/api/payments'
-import type { Payment } from '@/types/reservations'
+import { usePaymentProofStatistics, useRecentPaymentProofs } from '@/lib/api/payment-proofs'
+import type { PaymentProofWithReservation } from '@/types/reservations'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -50,20 +50,20 @@ function formatDate(dateString: string): string {
   }).format(new Date(dateString))
 }
 
-// Payment status badge component
-interface PaymentStatusBadgeProps {
-  status: Payment['status']
+// Payment proof verification status badge component
+interface VerificationStatusBadgeProps {
+  status: 'pending' | 'verified' | 'rejected' | 'manual_review'
 }
 
-function PaymentStatusBadge({ status }: PaymentStatusBadgeProps) {
-  const variants: Record<Payment['status'], { variant: 'default' | 'secondary' | 'destructive' | 'outline'; label: string }> = {
+function VerificationStatusBadge({ status }: VerificationStatusBadgeProps) {
+  const variants: Record<string, { variant: 'default' | 'secondary' | 'destructive' | 'outline'; label: string }> = {
     pending: { variant: 'outline', label: 'Pendiente' },
-    paid: { variant: 'default', label: 'Pagado' },
-    failed: { variant: 'destructive', label: 'Fallido' },
-    refunded: { variant: 'secondary', label: 'Reembolsado' },
+    verified: { variant: 'default', label: 'Verificado' },
+    rejected: { variant: 'destructive', label: 'Rechazado' },
+    manual_review: { variant: 'secondary', label: 'Revisión Manual' },
   }
 
-  const config = variants[status]
+  const config = variants[status] || variants.pending
 
   return (
     <Badge variant={config.variant}>
@@ -107,13 +107,13 @@ const StatCard = React.memo(function StatCard({ title, value, description, icon,
   )
 })
 
-// Recent payments table component
-interface RecentPaymentsTableProps {
-  payments: Payment[]
+// Recent payment proofs table component
+interface RecentProofsTableProps {
+  proofs: PaymentProofWithReservation[]
   isLoading: boolean
 }
 
-const RecentPaymentsTable = React.memo(function RecentPaymentsTable({ payments, isLoading }: RecentPaymentsTableProps) {
+const RecentProofsTable = React.memo(function RecentProofsTable({ proofs, isLoading }: RecentProofsTableProps) {
   const router = useRouter()
 
   if (isLoading) {
@@ -134,10 +134,10 @@ const RecentPaymentsTable = React.memo(function RecentPaymentsTable({ payments, 
     )
   }
 
-  if (!payments || payments.length === 0) {
+  if (!proofs || proofs.length === 0) {
     return (
       <div className="text-center py-8 text-muted-foreground">
-        No hay pagos recientes
+        No hay comprobantes de pago recientes
       </div>
     )
   }
@@ -146,44 +146,47 @@ const RecentPaymentsTable = React.memo(function RecentPaymentsTable({ payments, 
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>ID</TableHead>
+          <TableHead>ID Comprobante</TableHead>
           <TableHead>Monto</TableHead>
-          <TableHead>Estado</TableHead>
-          <TableHead>Método</TableHead>
+          <TableHead>Estado Verificación</TableHead>
+          <TableHead>Reserva</TableHead>
           <TableHead>Fecha</TableHead>
           <TableHead className="text-right">Acciones</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {payments.map((payment) => (
-          <TableRow key={payment.id} className="cursor-pointer hover:bg-muted/50">
-            <TableCell className="font-mono text-sm">
-              {payment.id.substring(0, 8)}...
-            </TableCell>
-            <TableCell className="font-semibold">
-              {formatCurrency(payment.amount_cents, payment.currency)}
-            </TableCell>
-            <TableCell>
-              <PaymentStatusBadge status={payment.status} />
-            </TableCell>
-            <TableCell className="text-muted-foreground">
-              {payment.payment_method || 'N/A'}
-            </TableCell>
-            <TableCell className="text-sm text-muted-foreground">
-              {formatDate(payment.created_at)}
-            </TableCell>
-            <TableCell className="text-right">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => router.push(`/reservations/${payment.reservation_id}`)}
-              >
-                <Eye className="h-4 w-4 mr-2" />
-                Ver
-              </Button>
-            </TableCell>
-          </TableRow>
-        ))}
+        {proofs.map((proof) => {
+          const reservation = proof.reservations
+          return (
+            <TableRow key={proof.id} className="cursor-pointer hover:bg-muted/50">
+              <TableCell className="font-mono text-sm">
+                {proof.id.substring(0, 8)}...
+              </TableCell>
+              <TableCell className="font-semibold">
+                {formatCurrency(reservation.amount_cents, reservation.currency)}
+              </TableCell>
+              <TableCell>
+                <VerificationStatusBadge status={proof.verification_status} />
+              </TableCell>
+              <TableCell className="text-muted-foreground text-sm">
+                {reservation.id.substring(0, 8)}...
+              </TableCell>
+              <TableCell className="text-sm text-muted-foreground">
+                {formatDate(proof.created_at)}
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => router.push(`/reservations/${reservation.id}`)}
+                >
+                  <Eye className="h-4 w-4 mr-2" />
+                  Ver
+                </Button>
+              </TableCell>
+            </TableRow>
+          )
+        })}
       </TableBody>
     </Table>
   )
@@ -192,16 +195,16 @@ const RecentPaymentsTable = React.memo(function RecentPaymentsTable({ payments, 
 // Main payments overview component
 export function PaymentsOverview() {
   const router = useRouter()
-  const { data: statistics, isLoading: statsLoading, error: statsError, refetch: refetchStats } = usePaymentStatistics()
-  const { data: recentPayments, isLoading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useRecentPayments(20)
+  const { data: statistics, isLoading: statsLoading, error: statsError, refetch: refetchStats } = usePaymentProofStatistics()
+  const { data: recentProofs, isLoading: proofsLoading, error: proofsError, refetch: refetchProofs } = useRecentPaymentProofs(20)
 
   const handleRefresh = React.useCallback(() => {
     refetchStats()
-    refetchPayments()
-  }, [refetchStats, refetchPayments])
+    refetchProofs()
+  }, [refetchStats, refetchProofs])
 
   // Show error if both queries fail
-  if (statsError && paymentsError) {
+  if (statsError && proofsError) {
     return (
       <Alert variant="destructive">
         <AlertCircle className="h-4 w-4" />
@@ -221,9 +224,9 @@ export function PaymentsOverview() {
       {/* Statistics Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Total Pagos"
+          title="Total Comprobantes"
           value={statsLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : statistics?.total || 0}
-          description="Pagos en el sistema"
+          description="Comprobantes registrados"
           icon={<CreditCard className="h-4 w-4" />}
         />
         <StatCard
@@ -233,13 +236,13 @@ export function PaymentsOverview() {
           icon={<Clock className="h-4 w-4" />}
         />
         <StatCard
-          title="Completados"
-          value={statsLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : statistics?.paid || 0}
-          description={statistics ? formatCurrency(statistics.paidAmount) : '€0.00'}
+          title="Verificados"
+          value={statsLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : statistics?.verified || 0}
+          description={statistics ? formatCurrency(statistics.verifiedAmount) : '€0.00'}
           icon={<CheckCircle className="h-4 w-4" />}
         />
         <StatCard
-          title="Pruebas Pendientes"
+          title="Requieren Revisión"
           value={statsLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : statistics?.pendingProofsCount || 0}
           description="Requieren verificación"
           icon={<AlertCircle className="h-4 w-4" />}
@@ -278,13 +281,13 @@ export function PaymentsOverview() {
         </CardContent>
       </Card>
 
-      {/* Payment Status Distribution */}
+      {/* Verification Status Distribution */}
       {statistics && !statsLoading && (
         <Card>
           <CardHeader>
-            <CardTitle>Distribución de Estados</CardTitle>
+            <CardTitle>Distribución de Estados de Verificación</CardTitle>
             <CardDescription>
-              Resumen del estado de los pagos en el sistema
+              Resumen del estado de verificación de comprobantes de pago
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -295,36 +298,36 @@ export function PaymentsOverview() {
                   <span className="text-sm font-medium">Pendientes</span>
                 </div>
                 <div className="flex items-center gap-4">
-                  <span className="text-sm text-muted-foreground">{statistics.pending} pagos</span>
+                  <span className="text-sm text-muted-foreground">{statistics.pending} comprobantes</span>
                   <span className="text-sm font-semibold">{formatCurrency(statistics.pendingAmount)}</span>
                 </div>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <CheckCircle className="h-4 w-4 text-green-600" />
-                  <span className="text-sm font-medium">Pagados</span>
+                  <span className="text-sm font-medium">Verificados</span>
                 </div>
                 <div className="flex items-center gap-4">
-                  <span className="text-sm text-muted-foreground">{statistics.paid} pagos</span>
-                  <span className="text-sm font-semibold">{formatCurrency(statistics.paidAmount)}</span>
+                  <span className="text-sm text-muted-foreground">{statistics.verified} comprobantes</span>
+                  <span className="text-sm font-semibold">{formatCurrency(statistics.verifiedAmount)}</span>
                 </div>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <XCircle className="h-4 w-4 text-red-600" />
-                  <span className="text-sm font-medium">Fallidos</span>
+                  <span className="text-sm font-medium">Rechazados</span>
                 </div>
                 <div className="flex items-center gap-4">
-                  <span className="text-sm text-muted-foreground">{statistics.failed} pagos</span>
+                  <span className="text-sm text-muted-foreground">{statistics.rejected} comprobantes</span>
                 </div>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <RefreshCw className="h-4 w-4 text-gray-600" />
-                  <span className="text-sm font-medium">Reembolsados</span>
+                  <AlertCircle className="h-4 w-4 text-orange-600" />
+                  <span className="text-sm font-medium">Revisión Manual</span>
                 </div>
                 <div className="flex items-center gap-4">
-                  <span className="text-sm text-muted-foreground">{statistics.refunded} pagos</span>
+                  <span className="text-sm text-muted-foreground">{statistics.manualReview} comprobantes</span>
                 </div>
               </div>
             </div>
@@ -337,11 +340,11 @@ export function PaymentsOverview() {
         <CardHeader>
           <CardTitle>Actividad Reciente</CardTitle>
           <CardDescription>
-            Últimos 20 pagos registrados en el sistema
+            Últimos 20 comprobantes de pago registrados en el sistema
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <RecentPaymentsTable payments={recentPayments || []} isLoading={paymentsLoading} />
+          <RecentProofsTable proofs={recentProofs || []} isLoading={proofsLoading} />
         </CardContent>
       </Card>
     </div>

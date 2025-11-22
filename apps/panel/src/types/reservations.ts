@@ -11,7 +11,6 @@ export interface Reservation {
   created_at: string;
   updated_at: string;
   customer?: Customer; // Optional populated field
-  payment?: Payment; // Optional populated field
 }
 
 export interface Customer {
@@ -23,29 +22,18 @@ export interface Customer {
   updated_at: string;
 }
 
-export interface Payment {
-  id: string;
-  reservation_id: string;
-  amount_cents: number;
-  currency: string;
-  status: 'pending' | 'paid' | 'failed' | 'refunded';
-  external_reference?: string;
-  payment_method?: string;
-  created_at: string;
-  updated_at: string;
-  proofs?: PaymentProof[]; // Optional populated field
-}
 
 export interface PaymentProof {
   id: string;
-  payment_id: string;
+  reservation_id: string;
   storage_path: string;
   sha256: string;
   ocr_text?: string;
-  verification_status: 'pending' | 'verified' | 'rejected';
+  verification_status: 'pending' | 'verified' | 'rejected' | 'manual_review';
   verification_reason?: string;
   verified_by?: string;
   verified_at?: string;
+  expires_at?: string;
   created_at: string;
   updated_at: string;
 }
@@ -133,7 +121,6 @@ export interface ReservationStateTransition {
 // Detailed reservation interface for full page view
 export interface DetailedReservation extends Reservation {
   customer: Customer;
-  payment?: Payment;
   conversations?: Conversation[];
   state_transitions?: ReservationStateTransition[];
   notes?: string;
@@ -149,8 +136,7 @@ export interface ReservationUpdate {
 
 // Payment proof with reservation context for review queue
 export interface PaymentProofWithReservation extends PaymentProof {
-  payment: Payment;
-  reservation: {
+  reservations: {
     id: string;
     customer_id: string;
     provider_id: string;
@@ -158,7 +144,7 @@ export interface PaymentProofWithReservation extends PaymentProof {
     amount_cents: number;
     currency: string;
     activity_date: string;
-    customer?: Customer;
+    customers?: Customer;
   };
 }
 

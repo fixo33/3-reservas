@@ -4,9 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { PaymentsOverview } from '../payments-overview'
-import { usePaymentStatistics, useRecentPayments } from '@/lib/api/payments'
-import type { PaymentStatistics } from '@/lib/api/payments'
-import type { Payment } from '@/types/reservations'
+import { usePaymentProofStatistics, useRecentPaymentProofs } from '@/lib/api/payment-proofs'
+import type { PaymentProofStatistics } from '@/lib/api/payment-proofs'
+import type { PaymentProofWithReservation } from '@/types/reservations'
 
 // Mock Next.js router
 vi.mock('next/navigation', () => ({
@@ -14,9 +14,9 @@ vi.mock('next/navigation', () => ({
 }))
 
 // Mock API hooks
-vi.mock('@/lib/api/payments', () => ({
-  usePaymentStatistics: vi.fn(),
-  useRecentPayments: vi.fn(),
+vi.mock('@/lib/api/payment-proofs', () => ({
+  usePaymentProofStatistics: vi.fn(),
+  useRecentPaymentProofs: vi.fn(),
 }))
 
 // Mock performance monitoring
@@ -28,48 +28,72 @@ vi.mock('@/lib/performance/monitor', () => ({
 }))
 
 // Mock data
-const mockStatistics: PaymentStatistics = {
+const mockStatistics: PaymentProofStatistics = {
   total: 100,
   pending: 25,
-  paid: 60,
-  failed: 10,
-  refunded: 5,
+  verified: 60,
+  rejected: 10,
+  manualReview: 5,
   totalAmount: 1500000, // 15,000.00 EUR in cents
   pendingAmount: 625000,
-  paidAmount: 900000,
-  pendingProofsCount: 8,
+  verifiedAmount: 900000,
+  pendingProofsCount: 30,
 }
 
-const mockRecentPayments: Payment[] = [
+const mockRecentProofs: PaymentProofWithReservation[] = [
   {
-    id: 'pay-001',
+    id: 'proof-001',
     reservation_id: 'res-001',
-    status: 'paid',
-    amount_cents: 15000,
-    currency: 'EUR',
-    payment_method: 'card',
+    storage_path: 's3://proofs/proof-001.pdf',
+    sha256: 'abc123...',
+    verification_status: 'verified',
     created_at: '2025-11-20T10:00:00Z',
     updated_at: '2025-11-20T10:00:00Z',
+    reservations: {
+      id: 'res-001',
+      customer_id: 'cust-001',
+      provider_id: 'prov-001',
+      status: 'confirmed',
+      amount_cents: 15000,
+      currency: 'EUR',
+      activity_date: '2025-12-01',
+    },
   },
   {
-    id: 'pay-002',
+    id: 'proof-002',
     reservation_id: 'res-002',
-    status: 'pending',
-    amount_cents: 25000,
-    currency: 'EUR',
-    payment_method: 'bank_transfer',
+    storage_path: 's3://proofs/proof-002.pdf',
+    sha256: 'def456...',
+    verification_status: 'pending',
     created_at: '2025-11-19T14:30:00Z',
     updated_at: '2025-11-19T14:30:00Z',
+    reservations: {
+      id: 'res-002',
+      customer_id: 'cust-002',
+      provider_id: 'prov-002',
+      status: 'payment_submitted',
+      amount_cents: 25000,
+      currency: 'EUR',
+      activity_date: '2025-12-05',
+    },
   },
   {
-    id: 'pay-003',
+    id: 'proof-003',
     reservation_id: 'res-003',
-    status: 'failed',
-    amount_cents: 10000,
-    currency: 'EUR',
-    payment_method: 'card',
+    storage_path: 's3://proofs/proof-003.pdf',
+    sha256: 'ghi789...',
+    verification_status: 'rejected',
     created_at: '2025-11-18T09:15:00Z',
     updated_at: '2025-11-18T09:15:00Z',
+    reservations: {
+      id: 'res-003',
+      customer_id: 'cust-003',
+      provider_id: 'prov-003',
+      status: 'awaiting_payment',
+      amount_cents: 10000,
+      currency: 'EUR',
+      activity_date: '2025-12-10',
+    },
   },
 ]
 
@@ -110,7 +134,7 @@ describe('PaymentsOverview', () => {
 
   describe('Statistics Display', () => {
     it('should display loading state while fetching statistics', () => {
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: undefined,
         isLoading: true,
         isError: false,
@@ -118,7 +142,7 @@ describe('PaymentsOverview', () => {
         refetch: vi.fn(),
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
         data: undefined,
         isLoading: true,
         isError: false,
@@ -134,7 +158,7 @@ describe('PaymentsOverview', () => {
     })
 
     it('should render metric cards with correct data', () => {
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: mockStatistics,
         isLoading: false,
         isError: false,
@@ -142,8 +166,8 @@ describe('PaymentsOverview', () => {
         refetch: vi.fn(),
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
-        data: mockRecentPayments,
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
+        data: mockRecentProofs,
         isLoading: false,
         isError: false,
         error: null,
@@ -153,29 +177,28 @@ describe('PaymentsOverview', () => {
       render(<PaymentsOverview />, { wrapper: createWrapper() })
 
       // Verify statistics cards
-      expect(screen.getByText('Total Pagos')).toBeInTheDocument()
+      expect(screen.getByText('Total Comprobantes')).toBeInTheDocument()
       expect(screen.getByText('100')).toBeInTheDocument()
 
-      // Note: "Pendientes" and "Completados" appear in the cards but also
+      // Note: "Pendientes" and "Verificados" appear in the cards but also
       // in the distribution section, so we verify both exist
       expect(screen.getAllByText('Pendientes')[0]).toBeInTheDocument()
       expect(screen.getByText('25')).toBeInTheDocument()
 
-      expect(screen.getAllByText(/completados/i)[0]).toBeInTheDocument()
+      expect(screen.getAllByText(/verificados/i)[0]).toBeInTheDocument()
       expect(screen.getByText('60')).toBeInTheDocument()
 
-      // pendingProofsCount is named "Pruebas Pendientes" but may be renamed
-      // Just verify the count exists somewhere
+      // pendingProofsCount is named "Requieren Revisión"
       const allText = document.body.textContent || ''
       expect(allText).toContain('100') // total
       expect(allText).toContain('25') // pending
-      expect(allText).toContain('60') // paid
+      expect(allText).toContain('60') // verified
     })
 
     it('should handle error state gracefully', () => {
       const mockError = new Error('Failed to fetch statistics')
       
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: undefined,
         isLoading: false,
         isError: true,
@@ -183,7 +206,7 @@ describe('PaymentsOverview', () => {
         refetch: vi.fn(),
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
         data: undefined,
         isLoading: false,
         isError: true,
@@ -204,7 +227,7 @@ describe('PaymentsOverview', () => {
     it('should auto-refresh every 60 seconds', async () => {
       const mockRefetch = vi.fn()
 
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: mockStatistics,
         isLoading: false,
         isError: false,
@@ -212,8 +235,8 @@ describe('PaymentsOverview', () => {
         refetch: mockRefetch,
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
-        data: mockRecentPayments,
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
+        data: mockRecentProofs,
         isLoading: false,
         isError: false,
         error: null,
@@ -225,7 +248,7 @@ describe('PaymentsOverview', () => {
       render(<PaymentsOverview />, { wrapper: createWrapper() })
 
       // Verify component renders without errors
-      expect(screen.getByText('Total Pagos')).toBeInTheDocument()
+      expect(screen.getByText('Total Comprobantes')).toBeInTheDocument()
       
       // The actual auto-refresh is tested in the API hook tests
     })
@@ -235,7 +258,7 @@ describe('PaymentsOverview', () => {
     it('should navigate to /payments/review when button clicked', async () => {
       const user = userEvent.setup()
 
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: mockStatistics,
         isLoading: false,
         isError: false,
@@ -243,8 +266,8 @@ describe('PaymentsOverview', () => {
         refetch: vi.fn(),
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
-        data: mockRecentPayments,
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
+        data: mockRecentProofs,
         isLoading: false,
         isError: false,
         error: null,
@@ -264,7 +287,7 @@ describe('PaymentsOverview', () => {
       const mockStatisticsRefetch = vi.fn()
       const mockPaymentsRefetch = vi.fn()
 
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: mockStatistics,
         isLoading: false,
         isError: false,
@@ -272,8 +295,8 @@ describe('PaymentsOverview', () => {
         refetch: mockStatisticsRefetch,
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
-        data: mockRecentPayments,
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
+        data: mockRecentProofs,
         isLoading: false,
         isError: false,
         error: null,
@@ -292,7 +315,7 @@ describe('PaymentsOverview', () => {
     it('should navigate to reservation detail on row click', async () => {
       const user = userEvent.setup()
 
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: mockStatistics,
         isLoading: false,
         isError: false,
@@ -300,8 +323,8 @@ describe('PaymentsOverview', () => {
         refetch: vi.fn(),
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
-        data: mockRecentPayments,
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
+        data: mockRecentProofs,
         isLoading: false,
         isError: false,
         error: null,
@@ -320,7 +343,7 @@ describe('PaymentsOverview', () => {
 
   describe('Recent Payments Table', () => {
     it('should display 20 most recent payments', () => {
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: mockStatistics,
         isLoading: false,
         isError: false,
@@ -328,8 +351,8 @@ describe('PaymentsOverview', () => {
         refetch: vi.fn(),
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
-        data: mockRecentPayments,
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
+        data: mockRecentProofs,
         isLoading: false,
         isError: false,
         error: null,
@@ -338,10 +361,10 @@ describe('PaymentsOverview', () => {
 
       render(<PaymentsOverview />, { wrapper: createWrapper() })
 
-      // Verify truncated payment IDs are displayed (first 8 chars + ...)
-      expect(screen.getByText('pay-001...')).toBeInTheDocument()
-      expect(screen.getByText('pay-002...')).toBeInTheDocument()
-      expect(screen.getByText('pay-003...')).toBeInTheDocument()
+      // Verify truncated proof IDs are displayed (first 8 chars + ...)
+      expect(screen.getByText('proof-00...')).toBeInTheDocument()
+      expect(screen.getByText('proof-00...')).toBeInTheDocument()
+      expect(screen.getByText('proof-00...')).toBeInTheDocument()
 
       // Verify amounts are formatted correctly
       expect(screen.getByText('150,00 €')).toBeInTheDocument()
@@ -350,7 +373,7 @@ describe('PaymentsOverview', () => {
     })
 
     it('should show empty state when no payments', () => {
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: mockStatistics,
         isLoading: false,
         isError: false,
@@ -358,7 +381,7 @@ describe('PaymentsOverview', () => {
         refetch: vi.fn(),
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
         data: [],
         isLoading: false,
         isError: false,
@@ -369,11 +392,11 @@ describe('PaymentsOverview', () => {
       render(<PaymentsOverview />, { wrapper: createWrapper() })
 
       // Should show empty state message
-      expect(screen.getByText(/no hay pagos recientes/i)).toBeInTheDocument()
+      expect(screen.getByText(/no hay comprobantes de pago recientes/i)).toBeInTheDocument()
     })
 
     it('should display payment status badges with correct colors', () => {
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: mockStatistics,
         isLoading: false,
         isError: false,
@@ -381,8 +404,8 @@ describe('PaymentsOverview', () => {
         refetch: vi.fn(),
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
-        data: mockRecentPayments,
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
+        data: mockRecentProofs,
         isLoading: false,
         isError: false,
         error: null,
@@ -392,19 +415,19 @@ describe('PaymentsOverview', () => {
       render(<PaymentsOverview />, { wrapper: createWrapper() })
 
       // Verify status badges exist with Spanish labels
-      const paidBadge = screen.getByText('Pagado')
+      const verifiedBadge = screen.getByText('Verificado')
       const pendingBadge = screen.getByText('Pendiente')
-      const failedBadge = screen.getByText('Fallido')
+      const rejectedBadge = screen.getByText('Rechazado')
 
-      expect(paidBadge).toBeInTheDocument()
+      expect(verifiedBadge).toBeInTheDocument()
       expect(pendingBadge).toBeInTheDocument()
-      expect(failedBadge).toBeInTheDocument()
+      expect(rejectedBadge).toBeInTheDocument()
     })
   })
 
   describe('Payment Status Distribution', () => {
     it('should display status distribution section', () => {
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: mockStatistics,
         isLoading: false,
         isError: false,
@@ -412,8 +435,8 @@ describe('PaymentsOverview', () => {
         refetch: vi.fn(),
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
-        data: mockRecentPayments,
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
+        data: mockRecentProofs,
         isLoading: false,
         isError: false,
         error: null,
@@ -423,13 +446,13 @@ describe('PaymentsOverview', () => {
       render(<PaymentsOverview />, { wrapper: createWrapper() })
 
       // Verify distribution section exists
-      expect(screen.getByText('Distribución de Estados')).toBeInTheDocument()
+      expect(screen.getByText('Distribución de Estados de Verificación')).toBeInTheDocument()
 
-      // Verify payment counts and labels in distribution
-      expect(screen.getByText('60 pagos')).toBeInTheDocument() // Paid
-      expect(screen.getByText('25 pagos')).toBeInTheDocument() // Pending
-      expect(screen.getByText('10 pagos')).toBeInTheDocument() // Failed
-      expect(screen.getByText('5 pagos')).toBeInTheDocument() // Refunded
+      // Verify proof counts and labels in distribution
+      expect(screen.getByText('60 comprobantes')).toBeInTheDocument() // Verified
+      expect(screen.getByText('25 comprobantes')).toBeInTheDocument() // Pending
+      expect(screen.getByText('10 comprobantes')).toBeInTheDocument() // Rejected
+      expect(screen.getByText('5 comprobantes')).toBeInTheDocument() // Manual Review
     })
 
     it('should handle zero total payments gracefully', () => {
@@ -442,7 +465,7 @@ describe('PaymentsOverview', () => {
         refunded: 0,
       }
 
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: emptyStatistics,
         isLoading: false,
         isError: false,
@@ -450,7 +473,7 @@ describe('PaymentsOverview', () => {
         refetch: vi.fn(),
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
         data: [],
         isLoading: false,
         isError: false,
@@ -461,7 +484,7 @@ describe('PaymentsOverview', () => {
       render(<PaymentsOverview />, { wrapper: createWrapper() })
 
       // Should display Total Pagos card with 0
-      expect(screen.getByText('Total Pagos')).toBeInTheDocument()
+      expect(screen.getByText('Total Comprobantes')).toBeInTheDocument()
       
       // Get all elements with text "0" and verify at least one exists
       const zeroElements = screen.getAllByText('0')
@@ -471,7 +494,7 @@ describe('PaymentsOverview', () => {
 
   describe('Responsive Design', () => {
     it('should render grid layout for statistics cards', () => {
-      vi.mocked(usePaymentStatistics).mockReturnValue({
+      vi.mocked(usePaymentProofStatistics).mockReturnValue({
         data: mockStatistics,
         isLoading: false,
         isError: false,
@@ -479,8 +502,8 @@ describe('PaymentsOverview', () => {
         refetch: vi.fn(),
       } as any)
 
-      vi.mocked(useRecentPayments).mockReturnValue({
-        data: mockRecentPayments,
+      vi.mocked(useRecentPaymentProofs).mockReturnValue({
+        data: mockRecentProofs,
         isLoading: false,
         isError: false,
         error: null,

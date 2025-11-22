@@ -939,7 +939,7 @@ const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
                         </p>
                       </div>
                     </TableCell>
-                  )
+                  </TableRow>
                 )}
               </TableBody>
             </Table>

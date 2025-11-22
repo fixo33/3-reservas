@@ -9,7 +9,7 @@ import { ConversationsModule } from './conversations/conversations.module';
 import { WebhookEventsModule } from './webhook-events/webhook-events.module';
 import { MessagesModule } from './messages/messages.module';
 import { ReservationsModule } from './reservations/reservations.module';
-import { PaymentsModule } from './payments/payments.module';
+import { PaymentProofsModule } from './payment-proofs/payment-proofs.module';
 import { ProvidersModule } from './providers/providers.module';
 import { ActivitiesModule } from './activities/activities.module';
 
@@ -40,7 +40,7 @@ import { ActivitiesModule } from './activities/activities.module';
     WebhookEventsModule,
     MessagesModule,
     ReservationsModule,
-    PaymentsModule,
+    PaymentProofsModule,
     ProvidersModule,
     ActivitiesModule,
   ],
