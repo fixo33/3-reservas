@@ -1,0 +1,79 @@
+schema: 1
+story: "1.17"
+story_title: "Payments Overview Dashboard Page"
+gate: CONCERNS
+status_reason: "Implementación sólida pero requiere tests unitarios y validación manual de funcionalidad antes de producción"
+reviewer: "Quinn (Test Architect)"
+updated: "2025-11-21T00:00:00Z"
+
+waiver: { active: false }
+
+top_issues:
+  - id: "TEST-001"
+    severity: medium
+    finding: "Faltan tests unitarios para PaymentsOverview component según AC5 y Task 5"
+    suggested_action: "Crear tests unitarios para PaymentsOverview antes de despliegue a producción"
+  - id: "TEST-002"
+    severity: medium
+    finding: "No hay tests para payments.ts API client (hooks y funciones de estadísticas)"
+    suggested_action: "Agregar tests unitarios para usePaymentStatistics() y useRecentPayments() siguiendo patrón de reservations.test.ts"
+  - id: "PERF-001"
+    severity: low
+    finding: "Statistics calculation es O(n) en cliente con límite 500 pagos - puede ser ineficiente a escala"
+    suggested_action: "Considerar endpoint backend dedicado para estadísticas si crece >1000 pagos"
+  - id: "TS-001"
+    severity: low
+    finding: "TypeScript reporta error de resolución de módulo en page.tsx línea 69 (falso positivo)"
+    suggested_action: "Reiniciar TypeScript Language Server o ignorar - archivo existe y funciona correctamente"
+
+risk_summary:
+  totals:
+    critical: 0
+    high: 0
+    medium: 2
+    low: 2
+  recommendations:
+    must_fix:
+      - "Agregar tests unitarios antes de marcar historia como Done"
+      - "Realizar pruebas manuales de navegación y permisos"
+    monitor:
+      - "Observar rendimiento del cálculo de estadísticas con datasets grandes"
+      - "Verificar error de TypeScript se resuelve tras reinicio del LSP"
+
+quality_score: 80
+expires: "2025-12-05T00:00:00Z"
+
+evidence:
+  tests_reviewed: 0
+  risks_identified: 4
+  trace:
+    ac_covered: [1, 2, 3, 4, 6, 7, 8]
+    ac_gaps: [5]
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: "Permission-based access control correctamente implementado con ConditionalRender"
+  performance:
+    status: CONCERNS
+    notes: "Client-side statistics calculation puede ser ineficiente >500 pagos; auto-refresh cada 60s es apropiado"
+  reliability:
+    status: PASS
+    notes: "Manejo de errores robusto con retry logic y estados de carga apropiados"
+  maintainability:
+    status: PASS
+    notes: "Código bien estructurado, componentes memoizados, patrones consistentes con codebase"
+
+recommendations:
+  immediate:
+    - action: "Crear payments-overview.test.tsx con tests para componente principal"
+      refs: ["apps/panel/src/components/payments/payments-overview.tsx"]
+    - action: "Crear payments.test.ts para API hooks siguiendo patrón existente"
+      refs: ["apps/panel/src/lib/api/payments.ts", "apps/panel/src/lib/api/__tests__/reservations.test.ts"]
+    - action: "Ejecutar checklist de Testing Status en Dev Agent Record"
+      refs: ["docs/stories/1.17.payments-overview-dashboard.md:232-240"]
+  future:
+    - action: "Considerar endpoint backend para estadísticas cuando >1000 pagos"
+      refs: ["apps/api/src/payments/payments.controller.ts"]
+    - action: "Agregar tests E2E para flujo completo de navegación payments"
+      refs: ["tests/e2e/"]
