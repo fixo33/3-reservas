@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsNumber } from 'class-validator';
 
 export class CreatePaymentProofDto {
   @IsString()
@@ -7,13 +7,25 @@ export class CreatePaymentProofDto {
 
   @IsString()
   @IsNotEmpty()
-  storage_path: string;
+  customer_id: string;
 
   @IsString()
   @IsNotEmpty()
-  sha256: string;
+  file_path: string;
+
+  @IsString()
+  @IsOptional()
+  storage_object_id?: string;
 
   @IsString()
   @IsOptional()
   ocr_text?: string;
+
+  @IsNumber()
+  @IsOptional()
+  amount_detected?: number;
+
+  @IsString()
+  @IsOptional()
+  verification_notes?: string;
 }

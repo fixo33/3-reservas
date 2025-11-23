@@ -16,7 +16,7 @@ export interface UserProfile {
 
 export interface Permission {
   resource: string;
-  action: 'create' | 'read' | 'update' | 'delete';
+  action: 'create' | 'read' | 'update' | 'delete' | 'review';
 }
 
 export interface RolePermissions {
@@ -43,6 +43,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     { resource: 'reports', action: 'read' },
     { resource: 'settings', action: 'read' },
     { resource: 'settings', action: 'update' },
+    { resource: 'payments', action: 'read' },
+    { resource: 'payments', action: 'review' },
+    { resource: 'payments', action: 'update' },
   ],
   agent: [
     // Limited access for operational tasks
@@ -51,6 +54,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     { resource: 'customers', action: 'read' },
     { resource: 'customers', action: 'update' },
     { resource: 'reports', action: 'read' },
+    { resource: 'payments', action: 'read' },
+    { resource: 'payments', action: 'review' },
   ],
 };
 

@@ -157,13 +157,19 @@ const RecentProofsTable = React.memo(function RecentProofsTable({ proofs, isLoad
       <TableBody>
         {proofs.map((proof) => {
           const reservation = proof.reservations
+
+          // Skip if reservation data is missing
+          if (!reservation) {
+            return null
+          }
+
           return (
             <TableRow key={proof.id} className="cursor-pointer hover:bg-muted/50">
               <TableCell className="font-mono text-sm">
                 {proof.id.substring(0, 8)}...
               </TableCell>
               <TableCell className="font-semibold">
-                {formatCurrency(reservation.amount_cents, reservation.currency)}
+                {formatCurrency(reservation.amount_cents || 0, reservation.currency || 'EUR')}
               </TableCell>
               <TableCell>
                 <VerificationStatusBadge status={proof.verification_status} />

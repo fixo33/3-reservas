@@ -29,9 +29,14 @@ export class PaymentProofsService {
       .from('payment_proofs')
       .insert({
         id,
-        ...createPaymentProofDto,
+        reservation_id: createPaymentProofDto.reservation_id,
+        customer_id: createPaymentProofDto.customer_id,
+        file_path: createPaymentProofDto.file_path,
+        storage_object_id: createPaymentProofDto.storage_object_id,
+        ocr_text: createPaymentProofDto.ocr_text,
+        amount_detected: createPaymentProofDto.amount_detected,
+        verification_notes: createPaymentProofDto.verification_notes,
         verification_status: 'pending',
-        expires_at: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(), // 90 days
       })
       .select()
       .single();
@@ -64,24 +69,10 @@ export class PaymentProofsService {
       filters;
     const offset = (page - 1) * limit;
 
+    // Get payment proofs
     let query = this.supabase.client
       .from('payment_proofs')
-      .select(
-        `
-        *,
-        reservations:reservation_id (
-          id,
-          customer_id,
-          provider_id,
-          status,
-          amount_cents,
-          currency,
-          activity_date,
-          customers:customer_id (id, name, phone_e164)
-        )
-      `,
-        { count: 'exact' },
-      );
+      .select('*', { count: 'exact' });
 
     if (reservationId) {
       query = query.eq('reservation_id', reservationId);
@@ -91,20 +82,33 @@ export class PaymentProofsService {
       query = query.eq('verification_status', verificationStatus);
     }
 
+    // Filter by provider if needed
+    let reservationIds: string[] = [];
     if (providerId) {
-      // Filter by provider through reservations
-      const { data: reservationIds } = await this.supabase.client
+      const { data: reservationData } = await this.supabase.client
         .from('reservations')
         .select('id')
         .eq('provider_id', providerId);
 
-      if (reservationIds && reservationIds.length > 0) {
-        const ids = reservationIds.map((r) => r.id);
-        query = query.in('reservation_id', ids);
+      if (reservationData && reservationData.length > 0) {
+        reservationIds = reservationData.map((r) => r.id);
+        query = query.in('reservation_id', reservationIds);
+      } else {
+        // Return empty result if no reservations for this provider
+        return {
+          success: true,
+          data: [],
+          pagination: {
+            page,
+            limit,
+            total: 0,
+            totalPages: 0,
+          },
+        };
       }
     }
 
-    const { data, error, count } = await query
+    const { data: proofs, error, count } = await query
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
 
@@ -112,9 +116,41 @@ export class PaymentProofsService {
       throw new Error(`Failed to fetch payment proofs: ${error.message}`);
     }
 
+    // Get reservation IDs to fetch related data
+    const proofReservationIds = proofs?.map((p) => p.reservation_id) || [];
+    let reservations: any[] = [];
+
+    if (proofReservationIds.length > 0) {
+      const { data: reservationData } = await this.supabase.client
+        .from('reservations')
+        .select(
+          `
+          id,
+          customer_id,
+          provider_id,
+          status,
+          amount_cents,
+          currency,
+          activity_date,
+          customers:customer_id (id, name, phone_e164)
+        `,
+        )
+        .in('id', proofReservationIds);
+
+      reservations = reservationData || [];
+    }
+
+    const reservationMap = new Map(reservations.map((r) => [r.id, r]));
+
+    // Combine proofs with their reservations
+    const enrichedProofs = proofs?.map((proof) => ({
+      ...proof,
+      reservations: reservationMap.get(proof.reservation_id) || null,
+    }));
+
     return {
       success: true,
-      data,
+      data: enrichedProofs,
       pagination: {
         page,
         limit,
@@ -125,35 +161,44 @@ export class PaymentProofsService {
   }
 
   async findOne(id: string) {
-    const { data, error } = await this.supabase.client
+    const { data: proof, error } = await this.supabase.client
       .from('payment_proofs')
-      .select(
-        `
-        *,
-        reservations:reservation_id (
-          id,
-          customer_id,
-          provider_id,
-          status,
-          amount_cents,
-          currency,
-          activity_date,
-          customers:customer_id (id, name, phone_e164)
-        )
-      `,
-      )
+      .select('*')
       .eq('id', id)
       .single();
 
-    if (error || !data) {
+    if (error || !proof) {
       throw new NotFoundException(
         `Payment proof with ID ${id} not found`,
       );
     }
 
+    // Get reservation data
+    const { data: reservation } = await this.supabase.client
+      .from('reservations')
+      .select(
+        `
+        id,
+        customer_id,
+        provider_id,
+        status,
+        amount_cents,
+        currency,
+        activity_date,
+        customers:customer_id (id, name, phone_e164)
+      `,
+      )
+      .eq('id', proof.reservation_id)
+      .single();
+
+    const enrichedProof = {
+      ...proof,
+      reservations: reservation || null,
+    };
+
     return {
       success: true,
-      data,
+      data: enrichedProof,
     };
   }
 
@@ -166,11 +211,11 @@ export class PaymentProofsService {
     const { data, error } = await this.supabase.client
       .from('payment_proofs')
       .update({
-        ...updatePaymentProofDto,
-        verified_at:
-          updatePaymentProofDto.verification_status === 'verified'
-            ? new Date().toISOString()
-            : undefined,
+        verification_status: updatePaymentProofDto.verification_status,
+        verification_notes: updatePaymentProofDto.verification_notes,
+        ocr_text: updatePaymentProofDto.ocr_text,
+        file_path: updatePaymentProofDto.file_path,
+        storage_object_id: updatePaymentProofDto.storage_object_id,
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)
@@ -194,7 +239,7 @@ export class PaymentProofsService {
       await this.reservationsService.transition(
         reservation.id,
         'awaiting_payment',
-        `Payment proof rejected: ${updatePaymentProofDto.verification_reason || 'No reason provided'}`,
+        `Payment proof rejected: ${updatePaymentProofDto.verification_notes || 'No reason provided'}`,
       );
     } else if (updatePaymentProofDto.verification_status === 'manual_review') {
       await this.reservationsService.transition(
@@ -211,18 +256,29 @@ export class PaymentProofsService {
   }
 
   async getStatistics() {
+    // Get all payment proofs with reservation amounts
     const { data: proofs, error } = await this.supabase.client
       .from('payment_proofs')
       .select(
         `
+        id,
         verification_status,
-        reservations:reservation_id (amount_cents)
+        reservation_id
       `,
       );
 
     if (error) {
       throw new Error(`Failed to fetch statistics: ${error.message}`);
     }
+
+    // Get all reservations to map amounts
+    const { data: reservations } = await this.supabase.client
+      .from('reservations')
+      .select('id, amount_cents');
+
+    const reservationMap = new Map(
+      reservations?.map((r: any) => [r.id, r.amount_cents]) || [],
+    );
 
     const stats = {
       total: proofs?.length || 0,
@@ -237,7 +293,7 @@ export class PaymentProofsService {
     };
 
     proofs?.forEach((proof: any) => {
-      const amount = proof.reservations?.amount_cents || 0;
+      const amount = reservationMap.get(proof.reservation_id) || 0;
       stats.totalAmount += amount;
 
       switch (proof.verification_status) {
@@ -268,12 +324,27 @@ export class PaymentProofsService {
   }
 
   async getRecentProofs(limit: number = 20) {
-    const { data, error } = await this.supabase.client
+    // Get recent payment proofs
+    const { data: proofs, error } = await this.supabase.client
       .from('payment_proofs')
-      .select(
-        `
-        *,
-        reservations:reservation_id (
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      throw new Error(`Failed to fetch recent proofs: ${error.message}`);
+    }
+
+    // Get reservation IDs from proofs
+    const reservationIds = proofs?.map((p) => p.reservation_id) || [];
+
+    // Get reservations and their related data
+    let reservations: any[] = [];
+    if (reservationIds.length > 0) {
+      const { data: reservationData } = await this.supabase.client
+        .from('reservations')
+        .select(
+          `
           id,
           customer_id,
           provider_id,
@@ -282,19 +353,24 @@ export class PaymentProofsService {
           currency,
           activity_date,
           customers:customer_id (id, name, phone_e164)
+        `,
         )
-      `,
-      )
-      .order('created_at', { ascending: false })
-      .limit(limit);
+        .in('id', reservationIds);
 
-    if (error) {
-      throw new Error(`Failed to fetch recent proofs: ${error.message}`);
+      reservations = reservationData || [];
     }
+
+    const reservationMap = new Map(reservations.map((r) => [r.id, r]));
+
+    // Combine proofs with their reservations
+    const enrichedProofs = proofs?.map((proof) => ({
+      ...proof,
+      reservations: reservationMap.get(proof.reservation_id) || null,
+    }));
 
     return {
       success: true,
-      data,
+      data: enrichedProofs,
     };
   }
 }

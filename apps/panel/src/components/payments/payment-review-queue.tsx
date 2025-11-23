@@ -133,10 +133,10 @@ function PaymentImageViewer({ proofId, proof, onVerify, isUpdating }: PaymentIma
           Revisión de Comprobante de Pago
         </DialogTitle>
         <DialogDescription>
-          Reserva #{proof.reservation.id.slice(-8)} - {(proof.payment.amount_cents / 100).toLocaleString('es-ES', {
+          Reserva #{proof.reservations?.id.slice(-8)} - {proof.reservations ? (proof.reservations.amount_cents / 100).toLocaleString('es-ES', {
             style: 'currency',
-            currency: proof.payment.currency
-          })}
+            currency: proof.reservations.currency
+          }) : '€0.00'}
         </DialogDescription>
       </DialogHeader>
 

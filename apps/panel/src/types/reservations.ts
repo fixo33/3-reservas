@@ -26,14 +26,16 @@ export interface Customer {
 export interface PaymentProof {
   id: string;
   reservation_id: string;
-  storage_path: string;
-  sha256: string;
+  customer_id: string;
+  file_path: string;
+  storage_object_id?: string;
+  file_public_url?: string;
+  file_signed_url?: string;
+  original_url?: string;
   ocr_text?: string;
   verification_status: 'pending' | 'verified' | 'rejected' | 'manual_review';
-  verification_reason?: string;
-  verified_by?: string;
-  verified_at?: string;
-  expires_at?: string;
+  verification_notes?: string;
+  amount_detected?: number;
   created_at: string;
   updated_at: string;
 }

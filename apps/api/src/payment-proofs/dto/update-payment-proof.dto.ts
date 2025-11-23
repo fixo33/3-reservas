@@ -7,13 +7,17 @@ export class UpdatePaymentProofDto {
 
   @IsString()
   @IsOptional()
-  verification_reason?: string;
-
-  @IsString()
-  @IsOptional()
-  verified_by?: string;
+  verification_notes?: string;
 
   @IsString()
   @IsOptional()
   ocr_text?: string;
+
+  @IsString()
+  @IsOptional()
+  file_path?: string;
+
+  @IsString()
+  @IsOptional()
+  storage_object_id?: string;
 }
