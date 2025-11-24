@@ -7,7 +7,10 @@ import {
   Param,
   Query,
   ValidationPipe,
+  Res,
+  NotFoundException,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { PaymentProofsService } from './payment-proofs.service';
 import { CreatePaymentProofDto } from './dto/create-payment-proof.dto';
@@ -63,6 +66,16 @@ export class PaymentProofsController {
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.paymentProofsService.findOne(id);
+  }
+
+  // Public endpoint to fetch / redirect to the stored image for a payment proof
+  @Get(':id/image')
+  async getImage(@Param('id') id: string, @Res() res: Response) {
+    const result = await this.paymentProofsService.getImagePublicUrl(id);
+    if (!result.success || !result.publicUrl) {
+      throw new NotFoundException(`Image for payment proof ${id} not found`);
+    }
+    return res.redirect(result.publicUrl);
   }
 
   @Roles('admin', 'agent')

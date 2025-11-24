@@ -58,6 +58,57 @@ export class PaymentProofsService {
     };
   }
 
+  /**
+   * Return a public URL for the image stored in Supabase storage for a given payment proof id.
+   * Prefers `file_public_url` if present, otherwise builds URL using `storage_object_id` or `file_path`.
+   */
+  async getImagePublicUrl(id: string): Promise<{ success: boolean; publicUrl?: string }> {
+    const { data: proof, error } = await this.supabase.client
+      .from('payment_proofs')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error || !proof) {
+      return { success: false };
+    }
+
+    // If an explicit public URL is stored, return it
+    if (proof.file_public_url) {
+      return { success: true, publicUrl: proof.file_public_url };
+    }
+
+    // If file_path already contains a full http(s) url, return it
+    if (proof.file_path && typeof proof.file_path === 'string' && proof.file_path.startsWith('http')) {
+      return { success: true, publicUrl: proof.file_path };
+    }
+
+    // Determine object path inside the bucket
+    let objectPath: string | undefined = undefined;
+
+    if (proof.storage_object_id) {
+      objectPath = proof.storage_object_id;
+    } else if (proof.file_path) {
+      // If file_path was stored with bucket prefix like "payment-proofs/....", strip it
+      objectPath = proof.file_path.replace(/^payment-proofs\//, '');
+    }
+
+    if (!objectPath) {
+      return { success: false };
+    }
+
+    try {
+      const { data } = this.supabase.client.storage.from('payment-proofs').getPublicUrl(objectPath);
+      const publicUrl = data?.publicUrl || null;
+      if (!publicUrl) {
+        return { success: false };
+      }
+      return { success: true, publicUrl };
+    } catch (err) {
+      return { success: false };
+    }
+  }
+
   async findAll(filters: {
     page: number;
     limit: number;

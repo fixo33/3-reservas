@@ -1,0 +1,154 @@
+{
+  "name": "wf_followup",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0585b517-b98d-4123-a727-f41c0a490525",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "content": "## Escenarios\n\n* 6h sin comprobante → Envía recordatorio automático (idempotente)\n* 24h en awaiting_payment → Transición automática a expired → Log razón\n",
+        "height": 352,
+        "width": 640
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        16,
+        -400
+      ],
+      "typeVersion": 1,
+      "id": "30fd0ec7-5aa2-49ef-a0f3-8ee1f69de364",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "reservations",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "keyValue": "awaiting_payment"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "86569f0c-c2d7-4663-b173-a47d6974d3b8",
+      "name": "GetReservationsAwaitingPayment",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "customers",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.customer_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        400,
+        0
+      ],
+      "id": "4c351ea0-aef8-4a8c-b024-56b19c5cf7d6",
+      "name": "GetCustomer",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "Reservas",
+        "remoteJid": "={{ $('MergeDataCustomer').item.json.phone_customer }}",
+        "messageText": "={{ $json.output[0].content[0].text }}",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        704,
+        0
+      ],
+      "id": "e09361da-a919-4e71-afc1-0a685c15a268",
+      "name": "send_msg_proveedor",
+      "credentials": {
+        "evolutionApi": {
+          "id": "L5nMVi2DIiSZj75z",
+          "name": "Evolution account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "GetReservationsAwaitingPayment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetReservationsAwaitingPayment": {
+      "main": [
+        [
+          {
+            "node": "GetCustomer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c427979d-1d87-403a-96ed-8f896f532059",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
+  },
+  "id": "bEi1MuLVSkxuIaTE",
+  "tags": []
+}
