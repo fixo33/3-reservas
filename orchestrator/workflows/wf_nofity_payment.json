@@ -1,0 +1,294 @@
+{
+  "name": "wf_nofity_payment",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "759dd9b4-51d0-4925-b843-8eb4e42bdc49",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "958a4095-e6f8-4792-9990-274b01707ce5",
+      "name": "Webhook",
+      "webhookId": "759dd9b4-51d0-4925-b843-8eb4e42bdc49"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "78682659-3666-4423-9f61-6e29e8ae23f4",
+              "name": "payment_id",
+              "value": "={{ $json.data.payment_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        176,
+        0
+      ],
+      "id": "f9d89ac5-dd0a-4b54-9785-0397e284c5f7",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "payment_proofs",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.payment_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        336,
+        0
+      ],
+      "id": "f55399e4-f5d9-4130-b3de-bbd88ad58936",
+      "name": "GetPaymentProof",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-5-nano",
+          "mode": "list",
+          "cachedResultName": "GPT-5-NANO"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=Eres un asistente de reservas que debe informar a los clientes sobre el estado de la verificación de su comprobante de pago. Genera un mensaje breve, claro y cordial para enviar por WhatsApp, adaptando el texto según el estado de verificación:\n\n- Si el estado es **verified**: Informa que el comprobante ha sido verificado correctamente y que la reserva está confirmada o el pago ha sido aceptado. Agradece al cliente y menciona próximos pasos si aplica.\n- Si el estado es **rejected**: Indica que el comprobante no ha podido ser validado, explica brevemente (si hay motivo) y sugiere al cliente reenviar el comprobante o contactar soporte.\n- Si el estado es **manual_review**: Informa que el comprobante está en revisión manual y que recibirá una respuesta pronto.\n- Si el estado es **pending**: Indica que el comprobante está en proceso de verificación y que será notificado cuando haya una actualización.\n\nIncluye siempre el nombre del cliente si está disponible y el monto detectado si es relevante.\n\n- Estado: {{ $json.verification_status }}\n- Nombre: {{ $json.name }}\n- Monto detectado: {{ $json.amount_detected }}\n- Notas de verificacion: {{ $json.verification_notes }}\n\nEjemplo de respuesta para estado verified:\nHola Juan Pérez, ¡hemos verificado tu comprobante de pago por 34.59 USD! Tu reserva está confirmada. Gracias por tu confianza."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2,
+      "position": [
+        848,
+        0
+      ],
+      "id": "41fb99c4-c6c3-4e3f-98c1-9da630d65613",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "openAiApi"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "Reservas",
+        "remoteJid": "={{ $('MergeDataCustomer').item.json.phone_customer }}",
+        "messageText": "={{ $json.output[0].content[0].text }}",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "8883cc30-1fe5-4a5b-ad4b-c0144417aa6f",
+      "name": "send_msg_proveedor",
+      "credentials": {
+        "evolutionApi": {
+          "id": "L5nMVi2DIiSZj75z",
+          "name": "Evolution account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "customers",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.customer_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        496,
+        0
+      ],
+      "id": "d7b165fc-0e4e-4b4e-837b-3b7f65db855f",
+      "name": "GetCustomer",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "850db3f0-5ab4-4201-92b6-dc46f9068a0d",
+              "name": "verification_status",
+              "value": "={{ $('GetPaymentProof').item.json.verification_status }}",
+              "type": "string"
+            },
+            {
+              "id": "24a39018-e1cb-48bc-a761-b0e95b4b6154",
+              "name": "amount_detected",
+              "value": "={{ $('GetPaymentProof').item.json.amount_detected }}",
+              "type": "string"
+            },
+            {
+              "id": "f20c5c79-13c3-4582-996f-2fca428a0047",
+              "name": "verification_notes",
+              "value": "={{ $('GetPaymentProof').item.json.verification_status }}",
+              "type": "string"
+            },
+            {
+              "id": "27f36f34-96cf-4619-b610-069a83ea0be8",
+              "name": "phone_customer",
+              "value": "={{ $json.phone_e164?.split('+')[1] }}",
+              "type": "string"
+            },
+            {
+              "id": "f050554f-2a38-446e-8852-ebd6eb610e43",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        656,
+        0
+      ],
+      "id": "f4dc11b6-5d1e-4288-a1ff-131211fc0762",
+      "name": "MergeDataCustomer"
+    }
+  ],
+  "pinData": {
+    "Webhook": [
+      {
+        "json": {
+          "data": {
+            "payment_id": "c3d84f48-1ce3-4986-9f9c-1d40810c0cf7"
+          }
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "GetPaymentProof",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetPaymentProof": {
+      "main": [
+        [
+          {
+            "node": "GetCustomer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "send_msg_proveedor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetCustomer": {
+      "main": [
+        [
+          {
+            "node": "MergeDataCustomer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MergeDataCustomer": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "8ccfe4ee-d5b3-47c9-9371-7f4ad3eced11",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
+  },
+  "id": "alTMJGcZcDW65Gh9",
+  "tags": []
+}

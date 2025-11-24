@@ -211,12 +211,10 @@ class ReservationsApiClient {
     reason?: string
   ): Promise<void> {
     return this.request(`/payment-proofs/${proofId}`, {
-      method: 'PUT',
+      method: 'PATCH',
       body: JSON.stringify({
         verification_status: status,
-        verification_reason: reason,
-        verified_by: 'admin', // This should come from auth context
-        correlation_id: this.generateCorrelationId()
+        verification_notes: reason,
       }),
     })
   }
@@ -257,12 +255,16 @@ class ReservationsApiClient {
       reason?: string
     }>
   ): Promise<void> {
+    const formattedUpdates = updates.map(u => ({
+      id: u.proofId,
+      verification_status: u.status,
+      verification_notes: u.reason
+    }))
+
     return this.request('/payment-proofs/bulk-update', {
-      method: 'PUT',
+      method: 'PATCH',
       body: JSON.stringify({
-        updates,
-        verified_by: 'admin',
-        correlation_id: this.generateCorrelationId()
+        updates: formattedUpdates
       }),
     })
   }

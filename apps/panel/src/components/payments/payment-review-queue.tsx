@@ -11,11 +11,9 @@ import {
 } from '@tanstack/react-table'
 import {
   CheckCircle,
-  XCircle,
   Clock,
   Eye,
   Download,
-  Search,
   Filter,
   Calendar,
   Building2,
@@ -35,7 +33,6 @@ import {
   MoreHorizontal,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useDebounce } from '@/lib/hooks/use-debounce'
 import { useNotificationIntegration } from '@/lib/hooks/use-notification-integration'
 import {
   usePendingPaymentProofs,
@@ -95,8 +92,6 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Separator } from '@/components/ui/separator'
-
 // Mock provider options - in real app this would come from API
 const providerOptions = [
   { id: 'provider-1', name: 'Proveedor A' },
@@ -197,27 +192,27 @@ function PaymentImageViewer({ proofId, proof, onVerify, isUpdating }: PaymentIma
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
                   <p className="text-muted-foreground">ID Reserva</p>
-                  <p className="font-medium">#{proof.reservation.id.slice(-8)}</p>
+                  <p className="font-medium">#{proof.reservations?.id.slice(-8) || 'N/A'}</p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Estado</p>
-                  <Badge variant="outline">{proof.reservation.status}</Badge>
+                  <Badge variant="outline">{proof.reservations?.status || 'N/A'}</Badge>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Proveedor</p>
-                  <p className="font-medium">{proof.reservation.provider_id}</p>
+                  <p className="font-medium">{proof.reservations?.provider_id || 'N/A'}</p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Fecha Actividad</p>
                   <p className="font-medium">
-                    {new Date(proof.reservation.activity_date).toLocaleDateString('es-ES')}
+                    {proof.reservations?.activity_date ? new Date(proof.reservations.activity_date).toLocaleDateString('es-ES') : 'N/A'}
                   </p>
                 </div>
                 <div className="col-span-2">
                   <p className="text-muted-foreground">Cliente</p>
                   <div className="flex items-center gap-2">
                     <User className="h-4 w-4 text-muted-foreground" />
-                    <p className="font-medium">{proof.reservation.customer?.name || 'N/A'}</p>
+                    <p className="font-medium">{proof.reservations?.customers?.name || 'N/A'}</p>
                   </div>
                 </div>
               </div>
@@ -229,7 +224,7 @@ function PaymentImageViewer({ proofId, proof, onVerify, isUpdating }: PaymentIma
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <Euro className="h-4 w-4" />
-                Detalles del Pago
+                Detalles de la Reserva
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -237,28 +232,16 @@ function PaymentImageViewer({ proofId, proof, onVerify, isUpdating }: PaymentIma
                 <div>
                   <p className="text-muted-foreground">Monto</p>
                   <p className="font-bold text-lg">
-                    {(proof.payment.amount_cents / 100).toLocaleString('es-ES', {
+                    {proof.reservations ? (proof.reservations.amount_cents / 100).toLocaleString('es-ES', {
                       style: 'currency',
-                      currency: proof.payment.currency
-                    })}
+                      currency: proof.reservations.currency
+                    }) : '€0.00'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">Estado Pago</p>
-                  <Badge variant="secondary">{proof.payment.status}</Badge>
+                  <p className="text-muted-foreground">Estado Reserva</p>
+                  <Badge variant="secondary">{proof.reservations?.status || 'N/A'}</Badge>
                 </div>
-                {proof.payment.external_reference && (
-                  <div className="col-span-2">
-                    <p className="text-muted-foreground">Referencia Externa</p>
-                    <p className="font-mono text-sm">{proof.payment.external_reference}</p>
-                  </div>
-                )}
-                {proof.payment.payment_method && (
-                  <div className="col-span-2">
-                    <p className="text-muted-foreground">Método de Pago</p>
-                    <p className="text-sm">{proof.payment.payment_method}</p>
-                  </div>
-                )}
               </div>
             </CardContent>
           </Card>
@@ -279,10 +262,18 @@ function PaymentImageViewer({ proofId, proof, onVerify, isUpdating }: PaymentIma
                     {new Date(proof.created_at).toLocaleString('es-ES')}
                   </p>
                 </div>
-                <div>
-                  <p className="text-muted-foreground">SHA-256</p>
-                  <p className="font-mono text-xs break-all">{proof.sha256}</p>
-                </div>
+                {proof.file_path && (
+                  <div>
+                    <p className="text-muted-foreground">Archivo</p>
+                    <p className="font-mono text-xs break-all">{proof.file_path}</p>
+                  </div>
+                )}
+                {proof.ocr_text && (
+                  <div>
+                    <p className="text-muted-foreground">Texto OCR Detectado</p>
+                    <p className="font-mono text-xs break-all">{proof.ocr_text.substring(0, 100)}...</p>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -405,19 +396,21 @@ const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
   React.useEffect(() => {
     if (proofsData?.data) {
       proofsData.data.forEach((proof) => {
+        if (!proof.reservations) return
+
         const shouldTrigger = shouldTriggerUrgentNotification(
           proof.created_at,
-          proof.reservation.activity_date,
-          proof.payment.amount_cents
+          proof.reservations.activity_date,
+          proof.reservations.amount_cents
         )
 
         if (shouldTrigger) {
           createUrgentPaymentReview(
             proof.id,
-            proof.reservation.id,
-            proof.reservation.customer?.name,
-            proof.payment.amount_cents,
-            proof.payment.currency
+            proof.reservations.id,
+            proof.reservations.customers?.name,
+            proof.reservations.amount_cents,
+            proof.reservations.currency
           )
         }
       })
@@ -499,53 +492,67 @@ const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
       enableHiding: false,
     },
     {
-      accessorKey: 'reservation.id',
+      accessorKey: 'reservations.id',
       header: 'Reserva',
-      cell: ({ row }) => (
-        <div className="space-y-1">
-          <p className="font-medium">#{row.original.reservation.id.slice(-8)}</p>
-          <Badge variant="outline" className="text-xs">
-            {row.original.reservation.status}
-          </Badge>
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'reservation.customer.name',
-      header: 'Cliente',
-      cell: ({ row }) => (
-        <div className="space-y-1">
-          <p className="font-medium">{row.original.reservation.customer?.name || 'N/A'}</p>
-          <p className="text-xs text-muted-foreground">
-            {row.original.reservation.customer_id.slice(-8)}
-          </p>
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'reservation.provider_id',
-      header: 'Proveedor',
       cell: ({ row }) => {
-        const provider = providerOptions.find(p => p.id === row.original.reservation.provider_id)
+        const reservation = row.original.reservations
+        if (!reservation) return <span className="text-muted-foreground">N/A</span>
         return (
-          <div className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm">{provider?.name || row.original.reservation.provider_id}</span>
+          <div className="space-y-1">
+            <p className="font-medium">#{reservation.id.slice(-8)}</p>
+            <Badge variant="outline" className="text-xs">
+              {reservation.status}
+            </Badge>
           </div>
         )
       },
     },
     {
-      accessorKey: 'payment.amount_cents',
+      accessorKey: 'reservations.customers.name',
+      header: 'Cliente',
+      cell: ({ row }) => {
+        const reservation = row.original.reservations
+        if (!reservation) return <span className="text-muted-foreground">N/A</span>
+        return (
+          <div className="space-y-1">
+            <p className="font-medium">{reservation.customers?.name || 'N/A'}</p>
+            <p className="text-xs text-muted-foreground">
+              {reservation.customer_id.slice(-8)}
+            </p>
+          </div>
+        )
+      },
+    },
+    {
+      accessorKey: 'reservations.provider_id',
+      header: 'Proveedor',
+      cell: ({ row }) => {
+        const reservation = row.original.reservations
+        if (!reservation) return <span className="text-muted-foreground">N/A</span>
+        const provider = providerOptions.find(p => p.id === reservation.provider_id)
+        return (
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm">{provider?.name || reservation.provider_id}</span>
+          </div>
+        )
+      },
+    },
+    {
+      accessorKey: 'reservations.amount_cents',
       header: 'Monto',
-      cell: ({ row }) => (
-        <div className="text-right font-medium">
-          {(row.original.payment.amount_cents / 100).toLocaleString('es-ES', {
-            style: 'currency',
-            currency: row.original.payment.currency
-          })}
-        </div>
-      ),
+      cell: ({ row }) => {
+        const reservation = row.original.reservations
+        if (!reservation) return <span className="text-right text-muted-foreground">N/A</span>
+        return (
+          <div className="text-right font-medium">
+            {(reservation.amount_cents / 100).toLocaleString('es-ES', {
+              style: 'currency',
+              currency: reservation.currency
+            })}
+          </div>
+        )
+      },
     },
     {
       accessorKey: 'created_at',
@@ -604,7 +611,8 @@ const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Acciones</DropdownMenuLabel>
                 <DropdownMenuItem
-                  onClick={() => router.push(`/reservations/${proof.reservation.id}`)}
+                  onClick={() => proof.reservations && router.push(`/reservations/${proof.reservations.id}`)}
+                  disabled={!proof.reservations}
                 >
                   <Activity className="mr-2 h-4 w-4" />
                   Ver Reserva
