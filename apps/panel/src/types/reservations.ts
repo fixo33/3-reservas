@@ -38,6 +38,8 @@ export interface PaymentProof {
   amount_detected?: number;
   created_at: string;
   updated_at: string;
+  customer?: Customer;
+  reservation?: Reservation;
 }
 
 export interface UpdateReservationDto {
@@ -138,7 +140,7 @@ export interface ReservationUpdate {
 
 // Payment proof with reservation context for review queue
 export interface PaymentProofWithReservation extends PaymentProof {
-  reservations: {
+  reservation: {
     id: string;
     customer_id: string;
     provider_id: string;
@@ -146,7 +148,7 @@ export interface PaymentProofWithReservation extends PaymentProof {
     amount_cents: number;
     currency: string;
     activity_date: string;
-    customers?: Customer;
+    customer?: Customer;
   };
 }
 

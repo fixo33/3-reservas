@@ -1,0 +1,428 @@
+{
+  "name": "wf_followup_subflow_a",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        50
+      ],
+      "id": "a_sched_01",
+      "name": "A_ScheduleTrigger"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "reservations",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "keyValue": "awaiting_payment"
+            },
+            {
+              "keyName": "created_at",
+              "keyValue": "<= now() - interval '6 hours'"
+            },
+            {
+              "keyName": "reminder_count",
+              "keyValue": "is.null OR reminder_count = 0"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        500,
+        50
+      ],
+      "id": "a_supabase_get_awaiting",
+      "name": "A1_GetAwaitingPayments",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 20
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        780,
+        50
+      ],
+      "id": "a_split_01",
+      "name": "A2_SplitBatch_AwaitingPayments"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "customers",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json[\"customer_id\"] }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        50
+      ],
+      "id": "a_supabase_get_customer",
+      "name": "A3_GetCustomer_AwaitingPayment",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "// Comprueba idempotencia y prepara payload\nconst reservation = $json;\nconst customer = $items(\"A3_GetCustomer_AwaitingPayment\")[0]?.json || {};\nconst reminder_count = reservation.reminder_count || 0;\nconst last_reminder = reservation.last_reminder_sent || null;\nconst now = new Date();\nconst idempotency_key = `wf_followup:payment_reminder:${reservation.id}:${now.toISOString().slice(0,10)}`;\n\n// Si ya se ha enviado, no enviar de nuevo\nlet send = false;\nif(reminder_count === 0) send = true;\n\nconst bizum = process.env.BIZUM_NUMBER || '654380848';\nconst iban = process.env.IBAN || 'ES0600817140030002182830';\nconst hours_wait = Math.max(0, Math.round((new Date(reservation.event_at) - now)/36e5));\nconst text = `Hola ${customer.name || reservation.customer_name || 'Cliente'}, hemos reservado tu actividad ${reservation.activity || reservation.product_name || ''} para ${reservation.event_at}. Aún no hemos recibido comprobante de pago. Puedes pagar por Bizum ${bizum} o transferencia IBAN ${iban}. Si ya lo has hecho, responde con el justificante. Gracias.`;\n\nreturn [{ json: { reservation, customer, send, idempotency_key, text, hours_wait } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        50
+      ],
+      "id": "a_fn_check_idempotency",
+      "name": "A4_CheckIdempotency_AwaitingPayment"
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "Reservas",
+        "remoteJid": "={{ $json.customer.phone || $json.customer.phone_customer || $json.reservation.contact_phone }}",
+        "messageText": "={{ $json.text }}",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        50
+      ],
+      "id": "a_send_msg",
+      "name": "A5_SendPaymentReminder",
+      "credentials": {
+        "evolutionApi": {
+          "id": "L5nMVi2DIiSZj75z",
+          "name": "Evolution account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "reservations",
+        "updateFields": {
+          "reminder_count": "={{ (Number($json.reservation.reminder_count) || 0) + 1 }}",
+          "last_reminder_sent": "={{ new Date().toISOString() }}"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.reservation.id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        50
+      ],
+      "id": "a_update_reservation",
+      "name": "A6_UpdateReservationReminder",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "tableId": "reservation_logs",
+        "columns": {
+          "values": [
+            {
+              "name": "reservation_id",
+              "value": "={{ $json.reservation.id }}"
+            },
+            {
+              "name": "type",
+              "value": "payment_reminder_sent"
+            },
+            {
+              "name": "payload",
+              "value": "={{ { text: $json.text, idempotency_key: $json.idempotency_key } }}"
+            },
+            {
+              "name": "result",
+              "value": "={{ { sent: true } }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2300,
+        50
+      ],
+      "id": "a_insert_log",
+      "name": "A7_InsertReservationLog_AwaitingPayment",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "reservations",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "keyValue": "awaiting_payment"
+            },
+            {
+              "keyName": "created_at",
+              "keyValue": "<= now() - interval '24 hours'"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ],
+      "id": "a_supabase_get_awaiting_24h",
+      "name": "A8_GetAwaitingPayments_24h",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "reservations",
+        "updateFields": {
+          "status": "expired"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        800,
+        300
+      ],
+      "id": "a_expire_reservation",
+      "name": "A9_ExpireReservation_Update",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "tableId": "reservation_logs",
+        "columns": {
+          "values": [
+            {
+              "name": "reservation_id",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "name": "type",
+              "value": "expired_by_timeout"
+            },
+            {
+              "name": "payload",
+              "value": "={{ { reason: 'no_payment_24h' } }}"
+            },
+            {
+              "name": "result",
+              "value": "={{ { expired: true } }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        300
+      ],
+      "id": "a_insert_log_expire",
+      "name": "A7_InsertReservationLog_Expired",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "A_ScheduleTrigger": {
+      "main": [
+        [
+          {
+            "node": "A1_GetAwaitingPayments",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "A8_GetAwaitingPayments_24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A1_GetAwaitingPayments": {
+      "main": [
+        [
+          {
+            "node": "A2_SplitBatch_AwaitingPayments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A2_SplitBatch_AwaitingPayments": {
+      "main": [
+        [
+          {
+            "node": "A3_GetCustomer_AwaitingPayment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A3_GetCustomer_AwaitingPayment": {
+      "main": [
+        [
+          {
+            "node": "A4_CheckIdempotency_AwaitingPayment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A4_CheckIdempotency_AwaitingPayment": {
+      "main": [
+        [
+          {
+            "node": "A5_SendPaymentReminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A5_SendPaymentReminder": {
+      "main": [
+        [
+          {
+            "node": "A6_UpdateReservationReminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A6_UpdateReservationReminder": {
+      "main": [
+        [
+          {
+            "node": "A7_InsertReservationLog_AwaitingPayment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A8_GetAwaitingPayments_24h": {
+      "main": [
+        [
+          {
+            "node": "A9_ExpireReservation_Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A9_ExpireReservation_Update": {
+      "main": [
+        [
+          {
+            "node": "A7_InsertReservationLog_Expired",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "subflow-a-v1",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "wf_followup_subflow_a"
+}

@@ -170,8 +170,10 @@ export class PaymentProofsService {
     // Get reservation IDs to fetch related data
     const proofReservationIds = proofs?.map((p) => p.reservation_id) || [];
     let reservations: any[] = [];
+    let customers: any[] = [];
 
     if (proofReservationIds.length > 0) {
+      // Fetch reservations with related data
       const { data: reservationData } = await this.supabase.client
         .from('reservations')
         .select(
@@ -182,22 +184,49 @@ export class PaymentProofsService {
           status,
           amount_cents,
           currency,
-          activity_date,
-          customers:customer_id (id, name, phone_e164)
+          activity_date
         `,
         )
         .in('id', proofReservationIds);
 
       reservations = reservationData || [];
+
+      // Get unique customer IDs from both payment_proofs and reservations
+      const customerIds = Array.from(
+        new Set([
+          ...proofs.map((p) => p.customer_id),
+          ...reservations.map((r) => r.customer_id),
+        ]),
+      );
+
+      // Fetch customers
+      if (customerIds.length > 0) {
+        const { data: customerData } = await this.supabase.client
+          .from('customers')
+          .select('id, name, phone_e164')
+          .in('id', customerIds);
+
+        customers = customerData || [];
+      }
     }
 
     const reservationMap = new Map(reservations.map((r) => [r.id, r]));
+    const customerMap = new Map(customers.map((c) => [c.id, c]));
 
-    // Combine proofs with their reservations
-    const enrichedProofs = proofs?.map((proof) => ({
-      ...proof,
-      reservations: reservationMap.get(proof.reservation_id) || null,
-    }));
+    // Combine proofs with their reservations and customers
+    const enrichedProofs = proofs?.map((proof) => {
+      const reservation = reservationMap.get(proof.reservation_id) || null;
+      const customer = customerMap.get(proof.customer_id) || null;
+
+      return {
+        ...proof,
+        customer,
+        reservation: {
+          ...reservation,
+          customer: customerMap.get(reservation?.customer_id) || null,
+        },
+      };
+    });
 
     return {
       success: true,
@@ -235,16 +264,39 @@ export class PaymentProofsService {
         status,
         amount_cents,
         currency,
-        activity_date,
-        customers:customer_id (id, name, phone_e164)
+        activity_date
       `,
       )
       .eq('id', proof.reservation_id)
       .single();
 
+    // Get customer data for payment proof
+    const { data: customer } = await this.supabase.client
+      .from('customers')
+      .select('id, name, phone_e164')
+      .eq('id', proof.customer_id)
+      .single();
+
+    // Get customer data for reservation
+    let reservationCustomer = null;
+    if (reservation?.customer_id) {
+      const { data: resCust } = await this.supabase.client
+        .from('customers')
+        .select('id, name, phone_e164')
+        .eq('id', reservation.customer_id)
+        .single();
+      reservationCustomer = resCust;
+    }
+
     const enrichedProof = {
       ...proof,
-      reservations: reservation || null,
+      customer: customer || null,
+      reservation: reservation
+        ? {
+            ...reservation,
+            customer: reservationCustomer || null,
+          }
+        : null,
     };
 
     return {
@@ -391,6 +443,8 @@ export class PaymentProofsService {
 
     // Get reservations and their related data
     let reservations: any[] = [];
+    let customers: any[] = [];
+
     if (reservationIds.length > 0) {
       const { data: reservationData } = await this.supabase.client
         .from('reservations')
@@ -402,22 +456,49 @@ export class PaymentProofsService {
           status,
           amount_cents,
           currency,
-          activity_date,
-          customers:customer_id (id, name, phone_e164)
+          activity_date
         `,
         )
         .in('id', reservationIds);
 
       reservations = reservationData || [];
+
+      // Get unique customer IDs from both payment_proofs and reservations
+      const customerIds = Array.from(
+        new Set([
+          ...proofs.map((p) => p.customer_id),
+          ...reservations.map((r) => r.customer_id),
+        ]),
+      );
+
+      // Fetch customers
+      if (customerIds.length > 0) {
+        const { data: customerData } = await this.supabase.client
+          .from('customers')
+          .select('id, name, phone_e164')
+          .in('id', customerIds);
+
+        customers = customerData || [];
+      }
     }
 
     const reservationMap = new Map(reservations.map((r) => [r.id, r]));
+    const customerMap = new Map(customers.map((c) => [c.id, c]));
 
-    // Combine proofs with their reservations
-    const enrichedProofs = proofs?.map((proof) => ({
-      ...proof,
-      reservations: reservationMap.get(proof.reservation_id) || null,
-    }));
+    // Combine proofs with their reservations and customers
+    const enrichedProofs = proofs?.map((proof) => {
+      const reservation = reservationMap.get(proof.reservation_id) || null;
+      const customer = customerMap.get(proof.customer_id) || null;
+
+      return {
+        ...proof,
+        customer,
+        reservation: {
+          ...reservation,
+          customer: customerMap.get(reservation?.customer_id) || null,
+        },
+      };
+    });
 
     return {
       success: true,

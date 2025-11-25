@@ -2,7 +2,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { PerformanceMonitor } from '@/lib/performance/monitor'
 import { getAuthHeaders } from './auth-client'
 import type {
-  Payment,
   PaymentProof,
   PaginatedResponse,
 } from '@/types/reservations'
@@ -137,14 +136,14 @@ class PaymentsApiClient {
     return this.retryRequest(makeRequest, maxRetries, correlationId)
   }
 
-  async getPayments(limit: number = 100): Promise<PaginatedResponse<Payment>> {
+  async getPayments(limit: number = 100): Promise<PaginatedResponse<PaymentProof>> {
     return this.performanceMonitor.measureApiCall('payments_list', async () => {
       const params = new URLSearchParams()
       params.append('limit', limit.toString())
       params.append('sort_field', 'created_at')
       params.append('sort_direction', 'desc')
 
-      return this.request<PaginatedResponse<Payment>>(`/payments?${params.toString()}`)
+      return this.request<PaginatedResponse<PaymentProof>>(`/payments?${params.toString()}`)
     })
   }
 
@@ -167,38 +166,38 @@ class PaymentsApiClient {
       }
 
       payments.forEach(payment => {
-        stats.totalAmount += payment.amount_cents
+        stats.totalAmount += payment.amount_detected || 0
 
-        switch (payment.status) {
+        switch (payment.verification_status) {
           case 'pending':
             stats.pending++
-            stats.pendingAmount += payment.amount_cents
+            stats.pendingAmount += payment.amount_detected || 0
             break
-          case 'paid':
+          case 'verified':
             stats.paid++
-            stats.paidAmount += payment.amount_cents
+            stats.paidAmount += payment.amount_detected || 0
             break
-          case 'failed':
+          case 'rejected':
             stats.failed++
             break
-          case 'refunded':
-            stats.refunded++
-            break
+          // case 'refunded':
+          //   stats.refunded++
+          //   break
         }
 
         // Count pending proofs
-        if (payment.proofs) {
-          stats.pendingProofsCount += payment.proofs.filter(
-            proof => proof.verification_status === 'pending'
-          ).length
-        }
+        // if (payment) {
+        //   stats.pendingProofsCount += payment.proofs.filter(
+        //     (proof: any) => proof?.verification_status === 'pending'
+        //   ).length
+        // }
       })
 
       return stats
     })
   }
 
-  async getRecentPayments(limit: number = 20): Promise<Payment[]> {
+  async getRecentPayments(limit: number = 20): Promise<PaymentProof[]> {
     return this.performanceMonitor.measureApiCall('recent_payments', async () => {
       const response = await this.getPayments(limit)
       return response.data
