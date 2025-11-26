@@ -215,16 +215,18 @@ export class PaymentProofsService {
 
     // Combine proofs with their reservations and customers
     const enrichedProofs = proofs?.map((proof) => {
-      const reservation = reservationMap.get(proof.reservation_id) || null;
+      const reservation = reservationMap.get(proof.reservation_id);
       const customer = customerMap.get(proof.customer_id) || null;
 
       return {
         ...proof,
         customer,
-        reservation: {
-          ...reservation,
-          customer: customerMap.get(reservation?.customer_id) || null,
-        },
+        reservation: reservation
+          ? {
+              ...reservation,
+              customer: customerMap.get(reservation.customer_id) || null,
+            }
+          : null,
       };
     });
 
@@ -487,16 +489,18 @@ export class PaymentProofsService {
 
     // Combine proofs with their reservations and customers
     const enrichedProofs = proofs?.map((proof) => {
-      const reservation = reservationMap.get(proof.reservation_id) || null;
+      const reservation = reservationMap.get(proof.reservation_id);
       const customer = customerMap.get(proof.customer_id) || null;
 
       return {
         ...proof,
         customer,
-        reservation: {
-          ...reservation,
-          customer: customerMap.get(reservation?.customer_id) || null,
-        },
+        reservation: reservation
+          ? {
+              ...reservation,
+              customer: customerMap.get(reservation.customer_id) || null,
+            }
+          : null,
       };
     });
 

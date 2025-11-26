@@ -496,12 +496,12 @@ const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
       header: 'Reserva',
       cell: ({ row }) => {
         const reservation = row.original.reservation
-        if (!reservation) return <span className="text-muted-foreground">N/A</span>
+        if (!reservation || !reservation.id) return <span className="text-muted-foreground">N/A</span>
         return (
           <div className="space-y-1">
             <p className="font-medium">#{reservation.id.slice(-8)}</p>
             <Badge variant="outline" className="text-xs">
-              {reservation.verification_status}
+              {reservation.verification_status || 'pending'}
             </Badge>
           </div>
         )
@@ -512,7 +512,7 @@ const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
       header: 'Cliente',
       cell: ({ row }) => {
         const reservation = row.original.reservation
-        if (!reservation) return <span className="text-muted-foreground">N/A</span>
+        if (!reservation || !reservation.customer_id) return <span className="text-muted-foreground">N/A</span>
         return (
           <div className="space-y-1">
             <p className="font-medium">{reservation.customer?.name || 'N/A'}</p>
@@ -528,7 +528,7 @@ const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
       header: 'Proveedor',
       cell: ({ row }) => {
         const reservation = row.original.reservation
-        if (!reservation) return <span className="text-muted-foreground">N/A</span>
+        if (!reservation || !reservation.provider_id) return <span className="text-muted-foreground">N/A</span>
         const provider = providerOptions.find(p => p.id === reservation.provider_id)
         return (
           <div className="flex items-center gap-2">
@@ -543,12 +543,12 @@ const PaymentReviewQueue = React.memo(function PaymentReviewQueue() {
       header: 'Monto',
       cell: ({ row }) => {
         const reservation = row.original.reservation
-        if (!reservation) return <span className="text-right text-muted-foreground">N/A</span>
+        if (!reservation || !reservation.amount_cents) return <span className="text-right text-muted-foreground">N/A</span>
         return (
           <div className="text-right font-medium">
             {(reservation.amount_cents / 100).toLocaleString('es-ES', {
               style: 'currency',
-              currency: reservation.currency
+              currency: reservation.currency || 'EUR'
             })}
           </div>
         )
