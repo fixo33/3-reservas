@@ -1,0 +1,852 @@
+{
+  "name": "wf_followup_subflow_b",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        50
+      ],
+      "id": "b_sched_01",
+      "name": "B_ScheduleTrigger"
+    },
+    {
+      "parameters": {
+        "functionCode": "// Calcula ventana de tiempo para recordatorio 72h (±30 min de tolerancia)\nconst now = new Date();\nconst target72 = new Date(now.getTime() + 72 * 60 * 60 * 1000);\nconst tolerance = 30 * 60 * 1000; // 30 minutos en ms\n\nconst minTime = new Date(target72.getTime() - tolerance).toISOString();\nconst maxTime = new Date(target72.getTime() + tolerance).toISOString();\n\nreturn [{ json: { minTime72: minTime, maxTime72: maxTime } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        500,
+        50
+      ],
+      "id": "b_fn_window_72h",
+      "name": "B0_CalcWindow_72h"
+    },
+    {
+      "parameters": {
+        "requestMethod": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/reservations?status=eq.confirmed&event_at=gte.{{$json.minTime72}}&event_at=lte.{{$json.maxTime72}}",
+        "responseFormat": "json",
+        "jsonParameters": false,
+        "headerParameters": [
+          {
+            "name": "apikey",
+            "value": "={{$env.SUPABASE_ANON_KEY}}"
+          },
+          {
+            "name": "Authorization",
+            "value": "Bearer ={{$env.SUPABASE_ANON_KEY}}"
+          }
+        ]
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        750,
+        50
+      ],
+      "id": "b_http_get_72h",
+      "name": "B1_HTTP_Get72h"
+    },
+    {
+      "parameters": {
+        "batchSize": 20
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        50
+      ],
+      "id": "b_split_72h",
+      "name": "B1_SplitBatch_72h"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "customers",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{$json.customer_id}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        50
+      ],
+      "id": "b_supabase_customer_72h",
+      "name": "B1_GetCustomer_72h",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "// Verifica si el recordatorio 72h ya fue enviado (idempotencia)\nconst reservation = $json;\nconst customer = $items('B1_GetCustomer_72h')[0]?.json || {};\nconst reminder_tags = reservation.reminder_tags || [];\n\n// Si ya existe 'r72' en tags, no enviar\nconst alreadySent = reminder_tags.includes('r72');\n\nconst eventTime = new Date(reservation.event_at);\nconst hours_until = Math.round((eventTime - new Date()) / 36e5);\nconst maps_link = `https://maps.google.com/?q=${encodeURIComponent(reservation.location || 'Evento')}`;\nconst provider_tel = reservation.provider_contact || reservation.provider_phone || 'No disponible';\nconst checks = reservation.checklist || '• ¿Necesitas luz?\\\\n• ¿Techado?\\\\n• ¿Parking?';\n\nconst text = `Recordatorio: ${reservation.activity || reservation.product_name || 'Tu actividad'} en ${hours_until}h (${eventTime.toLocaleString('es-ES')}). Ubicación: ${maps_link}. Contacto proveedor: ${provider_tel}. Recuerda: ${checks}`;\n\nreturn [{ json: { reservation, customer, alreadySent, send: !alreadySent, text, idempotency_key: `wf_followup:r72:${reservation.id}:${new Date().toISOString().slice(0,10)}` } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        50
+      ],
+      "id": "b_fn_check_72h",
+      "name": "B1_CheckReminderTags_72h"
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "Reservas",
+        "remoteJid": "={{$json.customer.phone || $json.customer.phone_customer || $json.reservation.contact_phone}}",
+        "messageText": "={{$json.text}}",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        50
+      ],
+      "id": "b_send_72h",
+      "name": "B1_SendReminder_72h",
+      "credentials": {
+        "evolutionApi": {
+          "id": "L5nMVi2DIiSZj75z",
+          "name": "Evolution account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "reservations",
+        "updateFields": {
+          "reminder_tags": "={{($json.reservation.reminder_tags || []).concat(['r72'])}}",
+          "last_reminder_sent": "={{new Date().toISOString()}}"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{$json.reservation.id}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        50
+      ],
+      "id": "b_update_72h",
+      "name": "B1_UpdateReservationTags_72h",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "tableId": "reservation_logs",
+        "columns": {
+          "values": [
+            {
+              "name": "reservation_id",
+              "value": "={{$json.reservation.id}}"
+            },
+            {
+              "name": "type",
+              "value": "reminder_72h_sent"
+            },
+            {
+              "name": "payload",
+              "value": "={{{'text': $json.text, 'idempotency_key': $json.idempotency_key}}}"
+            },
+            {
+              "name": "result",
+              "value": "={{{'sent': true, 'tag': 'r72'}}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2500,
+        50
+      ],
+      "id": "b_log_72h",
+      "name": "B1_InsertReservationLog_72h",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "// Calcula ventana de tiempo para recordatorio 24h (±30 min de tolerancia)\nconst now = new Date();\nconst target24 = new Date(now.getTime() + 24 * 60 * 60 * 1000);\nconst tolerance = 30 * 60 * 1000; // 30 minutos en ms\n\nconst minTime = new Date(target24.getTime() - tolerance).toISOString();\nconst maxTime = new Date(target24.getTime() + tolerance).toISOString();\n\nreturn [{ json: { minTime24: minTime, maxTime24: maxTime } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        500,
+        350
+      ],
+      "id": "b_fn_window_24h",
+      "name": "B2_CalcWindow_24h"
+    },
+    {
+      "parameters": {
+        "requestMethod": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/reservations?status=eq.confirmed&event_at=gte.{{$json.minTime24}}&event_at=lte.{{$json.maxTime24}}",
+        "responseFormat": "json",
+        "jsonParameters": false,
+        "headerParameters": [
+          {
+            "name": "apikey",
+            "value": "={{$env.SUPABASE_ANON_KEY}}"
+          },
+          {
+            "name": "Authorization",
+            "value": "Bearer ={{$env.SUPABASE_ANON_KEY}}"
+          }
+        ]
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        750,
+        350
+      ],
+      "id": "b_http_get_24h",
+      "name": "B2_HTTP_Get24h"
+    },
+    {
+      "parameters": {
+        "batchSize": 20
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        350
+      ],
+      "id": "b_split_24h",
+      "name": "B2_SplitBatch_24h"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "customers",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{$json.customer_id}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        350
+      ],
+      "id": "b_supabase_customer_24h",
+      "name": "B2_GetCustomer_24h",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "// Verifica si el recordatorio 24h ya fue enviado (idempotencia)\nconst reservation = $json;\nconst customer = $items('B2_GetCustomer_24h')[0]?.json || {};\nconst reminder_tags = reservation.reminder_tags || [];\n\n// Si ya existe 'r24' en tags, no enviar\nconst alreadySent = reminder_tags.includes('r24');\n\nconst eventTime = new Date(reservation.event_at);\nconst eventTimeStr = eventTime.toLocaleString('es-ES', {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'});\nconst maps_link = `https://maps.google.com/?q=${encodeURIComponent(reservation.location || 'Evento')}`;\nconst provider_tel = reservation.provider_contact || reservation.provider_phone || 'No disponible';\nconst checks = reservation.checklist || '• Confirma asistencia\\\\n• Revisa la ubicación\\\\n• Prepara lo necesario';\n\nconst text = `Recordatorio: ${reservation.activity || reservation.product_name || 'Tu actividad'} MAÑANA a las ${eventTime.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'})}. Ubicación: ${maps_link}. Contacto proveedor: ${provider_tel}. Checklist: ${checks}`;\n\nreturn [{ json: { reservation, customer, alreadySent, send: !alreadySent, text, idempotency_key: `wf_followup:r24:${reservation.id}:${new Date().toISOString().slice(0,10)}` } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        350
+      ],
+      "id": "b_fn_check_24h",
+      "name": "B2_CheckReminderTags_24h"
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "Reservas",
+        "remoteJid": "={{$json.customer.phone || $json.customer.phone_customer || $json.reservation.contact_phone}}",
+        "messageText": "={{$json.text}}",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        350
+      ],
+      "id": "b_send_24h",
+      "name": "B2_SendReminder_24h",
+      "credentials": {
+        "evolutionApi": {
+          "id": "L5nMVi2DIiSZj75z",
+          "name": "Evolution account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "reservations",
+        "updateFields": {
+          "reminder_tags": "={{($json.reservation.reminder_tags || []).concat(['r24'])}}",
+          "last_reminder_sent": "={{new Date().toISOString()}}"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{$json.reservation.id}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        350
+      ],
+      "id": "b_update_24h",
+      "name": "B2_UpdateReservationTags_24h",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "tableId": "reservation_logs",
+        "columns": {
+          "values": [
+            {
+              "name": "reservation_id",
+              "value": "={{$json.reservation.id}}"
+            },
+            {
+              "name": "type",
+              "value": "reminder_24h_sent"
+            },
+            {
+              "name": "payload",
+              "value": "={{{'text': $json.text, 'idempotency_key': $json.idempotency_key}}}"
+            },
+            {
+              "name": "result",
+              "value": "={{{'sent': true, 'tag': 'r24'}}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2500,
+        350
+      ],
+      "id": "b_log_24h",
+      "name": "B2_InsertReservationLog_24h",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "// Calcula ventana de tiempo para recordatorio 2h (±30 min de tolerancia)\nconst now = new Date();\nconst target2 = new Date(now.getTime() + 2 * 60 * 60 * 1000);\nconst tolerance = 30 * 60 * 1000; // 30 minutos en ms\n\nconst minTime = new Date(target2.getTime() - tolerance).toISOString();\nconst maxTime = new Date(target2.getTime() + tolerance).toISOString();\n\nreturn [{ json: { minTime2: minTime, maxTime2: maxTime } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        500,
+        650
+      ],
+      "id": "b_fn_window_2h",
+      "name": "B3_CalcWindow_2h"
+    },
+    {
+      "parameters": {
+        "requestMethod": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/reservations?status=eq.confirmed&event_at=gte.{{$json.minTime2}}&event_at=lte.{{$json.maxTime2}}",
+        "responseFormat": "json",
+        "jsonParameters": false,
+        "headerParameters": [
+          {
+            "name": "apikey",
+            "value": "={{$env.SUPABASE_ANON_KEY}}"
+          },
+          {
+            "name": "Authorization",
+            "value": "Bearer ={{$env.SUPABASE_ANON_KEY}}"
+          }
+        ]
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        750,
+        650
+      ],
+      "id": "b_http_get_2h",
+      "name": "B3_HTTP_Get2h"
+    },
+    {
+      "parameters": {
+        "batchSize": 20
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        650
+      ],
+      "id": "b_split_2h",
+      "name": "B3_SplitBatch_2h"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "customers",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{$json.customer_id}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        650
+      ],
+      "id": "b_supabase_customer_2h",
+      "name": "B3_GetCustomer_2h",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "// Verifica si el recordatorio 2h ya fue enviado (idempotencia)\nconst reservation = $json;\nconst customer = $items('B3_GetCustomer_2h')[0]?.json || {};\nconst reminder_tags = reservation.reminder_tags || [];\n\n// Si ya existe 'r2' en tags, no enviar\nconst alreadySent = reminder_tags.includes('r2');\n\nconst eventTime = new Date(reservation.event_at);\nconst timeStr = eventTime.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'});\nconst location = reservation.location || 'Ubicación no especificada';\nconst provider_tel = reservation.provider_contact || reservation.provider_phone || 'No disponible';\n\nconst text = `ÚLTIMO RECORDATORIO: ${reservation.activity || reservation.product_name || 'Tu actividad'} en 2h a las ${timeStr}. Lugar: ${location}. Contacto: ${provider_tel}. ¡Apúrate!`;\n\nreturn [{ json: { reservation, customer, alreadySent, send: !alreadySent, text, idempotency_key: `wf_followup:r2:${reservation.id}:${new Date().toISOString().slice(0,10)}` } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        650
+      ],
+      "id": "b_fn_check_2h",
+      "name": "B3_CheckReminderTags_2h"
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "Reservas",
+        "remoteJid": "={{$json.customer.phone || $json.customer.phone_customer || $json.reservation.contact_phone}}",
+        "messageText": "={{$json.text}}",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        650
+      ],
+      "id": "b_send_2h",
+      "name": "B3_SendReminder_2h",
+      "credentials": {
+        "evolutionApi": {
+          "id": "L5nMVi2DIiSZj75z",
+          "name": "Evolution account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "reservations",
+        "updateFields": {
+          "reminder_tags": "={{($json.reservation.reminder_tags || []).concat(['r2'])}}",
+          "last_reminder_sent": "={{new Date().toISOString()}}"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{$json.reservation.id}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        650
+      ],
+      "id": "b_update_2h",
+      "name": "B3_UpdateReservationTags_2h",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "tableId": "reservation_logs",
+        "columns": {
+          "values": [
+            {
+              "name": "reservation_id",
+              "value": "={{$json.reservation.id}}"
+            },
+            {
+              "name": "type",
+              "value": "reminder_2h_sent"
+            },
+            {
+              "name": "payload",
+              "value": "={{{'text': $json.text, 'idempotency_key': $json.idempotency_key}}}"
+            },
+            {
+              "name": "result",
+              "value": "={{{'sent': true, 'tag': 'r2'}}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2500,
+        650
+      ],
+      "id": "b_log_2h",
+      "name": "B3_InsertReservationLog_2h",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "B_ScheduleTrigger": {
+      "main": [
+        [
+          {
+            "node": "B0_CalcWindow_72h",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "B2_CalcWindow_24h",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "B3_CalcWindow_2h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B0_CalcWindow_72h": {
+      "main": [
+        [
+          {
+            "node": "B1_HTTP_Get72h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B1_HTTP_Get72h": {
+      "main": [
+        [
+          {
+            "node": "B1_SplitBatch_72h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B1_SplitBatch_72h": {
+      "main": [
+        [
+          {
+            "node": "B1_GetCustomer_72h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B1_GetCustomer_72h": {
+      "main": [
+        [
+          {
+            "node": "B1_CheckReminderTags_72h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B1_CheckReminderTags_72h": {
+      "main": [
+        [
+          {
+            "node": "B1_SendReminder_72h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B1_SendReminder_72h": {
+      "main": [
+        [
+          {
+            "node": "B1_UpdateReservationTags_72h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B1_UpdateReservationTags_72h": {
+      "main": [
+        [
+          {
+            "node": "B1_InsertReservationLog_72h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B2_CalcWindow_24h": {
+      "main": [
+        [
+          {
+            "node": "B2_HTTP_Get24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B2_HTTP_Get24h": {
+      "main": [
+        [
+          {
+            "node": "B2_SplitBatch_24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B2_SplitBatch_24h": {
+      "main": [
+        [
+          {
+            "node": "B2_GetCustomer_24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B2_GetCustomer_24h": {
+      "main": [
+        [
+          {
+            "node": "B2_CheckReminderTags_24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B2_CheckReminderTags_24h": {
+      "main": [
+        [
+          {
+            "node": "B2_SendReminder_24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B2_SendReminder_24h": {
+      "main": [
+        [
+          {
+            "node": "B2_UpdateReservationTags_24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B2_UpdateReservationTags_24h": {
+      "main": [
+        [
+          {
+            "node": "B2_InsertReservationLog_24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B3_CalcWindow_2h": {
+      "main": [
+        [
+          {
+            "node": "B3_HTTP_Get2h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B3_HTTP_Get2h": {
+      "main": [
+        [
+          {
+            "node": "B3_SplitBatch_2h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B3_SplitBatch_2h": {
+      "main": [
+        [
+          {
+            "node": "B3_GetCustomer_2h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B3_GetCustomer_2h": {
+      "main": [
+        [
+          {
+            "node": "B3_CheckReminderTags_2h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B3_CheckReminderTags_2h": {
+      "main": [
+        [
+          {
+            "node": "B3_SendReminder_2h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B3_SendReminder_2h": {
+      "main": [
+        [
+          {
+            "node": "B3_UpdateReservationTags_2h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B3_UpdateReservationTags_2h": {
+      "main": [
+        [
+          {
+            "node": "B3_InsertReservationLog_2h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "subflow-b-v1",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "wf_followup_subflow_b"
+}

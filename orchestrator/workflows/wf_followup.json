@@ -6,7 +6,8 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes"
+              "field": "minutes",
+              "minutesInterval": 15
             }
           ]
         }
@@ -22,97 +23,44 @@
     },
     {
       "parameters": {
-        "content": "## Escenarios\n\n* 6h sin comprobante → Envía recordatorio automático (idempotente)\n* 24h en awaiting_payment → Transición automática a expired → Log razón\n",
-        "height": 352,
-        "width": 640
+        "content": "# Workflow de Follow-ups Operativos\n\n## Sub-workflows ejecutados:\n* **A**: Recordatorio de comprobante pendiente (6h + expiración 24h)\n* **B**: Recordatorios pre-evento (72h / 24h / 2h)\n* **C**: Post-evento (encuesta y cupón)\n* **D**: Reconciliación diaria\n* **E**: Mantenimiento y reportes\n\nCada sub-workflow se ejecuta en paralelo cada 15 minutos.",
+        "height": 300,
+        "width": 800
       },
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        16,
+        200,
         -400
       ],
       "typeVersion": 1,
       "id": "30fd0ec7-5aa2-49ef-a0f3-8ee1f69de364",
-      "name": "Sticky Note"
+      "name": "Workflow Overview"
     },
     {
       "parameters": {
-        "operation": "get",
-        "tableId": "reservations",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "status",
-              "keyValue": "awaiting_payment"
-            }
-          ]
-        }
+        "workflowId": "wf_followup_subflow_a"
       },
-      "type": "n8n-nodes-base.supabase",
+      "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1,
       "position": [
-        208,
-        0
+        250,
+        100
       ],
-      "id": "86569f0c-c2d7-4663-b173-a47d6974d3b8",
-      "name": "GetReservationsAwaitingPayment",
-      "credentials": {
-        "supabaseApi": {
-          "id": "hbmJKvqzpdcycHZJ",
-          "name": "Supabase VPS Anon"
-        }
-      }
+      "id": "exec_subflow_a",
+      "name": "Execute Subflow A (Payment Reminders)"
     },
     {
       "parameters": {
-        "operation": "get",
-        "tableId": "customers",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "id",
-              "keyValue": "={{ $json.customer_id }}"
-            }
-          ]
-        }
+        "workflowId": "wf_followup_subflow_b"
       },
-      "type": "n8n-nodes-base.supabase",
+      "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1,
       "position": [
-        400,
-        0
+        600,
+        100
       ],
-      "id": "4c351ea0-aef8-4a8c-b024-56b19c5cf7d6",
-      "name": "GetCustomer",
-      "credentials": {
-        "supabaseApi": {
-          "id": "hbmJKvqzpdcycHZJ",
-          "name": "Supabase VPS Anon"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "resource": "messages-api",
-        "instanceName": "Reservas",
-        "remoteJid": "={{ $('MergeDataCustomer').item.json.phone_customer }}",
-        "messageText": "={{ $json.output[0].content[0].text }}",
-        "options_message": {}
-      },
-      "type": "n8n-nodes-evolution-api.evolutionApi",
-      "typeVersion": 1,
-      "position": [
-        704,
-        0
-      ],
-      "id": "e09361da-a919-4e71-afc1-0a685c15a268",
-      "name": "send_msg_proveedor",
-      "credentials": {
-        "evolutionApi": {
-          "id": "L5nMVi2DIiSZj75z",
-          "name": "Evolution account"
-        }
-      }
+      "id": "exec_subflow_b",
+      "name": "Execute Subflow B (Pre-event Reminders)"
     }
   ],
   "pinData": {},
@@ -121,18 +69,12 @@
       "main": [
         [
           {
-            "node": "GetReservationsAwaitingPayment",
+            "node": "Execute Subflow A (Payment Reminders)",
             "type": "main",
             "index": 0
-          }
-        ]
-      ]
-    },
-    "GetReservationsAwaitingPayment": {
-      "main": [
-        [
+          },
           {
-            "node": "GetCustomer",
+            "node": "Execute Subflow B (Pre-event Reminders)",
             "type": "main",
             "index": 0
           }
@@ -150,5 +92,5 @@
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
   },
   "id": "bEi1MuLVSkxuIaTE",
-  "tags": []
+  "tags": ["followup", "automation", "crm"]
 }

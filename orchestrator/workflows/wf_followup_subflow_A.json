@@ -23,39 +23,42 @@
     },
     {
       "parameters": {
-        "operation": "get",
-        "tableId": "reservations",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "status",
-              "keyValue": "awaiting_payment"
-            },
-            {
-              "keyName": "created_at",
-              "keyValue": "<= now() - interval '6 hours'"
-            },
-            {
-              "keyName": "reminder_count",
-              "keyValue": "is.null OR reminder_count = 0"
-            }
-          ]
-        }
+        "functionCode": "// Calcula cutoff ISO para 6 horas atrás\nconst now = new Date();\nconst cutoff6 = new Date(now.getTime() - 6 * 60 * 60 * 1000).toISOString();\nreturn [{ json: { cutoff6 } }];"
       },
-      "type": "n8n-nodes-base.supabase",
+      "type": "n8n-nodes-base.function",
       "typeVersion": 1,
       "position": [
         500,
         50
       ],
-      "id": "a_supabase_get_awaiting",
-      "name": "A1_GetAwaitingPayments",
-      "credentials": {
-        "supabaseApi": {
-          "id": "hbmJKvqzpdcycHZJ",
-          "name": "Supabase VPS Anon"
-        }
-      }
+      "id": "a_fn_cutoff_6h",
+      "name": "A0_CalcCutoff_6h"
+    },
+    {
+      "parameters": {
+        "requestMethod": "GET",
+        "url": "= {{$env.SUPABASE_URL}}/rest/v1/reservations?status=eq.awaiting_payment&created_at=lte.{{$json.cutoff6}}",
+        "responseFormat": "json",
+        "jsonParameters": false,
+        "headerParameters": [
+          {
+            "name": "apikey",
+            "value": "={{ $env.SUPABASE_ANON_KEY }}"
+          },
+          {
+            "name": "Authorization",
+            "value": "Bearer ={{ $env.SUPABASE_ANON_KEY }}"
+          }
+        ]
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        500,
+        120
+      ],
+      "id": "a_http_get_awaiting_6h",
+      "name": "A1_HTTP_GetAwaitingPayments"
     },
     {
       "parameters": {
@@ -208,35 +211,42 @@
     },
     {
       "parameters": {
-        "operation": "get",
-        "tableId": "reservations",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "status",
-              "keyValue": "awaiting_payment"
-            },
-            {
-              "keyName": "created_at",
-              "keyValue": "<= now() - interval '24 hours'"
-            }
-          ]
-        }
+        "functionCode": "// Calcula cutoff ISO para 24 horas atrás\nconst now = new Date();\nconst cutoff24 = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();\nreturn [{ json: { cutoff24 } }];"
       },
-      "type": "n8n-nodes-base.supabase",
+      "type": "n8n-nodes-base.function",
       "typeVersion": 1,
       "position": [
         500,
         300
       ],
-      "id": "a_supabase_get_awaiting_24h",
-      "name": "A8_GetAwaitingPayments_24h",
-      "credentials": {
-        "supabaseApi": {
-          "id": "hbmJKvqzpdcycHZJ",
-          "name": "Supabase VPS Anon"
-        }
-      }
+      "id": "a_fn_cutoff_24h",
+      "name": "A0_CalcCutoff_24h"
+    },
+    {
+      "parameters": {
+        "requestMethod": "GET",
+        "url": "= {{$env.SUPABASE_URL}}/rest/v1/reservations?status=eq.awaiting_payment&created_at=lte.{{$json.cutoff24}}",
+        "responseFormat": "json",
+        "jsonParameters": false,
+        "headerParameters": [
+          {
+            "name": "apikey",
+            "value": "={{ $env.SUPABASE_ANON_KEY }}"
+          },
+          {
+            "name": "Authorization",
+            "value": "Bearer ={{ $env.SUPABASE_ANON_KEY }}"
+          }
+        ]
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        500,
+        380
+      ],
+      "id": "a_http_get_awaiting_24h",
+      "name": "A8_HTTP_GetAwaitingPayments_24h"
     },
     {
       "parameters": {
@@ -315,19 +325,30 @@
       "main": [
         [
           {
-            "node": "A1_GetAwaitingPayments",
+            "node": "A0_CalcCutoff_6h",
             "type": "main",
             "index": 0
           },
           {
-            "node": "A8_GetAwaitingPayments_24h",
+            "node": "A0_CalcCutoff_24h",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "A1_GetAwaitingPayments": {
+    "A0_CalcCutoff_6h": {
+      "main": [
+        [
+          {
+            "node": "A1_HTTP_GetAwaitingPayments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A1_HTTP_GetAwaitingPayments": {
       "main": [
         [
           {
@@ -393,7 +414,18 @@
         ]
       ]
     },
-    "A8_GetAwaitingPayments_24h": {
+    "A0_CalcCutoff_24h": {
+      "main": [
+        [
+          {
+            "node": "A8_HTTP_GetAwaitingPayments_24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A8_HTTP_GetAwaitingPayments_24h": {
       "main": [
         [
           {
