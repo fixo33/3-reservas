@@ -23,7 +23,7 @@
     },
     {
       "parameters": {
-        "content": "# Workflow de Follow-ups Operativos\n\n## Sub-workflows ejecutados:\n* **A**: Recordatorio de comprobante pendiente (6h + expiración 24h)\n* **B**: Recordatorios pre-evento (72h / 24h / 2h)\n* **C**: Post-evento (encuesta y cupón)\n* **D**: Reconciliación diaria\n* **E**: Mantenimiento y reportes\n\nCada sub-workflow se ejecuta en paralelo cada 15 minutos.",
+        "content": "# Workflow de Follow-ups Operativos\n\n## Sub-workflows ejecutados (en paralelo):\n* **A**: Recordatorio de comprobante pendiente (6h + expiración 24h)\n* **B**: Recordatorios pre-evento (72h / 24h / 2h)\n* **C**: Post-evento (encuesta y cupón)\n* **D**: Reconciliación diaria & mantenimiento (ejecuta solo si es hora programada)\n\nCada sub-workflow se inicia cada 15 minutos. D ejecuta reconciliación solo en horario configurado (ej: 02:00 UTC).",
         "height": 300,
         "width": 800
       },
@@ -74,6 +74,19 @@
       ],
       "id": "exec_subflow_c",
       "name": "Execute Subflow C (Post-event Surveys & Coupons)"
+    },
+    {
+      "parameters": {
+        "workflowId": "wf_followup_subflow_d"
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        100
+      ],
+      "id": "exec_subflow_d",
+      "name": "Execute Subflow D (Daily Reconciliation)"
     }
   ],
   "pinData": {},
@@ -93,6 +106,11 @@
           },
           {
             "node": "Execute Subflow C (Post-event Surveys & Coupons)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Execute Subflow D (Daily Reconciliation)",
             "type": "main",
             "index": 0
           }

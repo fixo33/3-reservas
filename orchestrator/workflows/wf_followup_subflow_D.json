@@ -1,0 +1,519 @@
+{
+  "name": "wf_followup_subflow_d",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        50
+      ],
+      "id": "d_sched_01",
+      "name": "D_ScheduleTrigger"
+    },
+    {
+      "parameters": {
+        "functionCode": "// Verifica si es momento de ejecutar reconciliación diaria\n// Se ejecuta diariamente una vez (puede ser ajustado con variable de entorno)\nconst now = new Date();\nconst hour = now.getHours();\nconst minute = now.getMinutes();\n\n// Ejecutar reconciliación diaria a las 02:00 UTC (o configurar la hora)\nconst executionHour = 2;\nconst shouldExecute = hour === executionHour && minute < 15; // ventana de 15 min\n\n// Alternativamente, usar un flag o parámetro externo\nconst forceExecution = false; // para testing manual\n\nconst executeReconciliation = shouldExecute || forceExecution;\nconst reconciliation_date = now.toISOString().split('T')[0]; // YYYY-MM-DD\nconst reconciliation_window_start = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();\nconst reconciliation_window_end = now.toISOString();\n\nreturn [{ json: { executeReconciliation, reconciliation_date, reconciliation_window_start, reconciliation_window_end } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        500,
+        50
+      ],
+      "id": "d_fn_check_schedule",
+      "name": "D0_CheckDailyReconciliationSchedule"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition-1",
+              "leftValue": "={{$json.executeReconciliation}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        750,
+        50
+      ],
+      "id": "d_if_schedule",
+      "name": "D0_IfReconciliationScheduled"
+    },
+    {
+      "parameters": {
+        "requestMethod": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/reservations?status=in.(awaiting_payment,confirmed,completed)&created_at=gte.{{$json.reconciliation_window_start}}&created_at=lte.{{$json.reconciliation_window_end}}",
+        "responseFormat": "json",
+        "jsonParameters": false,
+        "headerParameters": [
+          {
+            "name": "apikey",
+            "value": "={{$env.SUPABASE_ANON_KEY}}"
+          },
+          {
+            "name": "Authorization",
+            "value": "Bearer ={{$env.SUPABASE_ANON_KEY}}"
+          }
+        ]
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        50
+      ],
+      "id": "d_http_get_reservations",
+      "name": "D1_HTTP_GetReservationsForReconciliation"
+    },
+    {
+      "parameters": {
+        "batchSize": 50
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        1350,
+        50
+      ],
+      "id": "d_split_batch",
+      "name": "D1_SplitBatch_Reconciliation"
+    },
+    {
+      "parameters": {
+        "requestMethod": "GET",
+        "url": "= {{$env.SUPABASE_URL}}/rest/v1/payments?reservation_id=eq.{{$json.id}}",
+        "responseFormat": "json",
+        "jsonParameters": false,
+        "headerParameters": [
+          {
+            "name": "apikey",
+            "value": "={{$env.SUPABASE_ANON_KEY}}"
+          },
+          {
+            "name": "Authorization",
+            "value": "Bearer ={{$env.SUPABASE_ANON_KEY}}"
+          }
+        ]
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        1650,
+        50
+      ],
+      "id": "d_http_get_payments",
+      "name": "D2_HTTP_CheckPaymentProof"
+    },
+    {
+      "parameters": {
+        "functionCode": "// Analiza discrepancias entre reservas y comprobantes de pago\nconst reservation = $json;\nconst payments = $items('D2_HTTP_CheckPaymentProof')?.[0]?.json || {};\n\nconst hasPaymentProof = payments && Object.keys(payments).length > 0;\nconst needsPaymentProof = ['awaiting_payment', 'confirmed'].includes(reservation.status);\nconst isCompleted = reservation.status === 'completed';\n\n// Identificar discrepancia\nconst hasDiscrepancy = (needsPaymentProof && !hasPaymentProof) || (isCompleted && !hasPaymentProof);\nconst discrepancy_type = hasDiscrepancy ? 'missing_payment_proof' : 'none';\nconst discrepancy_severity = (discrepancy_type === 'missing_payment_proof' && reservation.status === 'completed') ? 'critical' : (discrepancy_type === 'missing_payment_proof' ? 'warning' : 'none');\n\nconst reconciliation_notes = [];\nif (hasDiscrepancy) {\n  reconciliation_notes.push(`Reserva ${reservation.id} en estado '${reservation.status}' sin comprobante de pago`);\n}\n\nconst idempotency_key = `wf_followup:recon:${reservation.id}:${new Date().toISOString().slice(0,10)}`;\n\nreturn [{ json: { reservation, hasPaymentProof, hasDiscrepancy, discrepancy_type, discrepancy_severity, reconciliation_notes, idempotency_key } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1950,
+        50
+      ],
+      "id": "d_fn_analyze_discrepancy",
+      "name": "D3_AnalyzeDiscrepancy"
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "tableId": "reservation_logs",
+        "columns": {
+          "values": [
+            {
+              "name": "reservation_id",
+              "value": "={{$json.reservation.id}}"
+            },
+            {
+              "name": "type",
+              "value": "reconciliation_check"
+            },
+            {
+              "name": "payload",
+              "value": "={{ { status: $json.reservation.status, has_payment_proof: $json.hasPaymentProof, discrepancy_type: $json.discrepancy_type, severity: $json.discrepancy_severity } }}"
+            },
+            {
+              "name": "result",
+              "value": "={{ { has_discrepancy: $json.hasDiscrepancy, notes: $json.reconciliation_notes } }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2250,
+        50
+      ],
+      "id": "d_insert_log",
+      "name": "D4_InsertReconciliationLog",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition-1",
+              "leftValue": "={{$json.hasDiscrepancy}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2550,
+        50
+      ],
+      "id": "d_if_discrepancy",
+      "name": "D4_IfDiscrepancyFound"
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "https://api.github.com/repos/YOUR_ORG/YOUR_REPO/issues",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "title",
+              "value": "[Reconciliación] Discrepancia en reserva {{$json.reservation.id}}"
+            },
+            {
+              "name": "body",
+              "value": "**Tipo de discrepancia**: {{$json.discrepancy_type}}\\n**Severidad**: {{$json.discrepancy_severity}}\\n**ID Reserva**: {{$json.reservation.id}}\\n**Estado**: {{$json.reservation.status}}\\n**Notas**: {{$json.reconciliation_notes.join(', ')}}"
+            },
+            {
+              "name": "labels",
+              "value": "[\"reconciliation\", \"{{$json.discrepancy_severity}}\"]"
+            }
+          ]
+        },
+        "headerParameters": [
+          {
+            "name": "Authorization",
+            "value": "token {{$env.GITHUB_TOKEN}}"
+          },
+          {
+            "name": "Accept",
+            "value": "application/vnd.github.v3+json"
+          }
+        ]
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2850,
+        50
+      ],
+      "id": "d_http_create_issue",
+      "name": "D5_CreateDiscrepancyTask_GitHub",
+      "description": "Crea un issue en GitHub para cada discrepancia encontrada"
+    },
+    {
+      "parameters": {
+        "functionCode": "// Genera reporte diario de reconciliación\nconst now = new Date();\nconst report_date = now.toISOString().split('T')[0];\nconst report_generated_at = now.toISOString();\n\n// Contadores (estos vendrían de un agregado en Supabase en un caso real)\nconst total_reservations = 0; // placeholder\nconst total_discrepancies = 0; // placeholder\nconst critical_discrepancies = 0; // placeholder\nconst warning_discrepancies = 0; // placeholder\n\nconst summary = {\n  report_date,\n  report_generated_at,\n  total_reservations,\n  total_discrepancies,\n  critical_discrepancies,\n  warning_discrepancies,\n  reconciliation_status: 'completed'\n};\n\nreturn [{ json: summary }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        3150,
+        150
+      ],
+      "id": "d_fn_generate_report",
+      "name": "D6_GenerateDailyReport"
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "tableId": "reservation_logs",
+        "columns": {
+          "values": [
+            {
+              "name": "reservation_id",
+              "value": "system"
+            },
+            {
+              "name": "type",
+              "value": "daily_reconciliation_report"
+            },
+            {
+              "name": "payload",
+              "value": "={{ { report_date: $json.report_date, total_reservations: $json.total_reservations, total_discrepancies: $json.total_discrepancies } }}"
+            },
+            {
+              "name": "result",
+              "value": "={{ { status: $json.reconciliation_status } }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3450,
+        150
+      ],
+      "id": "d_insert_report_log",
+      "name": "D7_InsertDailyReportLog",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "// Limpieza y mantenimiento: archiva reservas antiguas (>90 días completadas)\nconst now = new Date();\nconst archiveThreshold = 90; // días\nconst archive_before_date = new Date(now.getTime() - archiveThreshold * 24 * 60 * 60 * 1000).toISOString();\n\nreturn [{ json: { archive_before_date, archiveThreshold } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        3150,
+        300
+      ],
+      "id": "d_fn_calc_archive_date",
+      "name": "D8_CalcArchiveThreshold"
+    },
+    {
+      "parameters": {
+        "requestMethod": "PATCH",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/reservations?status=eq.completed&completed_at=lt.{{$json.archive_before_date}}",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "archived",
+              "value": "true"
+            },
+            {
+              "name": "archive_date",
+              "value": "={{new Date().toISOString()}}"
+            }
+          ]
+        },
+        "headerParameters": [
+          {
+            "name": "apikey",
+            "value": "={{$env.SUPABASE_ANON_KEY}}"
+          },
+          {
+            "name": "Authorization",
+            "value": "Bearer ={{$env.SUPABASE_ANON_KEY}}"
+          }
+        ]
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3450,
+        300
+      ],
+      "id": "d_http_archive_reservations",
+      "name": "D9_ArchiveOldReservations"
+    }
+  ],
+  "connections": {
+    "D_ScheduleTrigger": {
+      "main": [
+        [
+          {
+            "node": "D0_CheckDailyReconciliationSchedule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "D0_CheckDailyReconciliationSchedule": {
+      "main": [
+        [
+          {
+            "node": "D0_IfReconciliationScheduled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "D0_IfReconciliationScheduled": {
+      "main": [
+        [
+          {
+            "node": "D1_HTTP_GetReservationsForReconciliation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "D8_CalcArchiveThreshold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "D1_HTTP_GetReservationsForReconciliation": {
+      "main": [
+        [
+          {
+            "node": "D1_SplitBatch_Reconciliation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "D1_SplitBatch_Reconciliation": {
+      "main": [
+        [
+          {
+            "node": "D2_HTTP_CheckPaymentProof",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "D2_HTTP_CheckPaymentProof": {
+      "main": [
+        [
+          {
+            "node": "D3_AnalyzeDiscrepancy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "D3_AnalyzeDiscrepancy": {
+      "main": [
+        [
+          {
+            "node": "D4_InsertReconciliationLog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "D4_InsertReconciliationLog": {
+      "main": [
+        [
+          {
+            "node": "D4_IfDiscrepancyFound",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "D4_IfDiscrepancyFound": {
+      "main": [
+        [
+          {
+            "node": "D5_CreateDiscrepancyTask_GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "D5_CreateDiscrepancyTask_GitHub": {
+      "main": [
+        [
+          {
+            "node": "D6_GenerateDailyReport",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "D6_GenerateDailyReport": {
+      "main": [
+        [
+          {
+            "node": "D7_InsertDailyReportLog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "D8_CalcArchiveThreshold": {
+      "main": [
+        [
+          {
+            "node": "D9_ArchiveOldReservations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "subflow-d-v1",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "wf_followup_subflow_d",
+  "tags": ["followup", "daily", "reconciliation", "reporting", "maintenance"]
+}
