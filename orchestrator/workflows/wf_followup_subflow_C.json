@@ -1,0 +1,430 @@
+{
+  "name": "wf_followup_subflow_c",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        50
+      ],
+      "id": "c_sched_01",
+      "name": "C_ScheduleTrigger"
+    },
+    {
+      "parameters": {
+        "functionCode": "// Calcula ventana de tiempo para post-evento (24-48h después del evento)\n// Para cada reserva completada hace entre 24 y 48 horas\nconst now = new Date();\nconst min24h = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString();\nconst max24h = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();\n\nreturn [{ json: { minTime24h: min24h, maxTime24h: max24h } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        500,
+        50
+      ],
+      "id": "c_fn_window_24h",
+      "name": "C0_CalcWindow_PostEvent"
+    },
+    {
+      "parameters": {
+        "requestMethod": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/reservations?status=eq.completed&event_at=gte.{{$json.minTime24h}}&event_at=lte.{{$json.maxTime24h}}&sent_post_survey=eq.false",
+        "responseFormat": "json",
+        "jsonParameters": false,
+        "headerParameters": [
+          {
+            "name": "apikey",
+            "value": "={{$env.SUPABASE_ANON_KEY}}"
+          },
+          {
+            "name": "Authorization",
+            "value": "Bearer ={{$env.SUPABASE_ANON_KEY}}"
+          }
+        ]
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        750,
+        50
+      ],
+      "id": "c_http_get_completed",
+      "name": "C1_HTTP_GetCompletedForSurvey"
+    },
+    {
+      "parameters": {
+        "batchSize": 20
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        50
+      ],
+      "id": "c_split_batch",
+      "name": "C1_SplitBatch_PostEvent"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "customers",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{$json.customer_id}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        50
+      ],
+      "id": "c_supabase_customer",
+      "name": "C2_GetCustomer_PostEvent",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "// Construye payload de encuesta y verifica idempotencia\nconst reservation = $json;\nconst customer = $items('C2_GetCustomer_PostEvent')[0]?.json || {};\nconst sent_post_survey = reservation.sent_post_survey || false;\n\n// Si ya se envió la encuesta, no enviar de nuevo\nconst alreadySent = sent_post_survey === true;\n\n// Generar link de encuesta único\nconst survey_id = `survey_${reservation.id}_${Date.now()}`;\nconst survey_link = `https://forms.example.com/survey/${survey_id}?reservation_id=${reservation.id}&customer_id=${customer.id}`; // Reemplazar con URL real\n\nconst idempotency_key = `wf_followup:post_survey:${reservation.id}:${new Date().toISOString().slice(0,10)}`;\n\nconst activity_name = reservation.activity || reservation.product_name || 'Tu actividad';\nconst eventDate = new Date(reservation.event_at).toLocaleString('es-ES');\n\nconst text = `¿Qué tal fue ${activity_name} (${eventDate})? Nos encantaría conocer tu opinión. Rellena esta rápida encuesta: ${survey_link}. ¡Gracias! 🎉`;\n\nreturn [{ json: { reservation, customer, alreadySent, send: !alreadySent, survey_link, survey_id, text, idempotency_key } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        50
+      ],
+      "id": "c_fn_build_survey",
+      "name": "C3_BuildSurveyPayload"
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "Reservas",
+        "remoteJid": "={{$json.customer.phone || $json.customer.phone_customer || $json.reservation.contact_phone}}",
+        "messageText": "={{$json.text}}",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        50
+      ],
+      "id": "c_send_survey",
+      "name": "C4_SendSurvey",
+      "credentials": {
+        "evolutionApi": {
+          "id": "L5nMVi2DIiSZj75z",
+          "name": "Evolution account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "reservations",
+        "updateFields": {
+          "sent_post_survey": true,
+          "last_survey_sent": "={{new Date().toISOString()}}"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{$json.reservation.id}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        50
+      ],
+      "id": "c_update_reservation",
+      "name": "C5_UpdateReservationSurveySent",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "tableId": "reservation_logs",
+        "columns": {
+          "values": [
+            {
+              "name": "reservation_id",
+              "value": "={{$json.reservation.id}}"
+            },
+            {
+              "name": "type",
+              "value": "post_event_survey_sent"
+            },
+            {
+              "name": "payload",
+              "value": "={{ { survey_link: $json.survey_link, survey_id: $json.survey_id, idempotency_key: $json.idempotency_key } }}"
+            },
+            {
+              "name": "result",
+              "value": "={{ { sent: true } }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2500,
+        50
+      ],
+      "id": "c_insert_log",
+      "name": "C6_InsertReservationLog_SurveySent",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "// Genera cupón basado en rating de encuesta\n// Esta función se ejecutaría cuando se reciba la respuesta de la encuesta\n// Por ahora, retorna estructura de cupón para uso futuro\n\nconst reservation = $json.reservation || {};\nconst customer = $json.customer || {};\n\n// Rating threshold para cupón (>= 4 de 5)\nconst rating_threshold = 4;\n\n// Generar código único de cupón\nconst coupon_code = `SURVEY_${reservation.id.slice(0,8)}_${Date.now().toString(36).toUpperCase()}`;\nconst coupon_value = 15; // Porcentaje o monto fijo\nconst coupon_expiry = new Date(new Date().getTime() + 60 * 24 * 60 * 60 * 1000).toISOString(); // 60 días\n\nconst coupon = {\n  code: coupon_code,\n  value: coupon_value,\n  type: 'percentage', // o 'fixed_amount'\n  expiry_date: coupon_expiry,\n  usage_count: 0,\n  max_usage: 1,\n  description: `Cupón por completar encuesta - Reserva ${reservation.id}`\n};\n\nreturn [{ json: { reservation, customer, coupon, rating_threshold } }];"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        2800,
+        200
+      ],
+      "id": "c_fn_generate_coupon",
+      "name": "C7_GenerateCoupon"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "customers",
+        "updateFields": {
+          "coupons": "={{($json.customer.coupons || []).concat([$json.coupon])}}"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{$json.customer.id}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3100,
+        200
+      ],
+      "id": "c_update_customer_coupon",
+      "name": "C8_UpdateCustomerCoupon",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "tableId": "reservation_logs",
+        "columns": {
+          "values": [
+            {
+              "name": "reservation_id",
+              "value": "={{$json.reservation.id}}"
+            },
+            {
+              "name": "type",
+              "value": "coupon_generated"
+            },
+            {
+              "name": "payload",
+              "value": "={{ { coupon_code: $json.coupon.code, coupon_value: $json.coupon.value } }}"
+            },
+            {
+              "name": "result",
+              "value": "={{ { generated: true } }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3400,
+        200
+      ],
+      "id": "c_insert_log_coupon",
+      "name": "C9_InsertReservationLog_CouponGenerated",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hbmJKvqzpdcycHZJ",
+          "name": "Supabase VPS Anon"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "C_ScheduleTrigger": {
+      "main": [
+        [
+          {
+            "node": "C0_CalcWindow_PostEvent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C0_CalcWindow_PostEvent": {
+      "main": [
+        [
+          {
+            "node": "C1_HTTP_GetCompletedForSurvey",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C1_HTTP_GetCompletedForSurvey": {
+      "main": [
+        [
+          {
+            "node": "C1_SplitBatch_PostEvent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C1_SplitBatch_PostEvent": {
+      "main": [
+        [
+          {
+            "node": "C2_GetCustomer_PostEvent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C2_GetCustomer_PostEvent": {
+      "main": [
+        [
+          {
+            "node": "C3_BuildSurveyPayload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C3_BuildSurveyPayload": {
+      "main": [
+        [
+          {
+            "node": "C4_SendSurvey",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C4_SendSurvey": {
+      "main": [
+        [
+          {
+            "node": "C5_UpdateReservationSurveySent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C5_UpdateReservationSurveySent": {
+      "main": [
+        [
+          {
+            "node": "C6_InsertReservationLog_SurveySent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C6_InsertReservationLog_SurveySent": {
+      "main": [
+        [
+          {
+            "node": "C7_GenerateCoupon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C7_GenerateCoupon": {
+      "main": [
+        [
+          {
+            "node": "C8_UpdateCustomerCoupon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C8_UpdateCustomerCoupon": {
+      "main": [
+        [
+          {
+            "node": "C9_InsertReservationLog_CouponGenerated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "subflow-c-v1",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "wf_followup_subflow_c",
+  "tags": ["followup", "post-event", "survey", "coupon"]
+}

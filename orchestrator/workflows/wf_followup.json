@@ -61,6 +61,19 @@
       ],
       "id": "exec_subflow_b",
       "name": "Execute Subflow B (Pre-event Reminders)"
+    },
+    {
+      "parameters": {
+        "workflowId": "wf_followup_subflow_c"
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        950,
+        100
+      ],
+      "id": "exec_subflow_c",
+      "name": "Execute Subflow C (Post-event Surveys & Coupons)"
     }
   ],
   "pinData": {},
@@ -75,6 +88,11 @@
           },
           {
             "node": "Execute Subflow B (Pre-event Reminders)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Execute Subflow C (Post-event Surveys & Coupons)",
             "type": "main",
             "index": 0
           }
