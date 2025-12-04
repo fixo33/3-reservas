@@ -37,6 +37,25 @@ export class CreateActivityDto {
   capacity: number;
 
   @ApiProperty({
+    description: 'Duración de la actividad en minutos',
+    minimum: 1,
+    required: false,
+  })
+  @IsNumber()
+  @IsOptional()
+  @Min(1, { message: 'La duración debe ser mayor a 0' })
+  @Transform(({ value }) => (value ? parseInt(value) : undefined))
+  duration_minutes?: number;
+
+  @ApiProperty({
+    description: 'Ubicación donde se realiza la actividad',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  location?: string;
+
+  @ApiProperty({
     description: 'Estado de la actividad',
     enum: ['active', 'inactive', 'draft'],
     default: 'draft',

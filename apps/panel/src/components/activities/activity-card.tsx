@@ -15,7 +15,8 @@ import {
   MapPin,
   Users,
   Calendar,
-  DollarSign
+  DollarSign,
+  Clock
 } from 'lucide-react'
 import Link from 'next/link'
 import { Activity } from '@/lib/schemas/activity'
@@ -136,6 +137,18 @@ export function ActivityCard({ activity, onToggleStatus, onDuplicate, onDelete }
             <Users className="h-4 w-4 text-muted-foreground" />
             <span>{activity.capacity} personas</span>
           </div>
+          {activity.duration_minutes && (
+            <div className="flex items-center gap-2 text-sm">
+              <Clock className="h-4 w-4 text-muted-foreground" />
+              <span>{activity.duration_minutes} min</span>
+            </div>
+          )}
+          {activity.location && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground truncate">
+              <MapPin className="h-4 w-4 flex-shrink-0" />
+              <span className="truncate" title={activity.location}>{activity.location}</span>
+            </div>
+          )}
         </div>
 
         {/* Provider Info */}

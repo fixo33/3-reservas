@@ -166,6 +166,35 @@ export default function ActivityDetailPage({ params }: ActivityDetailPageProps) 
                 </div>
               </div>
 
+              <Separator />
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {activity.duration_minutes && (
+                  <div>
+                    <h4 className="font-medium text-sm text-muted-foreground mb-1">
+                      Duración
+                    </h4>
+                    <div className="text-lg font-semibold">
+                      {activity.duration_minutes} minutos
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      {Math.floor(activity.duration_minutes / 60)}h {activity.duration_minutes % 60}min
+                    </div>
+                  </div>
+                )}
+
+                {activity.location && (
+                  <div>
+                    <h4 className="font-medium text-sm text-muted-foreground mb-1">
+                      Ubicación
+                    </h4>
+                    <div className="text-lg font-semibold">
+                      {activity.location}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {activity.description && (
                 <>
                   <Separator />

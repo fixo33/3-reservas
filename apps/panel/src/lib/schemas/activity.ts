@@ -19,6 +19,8 @@ export const ActivitySchema = z.object({
   base_price_cents: z.number().min(1, 'El precio debe ser mayor a 0'),
   currency: z.string().length(3, 'Moneda debe tener 3 caracteres'),
   capacity: z.number().min(1, 'La capacidad debe ser al menos 1'),
+  duration_minutes: z.number().int().positive('Duración debe ser mayor a 0').optional(),
+  location: z.string().optional(),
   status: ActivityStatus,
   created_at: z.string(),
   updated_at: z.string(),

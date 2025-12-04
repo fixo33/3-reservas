@@ -56,6 +56,8 @@ export function ActivityForm({ activity, mode, onSuccess, onCancel }: ActivityFo
       base_price_cents: activity?.base_price_cents || 0,
       currency: activity?.currency || 'cop',
       capacity: activity?.capacity || 1,
+      duration_minutes: activity?.duration_minutes,
+      location: activity?.location || '',
       status: activity?.status || 'draft',
     },
   })
@@ -419,6 +421,50 @@ export function ActivityForm({ activity, mode, onSuccess, onCancel }: ActivityFo
                           </FormControl>
                           <FormDescription>
                             Número máximo de participantes
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="duration_minutes"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Duración (minutos)</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              min="1"
+                              placeholder="120"
+                              {...field}
+                              onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
+                              value={field.value || ''}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            Duración en minutos (opcional)
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="location"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Ubicación</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Ej: Sierra Norte, Calle Principal 123"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            Lugar donde se realiza la actividad (opcional)
                           </FormDescription>
                           <FormMessage />
                         </FormItem>
