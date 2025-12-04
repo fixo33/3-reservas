@@ -1,6 +1,4 @@
 import { IsString, IsOptional, Matches } from 'class-validator';
-import { Transform } from 'class-transformer';
-import * as crypto from 'crypto';
 
 export class CreateCustomerDto {
   @IsString()
@@ -10,13 +8,4 @@ export class CreateCustomerDto {
   @IsString()
   @IsOptional()
   name?: string;
-
-  // Transform to generate hash automatically
-  @Transform(({ obj }) => {
-    if (obj.phoneE164) {
-      return crypto.createHash('sha256').update(obj.phoneE164).digest('hex');
-    }
-    return undefined;
-  })
-  phoneHashSha256?: string;
 }

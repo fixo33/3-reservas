@@ -201,7 +201,7 @@ export function useCreateCustomer() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: customersApi.createCustomer,
+    mutationFn: (data: CreateCustomer) => customersApi.createCustomer(data),
     onSuccess: (newCustomer) => {
       queryClient.invalidateQueries({ queryKey: ['customers'] })
       queryClient.setQueryData(['customer', newCustomer.id], newCustomer)
@@ -218,8 +218,9 @@ export function useUpdateCustomer() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<UpdateCustomer> }) =>
-      customersApi.updateCustomer(id, data),
+    mutationFn: ({ id, data }: { id: string; data: Partial<UpdateCustomer> }) => {
+      return customersApi.updateCustomer(id, data)
+    },
     onSuccess: (updatedCustomer) => {
       queryClient.invalidateQueries({ queryKey: ['customers'] })
       queryClient.setQueryData(['customer', updatedCustomer.id], updatedCustomer)
@@ -235,7 +236,7 @@ export function useUpdateCustomer() {
 
 export function useGeneratePhoneHash() {
   return useMutation({
-    mutationFn: customersApi.generatePhoneHash,
+    mutationFn: (phoneE164: string) => customersApi.generatePhoneHash(phoneE164),
     onError: (error) => {
       console.error('Generate phone hash error:', error)
     }

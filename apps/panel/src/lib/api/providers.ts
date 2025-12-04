@@ -125,7 +125,7 @@ export function useProvidersApi(query: Partial<ProvidersQuery> = {}) {
       if (dependencies.hasActivities) {
         throw new Error(`No se puede eliminar el proveedor. Tiene ${dependencies.activityCount} actividades asociadas.`)
       }
-      return providersApi.deleteProvider(id)
+      return await providersApi.deleteProvider(id)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['providers'] })
@@ -159,7 +159,7 @@ export function useCreateProvider() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: providersApi.createProvider,
+    mutationFn: (data: CreateProvider) => providersApi.createProvider(data),
     onSuccess: (newProvider) => {
       queryClient.invalidateQueries({ queryKey: ['providers'] })
       queryClient.setQueryData(['provider', newProvider.id], newProvider)
@@ -176,8 +176,9 @@ export function useUpdateProvider() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<UpdateProvider> }) =>
-      providersApi.updateProvider(id, data),
+    mutationFn: async ({ id, data }: { id: string; data: Partial<UpdateProvider> }) => {
+      return providersApi.updateProvider(id, data)
+    },
     onSuccess: (updatedProvider) => {
       queryClient.invalidateQueries({ queryKey: ['providers'] })
       queryClient.setQueryData(['provider', updatedProvider.id], updatedProvider)
