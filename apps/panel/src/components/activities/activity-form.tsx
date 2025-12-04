@@ -60,6 +60,12 @@ export function ActivityForm({ activity, mode, onSuccess, onCancel }: ActivityFo
     },
   })
 
+  const createMutation = useCreateActivity()
+  const updateMutation = useUpdateActivity()
+
+  // Fetch providers for dropdown
+  const { data: providers, isLoading: isLoadingProviders, error: providersError } = useProvidersList()
+
   // Auto-save functionality
   React.useEffect(() => {
     if (!isEditing || !activity) return
@@ -125,12 +131,6 @@ export function ActivityForm({ activity, mode, onSuccess, onCancel }: ActivityFo
       }, 2000)
     })
   }
-
-  const createMutation = useCreateActivity()
-  const updateMutation = useUpdateActivity()
-
-  // Fetch providers for dropdown
-  const { data: providers, isLoading: isLoadingProviders, error: providersError } = useProvidersList()
 
   const onSubmit = async (data: CreateActivity | UpdateActivity) => {
     try {

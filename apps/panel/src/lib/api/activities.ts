@@ -125,7 +125,7 @@ export function useActivitiesApi(query: Partial<ActivitiesQuery> = {}) {
   })
 
   const toggleActivityStatus = useMutation({
-    mutationFn: activitiesApi.toggleActivityStatus,
+    mutationFn: (id: string) => activitiesApi.toggleActivityStatus(id),
     onSuccess: (updatedActivity) => {
       queryClient.invalidateQueries({ queryKey: ['activities'] })
       queryClient.setQueryData(['activity', updatedActivity.id], updatedActivity)
@@ -140,7 +140,7 @@ export function useActivitiesApi(query: Partial<ActivitiesQuery> = {}) {
   }).mutateAsync
 
   const deleteActivity = useMutation({
-    mutationFn: activitiesApi.deleteActivity,
+    mutationFn: (id: string) => activitiesApi.deleteActivity(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['activities'] })
       toast.success('Actividad eliminada exitosamente')
@@ -152,7 +152,7 @@ export function useActivitiesApi(query: Partial<ActivitiesQuery> = {}) {
   }).mutateAsync
 
   const duplicateActivity = useMutation({
-    mutationFn: activitiesApi.duplicateActivity,
+    mutationFn: (id: string) => activitiesApi.duplicateActivity(id),
     onSuccess: (newActivity) => {
       queryClient.invalidateQueries({ queryKey: ['activities'] })
       toast.success(`Actividad duplicada: ${newActivity.title}`)
@@ -187,7 +187,7 @@ export function useCreateActivity() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: activitiesApi.createActivity,
+    mutationFn: (data: CreateActivity) => activitiesApi.createActivity(data),
     onSuccess: (newActivity) => {
       queryClient.invalidateQueries({ queryKey: ['activities'] })
       queryClient.setQueryData(['activity', newActivity.id], newActivity)
