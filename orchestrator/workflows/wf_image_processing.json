@@ -1,0 +1,752 @@
+{
+  "name": "wf_image_processing",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "={{ $json.attachment }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2528,
+        -912
+      ],
+      "id": "298e251d-e7f8-4e63-aab7-0d7b821c248f",
+      "name": "23_Get_Image"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "chatgpt-4o-latest",
+          "mode": "list",
+          "cachedResultName": "CHATGPT-4O-LATEST"
+        },
+        "text": "=Eres un clasificador y extractor que, dado el texto OCR resultante de una imagen, determina si el documento es un comprobante de pago. Debes responder exactamente en el siguiente formato:\n\n1) Una sola línea al principio con: `LABEL: RECEIPT` si es un comprobante, `LABEL: NOT_RECEIPT` si no lo es, o `LABEL: UNCERTAIN` si no puedes decidir.\n\n2) Si la etiqueta es `RECEIPT` o `UNCERTAIN` (cuando haya datos extraíbles), DEBES incluir un JSON válido y bien formado entre los marcadores `<JSON_START>` y `<JSON_END>` con la estructura indicada más abajo. No incluyas texto adicional fuera de la línea LABEL y el bloque JSON entre marcadores.\n\nSi no detectas que sea un comprobante, devuelve únicamente la línea `LABEL: NOT_RECEIPT` y nada más.\n\nUsa fechas en formato ISO `YYYY-MM-DD` cuando sea posible y números decimales con punto (`1234.56`). No añadas explicaciones, no enumeres pasos, no pongas etiquetas adicionales.\"\n\nUser:\n\"Texto OCR:\n---\n{OCR_TEXT}\n---\n\nEjemplos (few-shot):\n\nEjemplo 1 (recibo):\nTexto: \"Importe: 85,00 €  Fecha: 19/02/2021  Concepto: Pago servicio\"\n\nSalida esperada:\nLABEL: RECEIPT\n<JSON_START>{\"is_receipt\":true,\"reason\":\"Contains 'Importe' and currency symbol\",\"amount\":85.00,\"currency\":\"EUR\",\"date\":\"2021-02-19\",\"payer_name\":null,\"account_identifier\":null,\"raw_text_excerpt\":\"Importe: 85,00 €  Fecha: 19/02/2021\",\"confidence\":0.92,\"marker_version\":\"v1\"}<JSON_END>\n\nEjemplo 2 (no recibo):\nTexto: \"Propuesta comercial - servicios de marketing - validez 30 días\"\n\nSalida esperada:\nLABEL: NOT_RECEIPT\n\nEjemplo 3 (SMS / Bizum screenshot - comprobante):\nTexto: \"Bizum recibido de Juan Perez 45,50 EUR Referencia 123456 Fecha 2025-09-21\"\n\nSalida esperada:\nLABEL: RECEIPT\n<JSON_START>{\"is_receipt\":true,\"reason\":\"Contains 'Bizum' and amount and reference\",\"amount\":45.50,\"currency\":\"EUR\",\"date\":\"2025-09-21\",\"payer_name\":\"Juan Perez\",\"account_identifier\":\"Referencia 123456\",\"raw_text_excerpt\":\"Bizum recibido de Juan Perez 45,50 EUR Referencia 123456\",\"confidence\":0.95,\"marker_version\":\"v1\"}<JSON_END>\n\nAhora analiza el texto provisto arriba y responde en el formato exigido.",
+        "inputType": "base64",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        -2336,
+        -912
+      ],
+      "id": "e5daa210-61dd-4a06-8823-9970d0b7114c",
+      "name": "Analyze image",
+      "credentials": {
+        "openAiApi": {
+          "id": "uCSYzCnjXUCBrPs7",
+          "name": "openAiApi"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Function node: Parse & Normalize OpenAI output and decide status\n// Entrada: items[0].json.content (o el campo que devuelva tu nodo OpenAI)\n// Salida: item.json con los campos listos para el POST a /payments/proofs\n\nconst raw = ($json.content || '').toString();\n\n// Extraer bloque JSON entre marcadores\nconst START = '<JSON_START>';\nconst END = '<JSON_END>';\nlet extracted = null;\nconst start = raw.indexOf(START);\nconst end = raw.indexOf(END);\n\nif (start !== -1 && end !== -1 && end > start) {\n  const substring = raw.substring(start + START.length, end).trim();\n  try {\n    extracted = JSON.parse(substring);\n  } catch (err) {\n    // intento de reparación simple\n    const repaired = substring.replace(/,\\s*}/g, '}').replace(/,\\s*]/g, ']');\n    try { extracted = JSON.parse(repaired); } catch (err2) { extracted = null; }\n  }\n}\n\n// Si no hay JSON parseable, fallback: marcar para revisión\nif (!extracted) {\n  return { json: {\n    parsed: null,\n    status: 'pending_manual_review',\n    reason: 'no_json_extracted',\n    raw_text: raw\n  }};\n}\n\n// Normalizaciones simples\nfunction normalizeNumber(n) {\n  if (n === null || n === undefined) return null;\n  // aceptar formatos con coma o punto y con miles con punto\n  const s = String(n).replace(/\\s/g, '');\n  const norm = s.replace(/\\./g, '').replace(',', '.'); // 1.234,56 -> 1234.56\n  const v = parseFloat(norm);\n  return Number.isFinite(v) ? v : null;\n}\n\nfunction normalizeCurrency(c) {\n  if (!c) return null;\n  const cc = String(c).toUpperCase();\n  if (cc.includes('€') || cc.includes('EUR')) return 'EUR';\n  if (cc.includes('$') || cc.includes('USD')) return 'USD';\n  return cc;\n}\n\nconst amount = normalizeNumber(extracted.amount);\nconst currency = normalizeCurrency(extracted.currency);\nconst confidence = (typeof extracted.confidence === 'number') ? extracted.confidence : 0.0;\n\n// Decide status según regla simple\nconst RULE_ACCEPT_CONF = 0.80; // umbral LLM para auto-accept\nlet status = 'awaiting_admin'; // por defecto\nif (confidence >= RULE_ACCEPT_CONF) {\n  status = 'verified'; // auto-aceptar si alta confianza\n} else if (confidence >= 0.6) {\n  status = 'awaiting_admin'; // pedir revisión admin\n} else {\n  status = 'pending_manual_review';\n}\n\n// Construir payload para la API de persistencia\n// Ajusta campos según tu API: reservation_id debería venir en contexto (ver nota)\nconst payload = {\n  reservation_id: null,\n  expected_amount: null, // si puedes, coloca aquí expected_amount desde la reserva\n  received_amount: amount,\n  received_currency: currency,\n  proof_url: $('23_Get_Image').item.json.originalPayload.body.conversation.messages[0].attachments[0].data_url || $json.binary?.data?.filePath || null,\n  status, // verified | awaiting_admin | pending_manual_review\n  detector: 'openai_marker_v1',\n  reason: extracted.reason || null,\n  payer_name: extracted.payer_name || null,\n  account_identifier: extracted.account_identifier || null,\n  raw_text_excerpt: extracted.raw_text_excerpt || raw.substring(0,300),\n  confidence: confidence,\n  marker_version: extracted.marker_version || 'v1'\n};\n\nreturn { json: { raw_openai: raw, extracted, payload } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2128,
+        -912
+      ],
+      "id": "41da7968-b707-42c7-9364-ea2a0e86e0b6",
+      "name": "Parse & Normalize OpenAI"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "96b847f4-927e-4345-a56b-ade8e231aa93",
+              "leftValue": "={{ $json.extracted.is_receipt }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1920,
+        -912
+      ],
+      "id": "ed0a592c-1f1e-4bdf-acc2-65e5a3b73015",
+      "name": "is_receipt"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://supabase.devaw.xyz/storage/v1/object/payment-proofs/{{ $('23_Get_Image').item.json.correlationId }}/{{ Date.now() }}.png",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1456,
+        -1136
+      ],
+      "id": "f2348201-7159-4721-8e37-09ae4bd3b51f",
+      "name": "upload_image",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.payload.proof_url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1664,
+        -1136
+      ],
+      "id": "57f5c717-ac5c-445d-9611-95106580432f",
+      "name": "23_Get_Image1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
+              "name": "content",
+              "value": "=Imagen recibida — No es un comprobante ❌\n* URL original: {{ $('is_receipt').item.json.payload.proof_url }}\n* ID storage: {{ $json.Id }}  Key: {{ $json.Key }}\n* Resultado LLM: {{ $('is_receipt').item.json.raw_openai }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -816,
+        -624
+      ],
+      "id": "956b1beb-5499-48eb-b2f3-faa9442f332d",
+      "name": "25_Image_Content2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://supabase.devaw.xyz/rest/v1/rpc/get_pending_reservations_by_phonehash",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "p_phone_hash",
+              "value": "={{ $('StartSubworkflow').item.json.custromer_phone }}"
+            },
+            {
+              "name": "p_limit",
+              "value": "5"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1264,
+        -1136
+      ],
+      "id": "de8eda91-943b-4c81-9ecc-f3efdf264f92",
+      "name": "24a_GetPendingReservation",
+      "alwaysOutputData": false,
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2b5f4dc9-08a6-4ae6-a6e7-8f9c72a07cfa",
+              "leftValue": "={{ $json?.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1056,
+        -1136
+      ],
+      "id": "e001cc93-2a88-4410-8c5c-84c1d8fb1e47",
+      "name": "If - exist reservation",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "tableId": "payment_proofs",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "reservation_id",
+              "fieldValue": "={{ $('24a_GetPendingReservation').item.id }}"
+            },
+            {
+              "fieldId": "customer_id",
+              "fieldValue": "={{ $('24a_GetPendingReservation').item.json.customer_id }}"
+            },
+            {
+              "fieldId": "file_path",
+              "fieldValue": "={{ $('upload_image').item.json.Key }}"
+            },
+            {
+              "fieldId": "storage_object_id",
+              "fieldValue": "={{ $('upload_image').item.json.Id }}"
+            },
+            {
+              "fieldId": "ocr_text",
+              "fieldValue": "={{ $('is_receipt').item.json.raw_openai }}"
+            },
+            {
+              "fieldId": "amount_detected",
+              "fieldValue": "={{ $('is_receipt').item.json.extracted.amount }}"
+            },
+            {
+              "fieldId": "verification_status",
+              "fieldValue": "pending"
+            },
+            {
+              "fieldId": "verification_notes",
+              "fieldValue": "={{ $('is_receipt').item.json.extracted.reason }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -832,
+        -1152
+      ],
+      "id": "131b9c0e-a120-4cd5-9215-6d23bd9b7dcd",
+      "name": "Create_PaymentProof",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Genera token seguro (fallback si crypto.randomUUID no disponible)\nconst genToken = () => {\n  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();\n  return Date.now().toString(36) + Math.random().toString(36).slice(2);\n};\n\nconst paymentProofId = $json[\"id\"]; // id del payment_proofs creado\nconst adminId = 'admin_main'; // opcional: cambiar por dato real\nconst expiresAt = new Date(Date.now() + 24*60*60*1000).toISOString(); // 24h\n\nconst tokenConfirm = genToken();\nconst tokenReject  = genToken();\n\nreturn {\n  json: {\n    payment_proof_id: paymentProofId,\n    admin_id: adminId,\n    token_confirm: tokenConfirm,\n    token_reject: tokenReject,\n    expires_at: expiresAt\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -624,
+        -1152
+      ],
+      "id": "f1ff05e8-47b8-451d-b28a-f1a9a3a74404",
+      "name": "Function - GenTokens"
+    },
+    {
+      "parameters": {
+        "tableId": "action_tokens",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "token",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.token_confirm }}"
+            },
+            {
+              "fieldId": "payment_proof_id",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.payment_proof_id }}"
+            },
+            {
+              "fieldId": "expires_at",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.expires_at }}"
+            },
+            {
+              "fieldId": "admin_id",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.admin_id }}"
+            },
+            {
+              "fieldId": "action",
+              "fieldValue": "confirm"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -416,
+        -1152
+      ],
+      "id": "4f78a2af-9f79-41ee-835a-b3e6872ffcff",
+      "name": "InsertTokenConfirm",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableId": "action_tokens",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "token",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.token_reject }}"
+            },
+            {
+              "fieldId": "payment_proof_id",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.payment_proof_id }}"
+            },
+            {
+              "fieldId": "expires_at",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.expires_at }}"
+            },
+            {
+              "fieldId": "admin_id",
+              "fieldValue": "={{ $('Function - GenTokens').item.json.admin_id }}"
+            },
+            {
+              "fieldId": "action",
+              "fieldValue": "reject"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        -1152
+      ],
+      "id": "f269fc9a-466d-42d4-a828-acfa8a8555bd",
+      "name": "InsertTokenReject",
+      "credentials": {
+        "supabaseApi": {
+          "id": "XFQBfZHnjGLvXT1V",
+          "name": "Supabase VPS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const base = 'https://n8n2.devaw.xyz'; // reemplaza con tu URL pública de n8n\nconst baseSupabase = 'https://supabase.devaw.xyz/storage/v1/object/public'\nconst confirmLink = `${base}/webhook/confirm-payment?token=${$('Function - GenTokens').item.json.token_confirm}`;\nconst rejectLink  = `${base}/webhook/reject-payment?token=${$('Function - GenTokens').item.json.token_reject}`;\nconst proofLink = `${baseSupabase}/${$('Create_PaymentProof').item.json.file_path}`.trim();\n\n// Puedes también incluir proof id en la URL si quieres redundancia:\n// `${base}/webhook/confirm-payment?token=${token}&proof=${$json.payment_proof_id}`\n\nreturn { json: { confirm_link: confirmLink, reject_link: rejectLink, payment_proof_id: $json.payment_proof_id, proofLink } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -32,
+        -1152
+      ],
+      "id": "19e8eb14-b167-401e-83f3-8fc15e604a80",
+      "name": "Function - BuildLinks"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
+              "name": "content",
+              "value": "=El cliente ha enviando una imagen no válida, se espera que solo envie comprobantes de pago. Responder adecuadamente",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -816,
+        -880
+      ],
+      "id": "29db7b6b-d346-4d30-b351-0f3da84c4c76",
+      "name": "25_Image_Content_Invalid"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "297515b8-f748-4e6c-9070-1adfad92eafc",
+              "name": "content",
+              "value": "=Comprobante detectado ✅\n\n- URL original: {{ $('is_receipt').item.json.payload.proof_url }}\n- ID en storage (Supabase): {{ $json.Id }}\n- Key en storage: {{ $json.Key }}\n- Texto/resultado LLM (raw): {{ $('is_receipt').item.json.raw_openai }}\n\nDatos extraídos (si están disponibles):\n- Monto: {{ $('is_receipt').item.json.parsed?.amount || $('is_receipt').item.json.amount || 'desconocido' }}\n- Moneda: {{ $('is_receipt').item.json.parsed?.currency || 'desconocida' }}\n- Fecha: {{ $('is_receipt').item.json.parsed?.date || 'desconocida' }}\n- Pagador: {{ $('is_receipt').item.json.parsed?.payer_name || 'desconocido' }}\n- Confianza: {{ $('is_receipt').item.json.parsed?.confidence || 'n/a' }}\n- Rule score (heurística): {{ $('is_receipt').item.json.rule_score || 'n/a' }}\n\nAcción propuesta:\n- Avisar al usuario que en breve se verificará el comprobante enviado y se le avisará cuando se haya confirmado o rechazado",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        336,
+        -1152
+      ],
+      "id": "71e20d54-5d91-4bbd-b1aa-2eb92a8d9831",
+      "name": "25_Image_Content_Revision"
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "Agente_Whatsapp",
+        "remoteJid": "593963307963",
+        "messageText": "=[Reservas] Nuevo comprobante para revisar.\n\nComprobante: {{$json.proofLink.trim()}}\nCliente: {{$node[\"Create_PaymentProof\"].json[\"customer_id\"] || \"—\"}}\nMonto detectado: {{$node[\"Create_PaymentProof\"].json[\"amount_detected\"]}} {{$node[\"Create_PaymentProof\"].json[\"ocr_currency\"] || \"\"}}\n\nVer archivo: {{$node[\"Create_PaymentProof\"].json[\"file_signed_url\"] || $node[\"Create_PaymentProof\"].json[\"file_public_url\"] || \"no url\"}}\n\n✅ Confirmar: {{$json.confirm_link}}\n❌ Rechazar:  {{$json.reject_link}}\n\n(Enlace válido 24h)",
+        "options_message": {
+          "linkPreview": true
+        }
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        144,
+        -1152
+      ],
+      "id": "d1aa1b97-a3fe-4f51-9ec8-964e54a6de14",
+      "name": "NotificarAdmin",
+      "credentials": {
+        "evolutionApi": {
+          "id": "L5nMVi2DIiSZj75z",
+          "name": "Evolution account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c9b9ce14-558d-49b1-ac2c-ca229f60e514",
+              "name": "content",
+              "value": "={{ $json.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        816,
+        -880
+      ],
+      "id": "2256b01b-8316-4866-8bca-efa50bf5ab15",
+      "name": "MensajeSalida"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "attachment"
+            },
+            {
+              "name": "customer_phone"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -2736,
+        -912
+      ],
+      "id": "0306afdc-a5f9-4607-aebb-411c675403e0",
+      "name": "StartSubworkflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "23_Get_Image": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "Parse & Normalize OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Normalize OpenAI": {
+      "main": [
+        [
+          {
+            "node": "is_receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "is_receipt": {
+      "main": [
+        [
+          {
+            "node": "23_Get_Image1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "25_Image_Content2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "upload_image": {
+      "main": [
+        [
+          {
+            "node": "24a_GetPendingReservation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "23_Get_Image1": {
+      "main": [
+        [
+          {
+            "node": "upload_image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "25_Image_Content2": {
+      "main": [
+        [
+          {
+            "node": "MensajeSalida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "24a_GetPendingReservation": {
+      "main": [
+        [
+          {
+            "node": "If - exist reservation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - exist reservation": {
+      "main": [
+        [
+          {
+            "node": "Create_PaymentProof",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "25_Image_Content_Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create_PaymentProof": {
+      "main": [
+        [
+          {
+            "node": "Function - GenTokens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Function - GenTokens": {
+      "main": [
+        [
+          {
+            "node": "InsertTokenConfirm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "InsertTokenConfirm": {
+      "main": [
+        [
+          {
+            "node": "InsertTokenReject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "InsertTokenReject": {
+      "main": [
+        [
+          {
+            "node": "Function - BuildLinks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Function - BuildLinks": {
+      "main": [
+        [
+          {
+            "node": "NotificarAdmin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "25_Image_Content_Invalid": {
+      "main": [
+        [
+          {
+            "node": "MensajeSalida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "25_Image_Content_Revision": {
+      "main": [
+        [
+          {
+            "node": "MensajeSalida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NotificarAdmin": {
+      "main": [
+        [
+          {
+            "node": "25_Image_Content_Revision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MensajeSalida": {
+      "main": [
+        []
+      ]
+    },
+    "StartSubworkflow": {
+      "main": [
+        [
+          {
+            "node": "23_Get_Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true
+  },
+  "versionId": "a4ca0218-f5fb-4b62-a714-032f48acb10d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
+  },
+  "id": "IX0DEIWIwjvmqC3D",
+  "tags": []
+}

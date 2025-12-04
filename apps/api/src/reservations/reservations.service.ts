@@ -198,4 +198,106 @@ export class ReservationsService {
       data,
     };
   }
+
+  async getStateTransitions(id: string) {
+    // Verify reservation exists
+    const { data: reservation, error: checkError } = await this.supabase.client
+      .from('reservations')
+      .select('id')
+      .eq('id', id)
+      .single();
+
+    if (checkError || !reservation) {
+      throw new NotFoundException(`Reservation with ID ${id} not found`);
+    }
+
+    // Get state transitions
+    const { data, error } = await this.supabase.client
+      .from('reservation_state_transitions')
+      .select('*')
+      .eq('reservation_id', id)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      throw new Error(`Failed to fetch state transitions: ${error.message}`);
+    }
+
+    return data || [];
+  }
+
+  async getConversations(id: string) {
+    // Get reservation to find customer_id
+    const { data: reservation, error: resError } = await this.supabase.client
+      .from('reservations')
+      .select('customer_id')
+      .eq('id', id)
+      .single();
+
+    if (resError || !reservation) {
+      throw new NotFoundException(`Reservation with ID ${id} not found`);
+    }
+
+    // Get conversations for this reservation and customer
+    const { data, error } = await this.supabase.client
+      .from('conversations')
+      .select('*')
+      .eq('customer_id', reservation.customer_id)
+      .eq('reservation_id', id)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Failed to fetch conversations: ${error.message}`);
+    }
+
+    return data || [];
+  }
+
+  async getDetailedReservation(id: string) {
+    // Get base reservation data
+    const { data: reservation, error: resError } = await this.supabase.client
+      .from('reservations')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (resError || !reservation) {
+      throw new NotFoundException(`Reservation with ID ${id} not found`);
+    }
+
+    // Get customer info
+    const { data: customer } = await this.supabase.client
+      .from('customers')
+      .select('*')
+      .eq('id', reservation.customer_id)
+      .single();
+
+    // Get payment info
+    const { data: payment } = await this.supabase.client
+      .from('payments')
+      .select('*')
+      .eq('reservation_id', id)
+      .single();
+
+    // Get payment proofs if payment exists
+    const paymentProofs = payment
+      ? await (async () => {
+          const { data: proofs } = await this.supabase.client
+            .from('payment_proofs')
+            .select('*')
+            .eq('payment_id', payment.id);
+          return proofs || [];
+        })()
+      : [];
+
+    return {
+      ...reservation,
+      customer,
+      payment: payment
+        ? {
+            ...payment,
+            proofs: paymentProofs,
+          }
+        : null,
+    };
+  }
 }

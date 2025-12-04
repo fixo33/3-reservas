@@ -1,5 +1,6 @@
 'use client'
 
+import { use } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
@@ -55,16 +56,17 @@ const EnhancedReservationDetail = dynamic(
 )
 
 interface ReservationDetailPageProps {
-  params: {
+  params: Promise<{
     id: string
-  }
+  }>
 }
 
 export default function ReservationDetailPage({ params }: ReservationDetailPageProps) {
   const router = useRouter()
+  const { id } = use(params)
 
   const handleEdit = () => {
-    router.push(`/reservations/${params.id}/edit`)
+    router.push(`/reservations/${id}/edit`)
   }
 
   const handleUpdateStatus = (newStatus: string) => {
@@ -96,7 +98,7 @@ export default function ReservationDetailPage({ params }: ReservationDetailPageP
         }
       >
         <EnhancedReservationDetail
-          reservationId={params.id}
+          reservationId={id}
           onEdit={handleEdit}
         />
       </ConditionalRender>

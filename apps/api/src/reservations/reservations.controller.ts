@@ -59,6 +59,33 @@ export class ReservationsController {
   }
 
   @Roles('admin', 'agent')
+  @Get(':id/details')
+  @ApiOperation({ summary: 'Get detailed reservation with customer, payment, and proof info' })
+  @ApiResponse({ status: 200, description: 'Detailed reservation data' })
+  @ApiParam({ name: 'id', description: 'Reservation ID' })
+  async getDetailedReservation(@Param('id') id: string) {
+    return this.reservationsService.getDetailedReservation(id);
+  }
+
+  @Roles('admin', 'agent')
+  @Get(':id/transitions')
+  @ApiOperation({ summary: 'Get state transition history for a reservation' })
+  @ApiResponse({ status: 200, description: 'Array of state transitions' })
+  @ApiParam({ name: 'id', description: 'Reservation ID' })
+  async getStateTransitions(@Param('id') id: string) {
+    return this.reservationsService.getStateTransitions(id);
+  }
+
+  @Roles('admin', 'agent')
+  @Get(':id/conversations')
+  @ApiOperation({ summary: 'Get conversations related to a reservation' })
+  @ApiResponse({ status: 200, description: 'Array of conversations' })
+  @ApiParam({ name: 'id', description: 'Reservation ID' })
+  async getConversations(@Param('id') id: string) {
+    return this.reservationsService.getConversations(id);
+  }
+
+  @Roles('admin', 'agent')
   @Patch(':id')
   update(
     @Param('id') id: string,
