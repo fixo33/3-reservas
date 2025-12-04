@@ -28,10 +28,14 @@ class ProvidersApiClient {
       },
     }
 
-    const response = await fetch(`${this.baseUrl}${endpoint}`, config)
+    const url = `${this.baseUrl}${endpoint}`
+    console.log('[ProvidersApiClient] request', { url, method: config.method || 'GET', body: config.body })
+
+    const response = await fetch(url, config)
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({ message: 'Network error' }))
+      console.error('[ProvidersApiClient] request failed', { status: response.status, error: errorData })
       throw new Error(errorData.message || `HTTP ${response.status}`)
     }
 
@@ -73,10 +77,12 @@ class ProvidersApiClient {
   }
 
   async updateProvider(id: string, data: Partial<UpdateProvider>): Promise<Provider> {
+    console.log('[ProvidersApiClient] updateProvider called', { id, data })
     const response = await this.request(`/providers/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     })
+    console.log('[ProvidersApiClient] updateProvider response', response)
     return response.data
   }
 

@@ -1,26 +1,16 @@
 'use client'
 
-import { useState } from 'react'
+import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Plus, Users, Phone, Shield, Search } from 'lucide-react'
 import { CustomersTable } from '@/components/customers/customers-table'
-import { CustomerForm } from '@/components/customers/customer-form'
 import { useCustomersApi } from '@/lib/api/customers'
-import type { Customer } from '@/lib/schemas/customer'
 
 export default function CustomersPage() {
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const { data: customersData, isLoading } = useCustomersApi({ page: 1, limit: 1 })
 
   const totalCustomers = customersData?.total || 0
-
-  const handleCreateSuccess = (customer: Customer) => {
-    setIsCreateDialogOpen(false)
-    // Optionally navigate to customer detail
-    // router.push(`/customers/${customer.id}`)
-  }
 
   return (
     <div className="space-y-6">
@@ -32,24 +22,12 @@ export default function CustomersPage() {
             Gestiona la información de todos los clientes registrados
           </p>
         </div>
-        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="mr-2 h-4 w-4" />
-              Nuevo Cliente
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Crear Nuevo Cliente</DialogTitle>
-            </DialogHeader>
-            <CustomerForm
-              mode="create"
-              onSuccess={handleCreateSuccess}
-              onCancel={() => setIsCreateDialogOpen(false)}
-            />
-          </DialogContent>
-        </Dialog>
+        <Link href="/customers/create">
+          <Button>
+            <Plus className="mr-2 h-4 w-4" />
+            Nuevo Cliente
+          </Button>
+        </Link>
       </div>
 
       {/* Stats Cards */}

@@ -17,7 +17,6 @@ export const CreateCustomerSchema = CustomerSchema.omit({
 })
 
 export const UpdateCustomerSchema = z.object({
-  id: z.string(),
   name: z.string().min(1, 'Customer name is required').optional(),
   phone_e164: z.string().regex(/^\+[1-9]\d{1,14}$/, 'Phone must be in E.164 format').optional()
 })

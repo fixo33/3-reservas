@@ -4,10 +4,13 @@ export const ProviderType = z.enum(['accommodation', 'activity'])
 export type ProviderType = z.infer<typeof ProviderType>
 
 export const ContactInfoSchema = z.object({
-  phone: z.string().regex(/^\+[1-9]\d{1,14}$/, 'Phone must be in E.164 format'),
-  email: z.string().email('Invalid email format'),
+  phone: z.string().refine(
+    val => val === '' || /^\+[1-9]\d{1,14}$/.test(val),
+    'Phone must be in E.164 format'
+  ),
+  email: z.union([z.string().email(), z.literal('')]),
   address: z.string().optional(),
-  website: z.string().url().optional(),
+  website: z.union([z.string().url(), z.literal('')]).optional(),
   emergency_contact: z.string().optional()
 })
 

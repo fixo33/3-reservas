@@ -124,11 +124,16 @@ export class CustomersService {
     actorId?: string,
   ) {
     const updates: any = {
-      ...updateCustomerDto,
       updated_at: new Date().toISOString(),
     };
 
-    if (updateCustomerDto.phoneE164) {
+    // Transform camelCase to snake_case for database
+    if (updateCustomerDto.name !== undefined) {
+      updates.name = updateCustomerDto.name;
+    }
+
+    if (updateCustomerDto.phoneE164 !== undefined) {
+      updates.phone_e164 = updateCustomerDto.phoneE164;
       updates.phone_hash_sha256 = crypto
         .createHash('sha256')
         .update(updateCustomerDto.phoneE164)

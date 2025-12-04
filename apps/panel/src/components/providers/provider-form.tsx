@@ -38,14 +38,15 @@ export function ProviderForm({ provider, mode, onSuccess, onCancel }: ProviderFo
   const form = useForm<CreateProvider | UpdateProvider>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      ...(isEditing && provider?.id && { id: provider.id }),
       name: provider?.name || '',
       type: provider?.type || 'activity',
       contact_info: {
-        phone: provider?.contact_info.phone || '',
-        email: provider?.contact_info.email || '',
-        address: provider?.contact_info.address || '',
-        website: provider?.contact_info.website || '',
-        emergency_contact: provider?.contact_info.emergency_contact || ''
+        phone: provider?.contact_info?.phone || '',
+        email: provider?.contact_info?.email || '',
+        address: provider?.contact_info?.address || '',
+        website: provider?.contact_info?.website || '',
+        emergency_contact: provider?.contact_info?.emergency_contact || ''
       },
       pricing_rules: provider?.pricing_rules || {
         base_price_cents: 0,
@@ -58,21 +59,33 @@ export function ProviderForm({ provider, mode, onSuccess, onCancel }: ProviderFo
   const updateMutation = useUpdateProvider()
 
   const onSubmit = async (data: CreateProvider | UpdateProvider) => {
+    console.log('[Provider Form] Submit triggered', { isEditing, mode, providerId: provider?.id })
+    console.log('[Provider Form] Form data:', data)
+
     try {
       let result: Provider
 
       if (isEditing && provider) {
+        if (!provider.id) {
+          console.error('[Provider Form] Provider ID is missing!')
+          return
+        }
+        console.log('[Provider Form] Updating provider:', { id: provider.id, data })
         result = await updateMutation.mutateAsync({
           id: provider.id,
           data: data as Partial<UpdateProvider>
         })
+        console.log('[Provider Form] Update successful:', result)
       } else {
+        console.log('[Provider Form] Creating provider:', data)
         result = await createMutation.mutateAsync(data as CreateProvider)
+        console.log('[Provider Form] Create successful:', result)
       }
 
       onSuccess?.(result)
     } catch (error) {
-      console.error('Form submission error:', error)
+      const message = error instanceof Error ? error.message : 'Error desconocido'
+      console.error('[Provider Form] Submission error:', message, error)
     }
   }
 
@@ -379,6 +392,24 @@ export function ProviderForm({ provider, mode, onSuccess, onCancel }: ProviderFo
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>
                     Error al guardar el proveedor: {createMutation.error?.message || updateMutation.error?.message}
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {Object.keys(form.formState.errors).length > 0 && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    <div className="space-y-1">
+                      <p>Errores en el formulario:</p>
+                      <ul className="list-disc list-inside text-sm">
+                        {Object.entries(form.formState.errors).map(([field, error]: any) => (
+                          <li key={field}>
+                            {field}: {error?.message || 'Campo inválido'}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </AlertDescription>
                 </Alert>
               )}

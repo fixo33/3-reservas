@@ -83,17 +83,28 @@ class CustomersApiClient {
   }
 
   async createCustomer(data: CreateCustomer): Promise<Customer> {
+    // Transform snake_case to camelCase for backend
+    const transformedData: any = {
+      name: data.name,
+      phoneE164: data.phone_e164,
+    }
+
     const response = await this.request('/customers', {
       method: 'POST',
-      body: JSON.stringify(data),
+      body: JSON.stringify(transformedData),
     })
     return response.data
   }
 
   async updateCustomer(id: string, data: Partial<UpdateCustomer>): Promise<Customer> {
+    // Transform snake_case to camelCase for backend
+    const transformedData: any = {}
+    if (data.name !== undefined) transformedData.name = data.name
+    if (data.phone_e164 !== undefined) transformedData.phoneE164 = data.phone_e164
+
     const response = await this.request(`/customers/${id}`, {
       method: 'PATCH',
-      body: JSON.stringify(data),
+      body: JSON.stringify(transformedData),
     })
     return response.data
   }
