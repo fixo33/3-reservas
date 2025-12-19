@@ -61,9 +61,16 @@ export class ReservationsService {
       throw new Error(`Failed to fetch reservations: ${error.message}`);
     }
 
+    // Map database field names to frontend expectations
+    const mappedData = data?.map((reservation) => ({
+      ...reservation,
+      amount_cents: reservation.total_amount_cents || reservation.amount_cents,
+      currency: reservation.currency || 'EUR',
+    })) || [];
+
     return {
       success: true,
-      data,
+      data: mappedData,
       pagination: {
         page,
         limit,
@@ -84,9 +91,16 @@ export class ReservationsService {
       throw new NotFoundException(`Reservation with ID ${id} not found`);
     }
 
+    // Map database field names to frontend expectations
+    const mappedData = {
+      ...data,
+      amount_cents: data.total_amount_cents || data.amount_cents,
+      currency: data.currency || 'EUR',
+    };
+
     return {
       success: true,
-      data,
+      data: mappedData,
     };
   }
 
@@ -289,8 +303,13 @@ export class ReservationsService {
         })()
       : [];
 
-    return {
+    // Map database field names to frontend expectations
+    const mappedReservation = {
       ...reservation,
+      // Map total_amount_cents to amount_cents for frontend compatibility
+      amount_cents: reservation.total_amount_cents || reservation.amount_cents,
+      // Ensure currency is provided with a default
+      currency: reservation.currency || 'EUR',
       customer,
       payment: payment
         ? {
@@ -299,5 +318,7 @@ export class ReservationsService {
           }
         : null,
     };
+
+    return mappedReservation;
   }
 }
