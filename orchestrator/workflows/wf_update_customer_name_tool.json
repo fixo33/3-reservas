@@ -1,0 +1,131 @@
+{
+  "name": "wf_update_customer_name_tool",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "phone_hash_sha256"
+            },
+            {
+              "name": "new_name"
+            },
+            {
+              "name": "customer_id"
+            },
+            {
+              "name": "correlation_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "30e10507-0938-4217-9790-609fceb4778a",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const phoneHash = $json.phone_hash_sha256;\nconst newName = $json.new_name;\n\nif (!phoneHash || !newName || newName.trim().length === 0) {\n  return {\n    success: false,\n    error: 'Missing required fields: phone_hash_sha256 and new_name',\n    timestamp: new Date().toISOString()\n  };\n}\n\nreturn {\n  phone_hash_sha256: phoneHash,\n  new_name: newName.trim(),\n  customer_id: $json.customer_id || null,\n  correlation_id: $json.correlation_id || 'manual_' + Date.now(),\n  validation_success: true\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "0d3c5c61-edac-4158-b045-57c1f0062b94",
+      "name": "10_Validate_Inputs"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.MY_SUPABASE_BASE_URL }}/rest/v1/rpc/update_customer_name",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"phone_hash_sha256_param\": \"{{ $json.phone_hash_sha256 }}\",\n  \"new_name_param\": \"{{ $json.new_name }}\",\n  \"customer_id_param\": \"{{ $json.customer_id }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "0f243004-b42b-42e3-a2d7-94f7cffb8aa6",
+      "name": "20_Call_Supabase_RPC",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "r2jX1XaLDeKgyMJH",
+          "name": "Supabase AnonKey"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json;\n\nif (!response[0]) {\n  return {\n    success: false,\n    error: 'No response from Supabase',\n    timestamp: new Date().toISOString()\n  };\n}\n\nconst result = response[0];\n\nif (!result.success) {\n  return {\n    success: false,\n    error: result.error_message || 'Failed to update customer name',\n    error_details: result,\n    timestamp: new Date().toISOString()\n  };\n}\n\nreturn {\n  success: true,\n  customer_id: result.customer_id,\n  previous_name: result.previous_name,\n  updated_name: result.updated_name,\n  update_timestamp: result.update_timestamp,\n  message: `Nombre actualizado: ${result.previous_name || 'sin nombre'} → ${result.updated_name}`,\n  timestamp: new Date().toISOString()\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "07644466-91f8-4d51-af4a-467f7ea553d5",
+      "name": "30_Process_Response"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "10_Validate_Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10_Validate_Inputs": {
+      "main": [
+        [
+          {
+            "node": "20_Call_Supabase_RPC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "20_Call_Supabase_RPC": {
+      "main": [
+        [
+          {
+            "node": "30_Process_Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "50155571-c17b-4d07-b9e2-f8d9b79967af",
+  "meta": {
+    "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
+  },
+  "id": "NatFpQ4NaGvuXcOi",
+  "tags": []
+}

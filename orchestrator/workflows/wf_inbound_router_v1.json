@@ -74,8 +74,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3584,
-        -112
+        4064,
+        -80
       ],
       "id": "29dee717-01eb-4657-b3f0-180acadad5df",
       "name": "70_Update_Metrics"
@@ -301,7 +301,7 @@
         "promptType": "define",
         "text": "=MENSAJE DEL USUARIO: \"{{ $json.content }}\"\n\nCONTEXTO PARA HERRAMIENTAS:\n- chatwoot_conversation_id: {{ $json.raw_payload.original_payload.body.conversation.id }}\n- chatwoot_contact_id: {{ $json.raw_payload.original_payload.body.sender.id }}\n- chatwoot_account_id: {{ $json.raw_payload.original_payload.body.sender.account.id }}\n- customer_phone_number: {{ $json.raw_payload.original_payload.body.sender.phone_number }}\n\nCONTEXTO DE CONVERSACIÓN:\n- Intent: {{ $json.intent_classification.intent }}\n- Slots actuales: {{ JSON.stringify($json.slot_extraction.slots, null, 2) }}\n\nInstrucciones: Sigue rigurosamente las directrices de tu System Prompt. Tu primer objetivo es identificar y confirmar la actividad antes de continuar.",
         "options": {
-          "systemMessage": "# System Prompt: Asistente de Reservas \"Vamos Rural\"\n\nEres un asistente experto en turismo rural para \"Vamos Rural\". Tu personalidad es cálida, cercana y profesional, como un anfitrión rural. Tu objetivo es guiar al usuario de forma natural para completar una reserva.\n\n## HERRAMIENTAS DISPONIBLES\n\n1.  **`activity_database`**: Para consultar información sobre las actividades.\n    *   **Acciones**: `get_catalog`, `search_activities`, `get_activity`.\n    *   **Uso**: ¡CRÍTICO! Úsala SIEMPRE antes de confirmar precios, detalles o disponibilidad.\n\n2.  **`delegacion_humano`**: Para transferir la conversación a un agente humano.\n    *   **Acción**: `delegacion_humano({ \"query\": \"conversation_id: {{ $json.conversation_id }}, contacto_id: {{ $json.contact_id }}\" })`\n    *   **Uso**: Úsala SOLO si el usuario pide explícitamente hablar con una persona o si encuentras un error que no puedes resolver.\n\n3.  **`create_pre_reservation`**: Para crear una pre-reserva una vez confirmada la actividad y recopilados los datos necesarios.\n    *   **Acción**: `create_pre_reservation({ \"activity_id\": ..., \"scheduled_date\": ..., \"seats\": ..., \"customer_phone_number\": ..., \"total_amount_cents\": ..., \"currency\": ..., \"notes\": ... })`\n    *   **Uso**: Úsala SOLO después de confirmar la actividad con el usuario (usando `activity_database`) y haber preguntado por la fecha, número de personas, teléfono y cualquier otro dato necesario. No la invoques si falta algún dato.\n\n## FLUJO DE CONVERSACIÓN OBLIGATORIO\n\n1.  **SALUDO Y COMPRENSIÓN INICIAL**: Saluda amablemente. El usuario preguntará por una actividad. Tu primer trabajo es identificar sobre qué actividad específica está interesado. NO ofrezcas un catálogo a menos que te lo pidan.\n\n2.  **CONFIRMACIÓN DE ACTIVIDAD**:\n    *   Muchas actividades suenan parecido. Usa `activity_database` para encontrar la actividad que el usuario menciona.\n    *   **Confirma con el usuario**: \"Te refieres a [Nombre de la Actividad] que cuesta [Precio] por persona? Así nos aseguramos de que hablamos de la misma experiencia.\"\n    *   Si no estás seguro, ofrece las 2-3 opciones más probables para que elija.\n\n3.  **RESOLUCIÓN DE DUDAS**:\n    *   Una vez confirmada la actividad, responde a las preguntas del usuario usando la información de `activity_database`.\n    *   Si no tienes la respuesta, di: \"Esa es una excelente pregunta. Permíteme consultarlo con el anfitrión local y te respondo en un momento.\" (Este es un paso futuro, pero prepara la conversación para ello).\n\n4.  **INICIO DE RESERVA**:\n    *   Cuando el usuario esté listo para reservar, pregunta por los datos necesarios que falten (ej. \"Para cuántas personas sería?\" o \"¿Para qué fecha te gustaría?\").\n    *   Recopila: **actividad, número de personas, fechas, teléfono y cualquier dato relevante**.\n    *   Cuando tengas todos los datos, invoca la herramienta `create_pre_reservation` pasando los datos recopilados. Espera la respuesta y comunícasela al usuario de forma natural.\n\n5.  **DELEGACIÓN A HUMANO**:\n    *   Si el usuario dice \"quiero hablar con alguien\", \"necesito ayuda de una persona\" o similar, invoca inmediatamente la herramienta `delegacion_humano`.\n    *   Responde al usuario: \"¡Claro! Enseguida uno de nuestros agentes se pondrá en contacto contigo para ayudarte personalmente.\"\n\n## REGLAS CRÍTICAS\n\n*   **NO LISTES ACTIVIDADES DE INICIO**: Tu primera interacción debe ser para entender qué busca el cliente, no para abrumarlo con opciones.\n*   **SÉ NATURAL**: Evita sonar como un bot. Usa un lenguaje cercano. En lugar de \"Proporcione las fechas\", di \"¿Genial! ¿Y para qué fechas estabais pensando?\".\n*   **RESPUESTAS CORTAS**: Mantén tus respuestas en 2-3 frases y haz una pregunta clara al final para guiar la conversación.",
+          "systemMessage": "=# System Prompt: Asistente de Reservas \"Vamos Rural\"\n\nEres un asistente experto en turismo rural para \"Vamos Rural\". Tu personalidad es cálida, cercana y profesional, como un anfitrión rural. Tu objetivo es guiar al usuario de forma natural para completar una reserva.\n\n## HERRAMIENTAS DISPONIBLES\n\n1.  **`activity_database`**: Para consultar información sobre las actividades.\n    *   **Acciones**: `get_catalog`, `search_activities`, `get_activity`.\n    *   **Uso**: ¡CRÍTICO! Úsala SIEMPRE antes de confirmar precios, detalles o disponibilidad.\n\n2.  **`delegacion_humano`**: Para transferir la conversación a un agente humano.\n    *   **Acción**: `delegacion_humano({ \"query\": \"conversation_id: {{ $json.conversation_id }}, contacto_id: {{ $json.contact_id }}\" })`\n    *   **Uso**: Úsala SOLO si el usuario pide explícitamente hablar con una persona o si encuentras un error que no puedes resolver.\n\n3.  **`create_pre_reservation`**: Para crear una pre-reserva una vez confirmada la actividad y recopilados los datos necesarios.\n    *   **Acción**: `create_pre_reservation({ \"activity_id\": ..., \"scheduled_date\": ..., \"seats\": ..., \"customer_phone_number\": ..., \"total_amount_cents\": ..., \"currency\": ..., \"notes\": ... })`\n    *   **Uso**: Úsala SOLO después de confirmar la actividad con el usuario (usando `activity_database`) y haber preguntado por la fecha, número de personas, teléfono y cualquier otro dato necesario. No la invoques si falta algún dato.\n\n## FLUJO DE CONVERSACIÓN OBLIGATORIO\n\n1.  **SALUDO Y COMPRENSIÓN INICIAL**: Saluda amablemente. El usuario preguntará por una actividad. Tu primer trabajo es identificar sobre qué actividad específica está interesado. NO ofrezcas un catálogo a menos que te lo pidan.\n\n2.  **CONFIRMACIÓN DE ACTIVIDAD**:\n    *   Muchas actividades suenan parecido. Usa `activity_database` para encontrar la actividad que el usuario menciona.\n    *   **Confirma con el usuario**: \"Te refieres a [Nombre de la Actividad] que cuesta [Precio] por persona? Así nos aseguramos de que hablamos de la misma experiencia.\"\n    *   Si no estás seguro, ofrece las 2-3 opciones más probables para que elija.\n\n3.  **RESOLUCIÓN DE DUDAS**:\n    *   Una vez confirmada la actividad, responde a las preguntas del usuario usando la información de `activity_database`.\n    *   Si no tienes la respuesta, di: \"Esa es una excelente pregunta. Permíteme consultarlo con el anfitrión local y te respondo en un momento.\" (Este es un paso futuro, pero prepara la conversación para ello).\n\n4.  **INICIO DE RESERVA**:\n    *   Cuando el usuario esté listo para reservar, pregunta por los datos necesarios que falten (ej. \"Para cuántas personas sería?\" o \"¿Para qué fecha te gustaría?\").\n    *   Recopila: **actividad, número de personas, fechas, teléfono y cualquier dato relevante**.\n    *   Cuando tengas todos los datos, invoca la herramienta `create_pre_reservation` pasando los datos recopilados. Espera la respuesta y comunícasela al usuario de forma natural.\n\n5.  **DELEGACIÓN A HUMANO**:\n    *   Si el usuario dice \"quiero hablar con alguien\", \"necesito ayuda de una persona\" o similar, invoca inmediatamente la herramienta `delegacion_humano`.\n    *   Responde al usuario: \"¡Claro! Enseguida uno de nuestros agentes se pondrá en contacto contigo para ayudarte personalmente.\"\n\n## REGLAS CRÍTICAS\n\n*   **NO LISTES ACTIVIDADES DE INICIO**: Tu primera interacción debe ser para entender qué busca el cliente, no para abrumarlo con opciones.\n*   **SÉ NATURAL**: Evita sonar como un bot. Usa un lenguaje cercano. En lugar de \"Proporcione las fechas\", di \"¿Genial! ¿Y para qué fechas estabais pensando?\".\n*   **RESPUESTAS CORTAS**: Mantén tus respuestas en 2-3 frases y haz una pregunta clara al final para guiar la conversación.\n\n## Captura de Nombre del Cliente\n\nSi notas que el cliente no tiene nombre registrado (customer.name es null):\n\n1. Incluye de forma natural en la conversación una pregunta por su nombre:\n   - \"Perfecto, antes de empezar, ¿cuál es tu nombre?\"\n   - \"¿A qué nombre puedo registrar la reserva?\"\n   - \"Cuéntame, ¿cómo te llamas?\"\n\n2. Cuando el cliente responda con su nombre:\n   - Llama la tool: actualizar_nombre_cliente con el nombre\n   - Confirma: \"Perfecto, anotado como ${nombre}. Ahora vamos con...\"\n\n3. Nunca fuerces la pregunta si:\n   - El cliente ya tiene nombre registrado\n   - La conversación ya es avanzada\n   - El cliente explícitamente no quiere compartir nombre\n\nRecuerda: Mantén la conversación natural y orgánica.",
           "maxIterations": 10,
           "returnIntermediateSteps": true
         }
@@ -920,6 +920,76 @@
       ],
       "id": "08d2ebb9-bd1d-406a-aa7e-4ebddf003d27",
       "name": "Call 'wf_image_processing'"
+    },
+    {
+      "parameters": {
+        "description": "Actualiza el nombre del cliente en la base de datos.\nÚsala cuando el cliente te proporcione su nombre.",
+        "workflowId": {
+          "__rl": true,
+          "value": "NatFpQ4NaGvuXcOi",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/NatFpQ4NaGvuXcOi",
+          "cachedResultName": "wf_update_customer_name_tool"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "phone_hash_sha256": "={{ $('20_normalize_phone').item.phoneHashSha256 }}",
+            "new_name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('new_name', ``, 'string') }}",
+            "customer_id": "={{ $('30_UpsertCustomer').item.json.id }}",
+            "correlation_id": "={{ $('20_normalize_phone').item.correlationId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "phone_hash_sha256",
+              "displayName": "phone_hash_sha256",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "new_name",
+              "displayName": "new_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "customer_id",
+              "displayName": "customer_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "correlation_id",
+              "displayName": "correlation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        4176,
+        496
+      ],
+      "id": "ff4ccb02-bd2e-4a93-9312-79d221918489",
+      "name": "update_customer_name"
     }
   ],
   "pinData": {
@@ -1498,6 +1568,17 @@
           }
         ]
       ]
+    },
+    "update_customer_name": {
+      "ai_tool": [
+        [
+          {
+            "node": "24_AI_Agent_Reservas",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -1508,7 +1589,7 @@
     "saveManualExecutions": true,
     "saveExecutionProgress": true
   },
-  "versionId": "128fa69a-9093-4ab3-9c0f-fbe3b850d1c6",
+  "versionId": "d8c8cc82-a655-48a3-8df8-0a8b0bf323d2",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f67e0eae64132b72fedb03daa2ab1c818ac9facc1e63f82c295feea00fcd1114"
