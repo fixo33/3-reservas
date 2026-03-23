@@ -105,6 +105,6 @@ chatwoot/redis_data/
 
 *.tar.gz
 
-frp_0.65.0_linux_amd64/
 supabase-project/volumes/storage/
 supabase-project/volumes/db/data/
+frp_0.65.0_linux_amd64/

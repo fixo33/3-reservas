@@ -1,6 +1,8 @@
 services:
   base: &base
-    image: chatwoot/chatwoot:latest
+    image: chatwoot/chatwoot:v4.11.2-ce
+    #v4.8.0
+    # image: chatwoot/chatwoot:latest
     env_file: .env ## Change this file for customized env variables
     volumes:
       - ./storage_data:/app/storage
